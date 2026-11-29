@@ -119,7 +119,9 @@
       "latestLabel": "nuevos-capitulos",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/ikigai.js",
       "sha256": "672f4b5bd1abeac74725a0d6c21f78602d7ef0da55a37860551a17bf7e6141fe",
-      "signature": "TJUhIZa5lm6k0Z/cbAIJsKxxmd+7OBNNdICVBGKvfm0Xbi5CIBINMGP63g7cKNkVzhcvlTmpxEmdmz9R8G49Bg=="
+      "signature": "TJUhIZa5lm6k0Z/cbAIJsKxxmd+7OBNNdICVBGKvfm0Xbi5CIBINMGP63g7cKNkVzhcvlTmpxEmdmz9R8G49Bg==",
+      "unstable": true,
+      "unstableReason": "site-down"
     },
     {
       "name": "JKAnime",
