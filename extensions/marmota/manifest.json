@@ -1,0 +1,13 @@
+{
+  "name": "Marmota Comics",
+  "package": "io.prismhub.marmota",
+  "version": "1.0.0",
+  "author": "PrismPlus",
+  "type": "manga",
+  "icon": "",
+  "description": "Cómics de DC, Marvel, Image, IDW, Dark Horse y más, traducidos al español. Filtros por editorial, estado y orden.",
+  "lang": "es",
+  "webSite": "https://marmota.me",
+  "license": "MIT",
+  "latestLabel": "ultimas-actualizaciones"
+}

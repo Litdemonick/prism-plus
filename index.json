@@ -303,6 +303,22 @@
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/xvideos.js",
       "sha256": "9d70361497f68526cfaa0e4ae00c8f31be80dd06be747d3574cd8cab71354ce1",
       "signature": "+ltVhRa/1eOuJzr7a3fGWB0Bn9FqDtJSeiA3w0whDqKb/LCSm5lghXX5KQMtaEmnA9DA5NHTDTNdVhoNeDm0AQ=="
+    },
+    {
+      "name": "Marmota Comics",
+      "package": "io.prismhub.marmota",
+      "version": "1.0.0",
+      "author": "PrismPlus",
+      "type": "manga",
+      "icon": "",
+      "description": "Cómics de DC, Marvel, Image, IDW, Dark Horse y más, traducidos al español. Filtros por editorial, estado y orden.",
+      "lang": "es",
+      "webSite": "https://marmota.me",
+      "license": "MIT",
+      "latestLabel": "ultimas-actualizaciones",
+      "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/marmota.js",
+      "sha256": "ebb133461618ba5a6b2df0d6af07dff1e220a159f6f71b59171606baa2fd77da",
+      "signature": "+/sEmB5/IWtwtl1+4WUSYm+IoQm41xN2X2Jy/a6IHnMJUXKQ47VMwCKUJQwik3y5cGEzR1Ps995TE9oTB5AJCA=="
     }
   ]
 }
