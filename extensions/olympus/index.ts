@@ -318,8 +318,14 @@ export async function detail(slug: string): Promise<PrismDetail> {
   // vez. Sin esto, un título ya guardado en favoritos/historial quedaba
   // muerto para siempre con un error del servidor, aunque siguiera
   // perfectamente disponible en el sitio bajo otro slug.
+  // 404 del sitio y tampoco aparece con otro slug: la obra ya no está (el
+  // sitio la sacó). Visto el 2026-12-05 con una obra de la biblioteca: el
+  // mensaje decía «intentá más tarde», y más tarde iba a dar lo mismo.
+  let sinObra = false;
   if (!_esSerieValida(d?.data)) {
+    const fue404 = (d as unknown as { statusCode?: number })?.statusCode === 404;
     const current = await _resolveCurrentSlug(slug);
+    if (!current && fue404) sinObra = true;
     if (current) {
       slug = current;
       d = await _get<{ data: Record<string, unknown> }>(
@@ -336,6 +342,7 @@ export async function detail(slug: string): Promise<PrismDetail> {
   // vivo). Mejor un error explícito que el usuario pueda entender.
   const s = d?.data;
   if (!_esSerieValida(s)) {
+    if (sinObra) throw new Error('Esta obra ya no está en Olympus');
     throw new Error('Olympus no devolvió datos para esta obra. Intentá más tarde.');
   }
 

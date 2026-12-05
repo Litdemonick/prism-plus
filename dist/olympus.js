@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Olympus
-// @version      1.2.15
+// @version      1.2.16
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -180,8 +180,11 @@ async function detail(slug) {
   let d = await _get(
     `${BASE}/api/series/${encodeURIComponent(slug)}?type=comic`
   );
+  let sinObra = false;
   if (!_esSerieValida(d == null ? void 0 : d.data)) {
+    const fue404 = (d == null ? void 0 : d.statusCode) === 404;
     const current = await _resolveCurrentSlug(slug);
+    if (!current && fue404) sinObra = true;
     if (current) {
       slug = current;
       d = await _get(
@@ -191,6 +194,7 @@ async function detail(slug) {
   }
   const s = d == null ? void 0 : d.data;
   if (!_esSerieValida(s)) {
+    if (sinObra) throw new Error("Esta obra ya no est\xE1 en Olympus");
     throw new Error("Olympus no devolvi\xF3 datos para esta obra. Intent\xE1 m\xE1s tarde.");
   }
   const title = s["name"] || slug;
