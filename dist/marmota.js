@@ -1,12 +1,13 @@
 // ==PrismHubExtension==
 // @name         Marmota Comics
-// @version      1.0.0
+// @version      1.0.1
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
 // @package      io.prismhub.marmota
 // @type         manga
 // @nsfw         false
+// @contentKind  comic
 // @latestLabel  ultimas-actualizaciones
 // @webSite      https://marmota.me
 // @description  Cómics de DC, Marvel, Image, IDW, Dark Horse y más, traducidos al español. Filtros por editorial, estado y orden.
