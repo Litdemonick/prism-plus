@@ -108,7 +108,7 @@
     {
       "name": "Ikigai Mangas",
       "package": "io.prismhub.ikigai",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "author": "PrismPlus",
       "type": "mixedReading",
       "icon": "",
@@ -118,8 +118,8 @@
       "license": "MIT",
       "latestLabel": "nuevos-capitulos",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/ikigai.js",
-      "sha256": "721ff8be2a36fbc92f08fc6089364a8587eb29e7f2193b5b10a5e9ee4809866a",
-      "signature": "I3pOxL5CRJv2gTlecmQBG4ji+sFMtq3Yayr0zV+x/3BgvuTmIFhlvmkLyzg4doS/yq4XxeNd/FEC/A4iNEezAA=="
+      "sha256": "a045c5cd96c2509f13e3944b5787155f2e3953c1117af8b558d8309d86b0f190",
+      "signature": "wGjA7+0Gg/lVbtpZOo+SMtENIM7mo0iCNV/RG5nC3w8Y4hEv6uyIy2fwU3QPSpHNVVbeyzYPeXgjMXjQeZPhDw=="
     },
     {
       "name": "JKAnime",
@@ -307,9 +307,10 @@
     {
       "name": "Marmota Comics",
       "package": "io.prismhub.marmota",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "PrismPlus",
       "type": "manga",
+      "contentKind": "comic",
       "icon": "",
       "description": "Cómics de DC, Marvel, Image, IDW, Dark Horse y más, traducidos al español. Filtros por editorial, estado y orden.",
       "lang": "es",
@@ -317,8 +318,8 @@
       "license": "MIT",
       "latestLabel": "ultimas-actualizaciones",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/marmota.js",
-      "sha256": "ebb133461618ba5a6b2df0d6af07dff1e220a159f6f71b59171606baa2fd77da",
-      "signature": "+/sEmB5/IWtwtl1+4WUSYm+IoQm41xN2X2Jy/a6IHnMJUXKQ47VMwCKUJQwik3y5cGEzR1Ps995TE9oTB5AJCA=="
+      "sha256": "b3bc0ca086b05f6d8fe5c3c0758f67d57fa51d4eb17be33ff8d4cf386e5e384d",
+      "signature": "CaTZ3VmQstqawpfedyW1LaKX+hNqhORqPqkPGOTyBL6fiIhzyVL+BVk9ySsvrFiairRp61btpajignoqT7v8Dg=="
     }
   ]
 }

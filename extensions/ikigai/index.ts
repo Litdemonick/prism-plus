@@ -540,14 +540,14 @@ const GENEROS: Record<string, string> = {
 
 export async function createFilter(): Promise<Record<string, unknown>> {
   return {
-    // Sin "Manga": el menu del sitio enlaza ?tipos[]=manga pero el catalogo no
-    // tiene ninguna serie con ese tipo, asi que elegirlo llevaba a una lista
-    // vacia. Novela va antes que Comic porque los comics son ~5300 de las
-    // ~5700 series: su primera pagina es identica a la de "Todos" y no deja
-    // ver que el filtro hizo algo.
+    // "Manga" estuvo afuera mientras el sitio no tenia ninguna serie con ese
+    // tipo; medido el 2026-12-05, ya trae mangas japoneses propios, y sin la
+    // opcion no habia forma de pedirlos. Novela va antes que Comic porque los
+    // comics (webtoons/manhwas) son casi todo el catalogo: su primera pagina
+    // es identica a la de "Todos" y no deja ver que el filtro hizo algo.
     tipo: {
       title: 'Tipo',
-      options: { '': 'Todos', novel: 'Novela', comic: 'Cómic' },
+      options: { '': 'Todos', manga: 'Manga', novel: 'Novela', comic: 'Cómic' },
       default: '',
       min: 1,
       max: 1,
