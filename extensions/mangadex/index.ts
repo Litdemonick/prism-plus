@@ -15,9 +15,23 @@ declare function sendMessage(channel: string, data: string): Promise<string>;
 //
 // Todo lo de abajo está medido contra la red antes de escribirlo (2026-08-09):
 // las cuatro llamadas que hacen falta contestan, las portadas y las páginas
-// bajan sin ninguna cabecera especial, y hay 246.949 capítulos en español.
+// bajan sin ninguna cabecera especial (ya no: ver CABECERAS más abajo), y hay 246.949 capítulos en español.
 const API = 'https://api.mangadex.org';
 const PORTADAS = 'https://uploads.mangadex.org/covers';
+
+// ─── Quién pregunta ─────────────────────────────────────────────────────────
+//
+// Desde 2026-12 todo lo que vive en `*.mangadex.org` (la API, las portadas y
+// el servidor principal de páginas) manda a una verificación anti-bots a quien
+// se presenta como navegador sin serlo. La respuesta lo dice tal cual: "if
+// this isn't a browser, don't send a browser UA". Medido el 2026-12-05: con el
+// User-Agent de navegador que pone la app por defecto, la API devuelve esa
+// página en vez de JSON y las portadas un 302; con un User-Agent propio, 200.
+// Los nodos `*.mangadex.network` aceptan cualquiera, pero se manda igual para
+// que una sola regla valga para todo.
+const CABECERAS: Record<string, string> = {
+  'User-Agent': 'PrismHub (+https://github.com/Litdemonick/prism-plus)',
+};
 
 /** Cuántas obras trae cada tanda. El tope de la API es 100. */
 const POR_PAGINA = 32;
@@ -44,7 +58,7 @@ async function _get<T = unknown>(
   const pedir = async (): Promise<T> => {
     const crudo = await sendMessage(
       'request',
-      JSON.stringify([url, { method: 'get', headers: { Accept: 'application/json' } }]),
+      JSON.stringify([url, { method: 'get', headers: { ...CABECERAS, Accept: 'application/json' } }]),
     );
     const r = JSON.parse(crudo) as T & {
       result?: string;
@@ -149,6 +163,7 @@ function _item(m: Obra, actualizacion?: string): PrismItem {
     title: _titulo(a),
     url: m.id,
     cover: _portada(m),
+    headers: CABECERAS,
     update: actualizacion,
     year: typeof a.year === 'number' ? a.year : undefined,
     adult: _esAdulto(a.contentRating),
@@ -490,6 +505,7 @@ export async function detail(url: string): Promise<PrismDetail> {
   return {
     title: m ? _titulo(a) : 'Sin título',
     cover: m ? _portada(m) : undefined,
+    headers: CABECERAS,
     description: sinCapitulos
       ? (descripcion ? `${sinCapitulos}\n\n${descripcion}` : sinCapitulos)
       : descripcion,
@@ -664,7 +680,7 @@ async function _anda(direccion: string): Promise<boolean> {
   try {
     const b = await sendMessage(
       'request',
-      JSON.stringify([direccion, { method: 'get', headers: { Range: 'bytes=0-0' } }]),
+      JSON.stringify([direccion, { method: 'get', headers: { ...CABECERAS, Range: 'bytes=0-0' } }]),
     );
     return b.length > 0 && b.length <= 4;
   } catch {
@@ -722,5 +738,5 @@ export async function watch(url: string): Promise<PrismMangaWatch> {
       base = _PRINCIPAL;
     }
   }
-  return { urls: paginas.map((p) => `${base}/data/${hash}/${p}`) };
+  return { urls: paginas.map((p) => `${base}/data/${hash}/${p}`), headers: CABECERAS };
 }

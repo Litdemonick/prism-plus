@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         MangaDex
-// @version      1.0.8
+// @version      1.0.9
 // @author       PrismPlus
 // @lang         multi
 // @license      MIT
@@ -11,9 +11,32 @@
 // @webSite      https://mangadex.org
 // @description  El catálogo de MangaDex, con capítulos en español, inglés, japonés y una veintena de idiomas más.
 // ==/PrismHubExtension==
+var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+
 // extensions/mangadex/index.ts
 var API = "https://api.mangadex.org";
 var PORTADAS = "https://uploads.mangadex.org/covers";
+var CABECERAS = {
+  "User-Agent": "PrismHub (+https://github.com/Litdemonick/prism-plus)"
+};
 var POR_PAGINA = 32;
 async function _get(ruta, params = {}) {
   const partes = [];
@@ -32,7 +55,7 @@ async function _get(ruta, params = {}) {
     var _a, _b, _c;
     const crudo = await sendMessage(
       "request",
-      JSON.stringify([url, { method: "get", headers: { Accept: "application/json" } }])
+      JSON.stringify([url, { method: "get", headers: __spreadProps(__spreadValues({}, CABECERAS), { Accept: "application/json" }) }])
     );
     const r = JSON.parse(crudo);
     const estado = (r == null ? void 0 : r.result) === "error" ? Number((_c = (_b = (_a = r.errors) == null ? void 0 : _a[0]) == null ? void 0 : _b.status) != null ? _c : 0) : 0;
@@ -88,6 +111,7 @@ function _item(m, actualizacion) {
     title: _titulo(a),
     url: m.id,
     cover: _portada(m),
+    headers: CABECERAS,
     update: actualizacion,
     year: typeof a.year === "number" ? a.year : void 0,
     adult: _esAdulto(a.contentRating)
@@ -322,6 +346,7 @@ async function detail(url) {
   return {
     title: m ? _titulo(a) : "Sin t\xEDtulo",
     cover: m ? _portada(m) : void 0,
+    headers: CABECERAS,
     description: sinCapitulos ? descripcion ? `${sinCapitulos}
 
 ${descripcion}` : sinCapitulos : descripcion,
@@ -413,7 +438,7 @@ async function _anda(direccion) {
   try {
     const b = await sendMessage(
       "request",
-      JSON.stringify([direccion, { method: "get", headers: { Range: "bytes=0-0" } }])
+      JSON.stringify([direccion, { method: "get", headers: __spreadProps(__spreadValues({}, CABECERAS), { Range: "bytes=0-0" }) }])
     );
     return b.length > 0 && b.length <= 4;
   } catch (e) {
@@ -465,7 +490,7 @@ async function watch(url) {
       base = _PRINCIPAL;
     }
   }
-  return { urls: paginas.map((p) => `${base}/data/${hash}/${p}`) };
+  return { urls: paginas.map((p) => `${base}/data/${hash}/${p}`), headers: CABECERAS };
 }
 
 // OJO: nunca usar url.indexOf('.mp4')/('.m3u8') suelto — algunos dominios de
