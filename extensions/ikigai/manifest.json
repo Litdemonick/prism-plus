@@ -1,9 +1,10 @@
 {
   "name": "Ikigai Mangas",
   "package": "io.prismhub.ikigai",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "author": "PrismPlus",
   "type": "mixedReading",
+  "contentKind": "manga-y-comic",
   "icon": "",
   "description": "Cómics, manhwas y novelas ligeras en español. Catálogo grande con filtros por tipo, género y orden.",
   "lang": "es",

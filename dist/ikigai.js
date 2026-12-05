@@ -1,12 +1,13 @@
 // ==PrismHubExtension==
 // @name         Ikigai Mangas
-// @version      1.2.1
+// @version      1.2.2
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
 // @package      io.prismhub.ikigai
 // @type         mixedReading
 // @nsfw         false
+// @contentKind  manga-y-comic
 // @latestLabel  nuevos-capitulos
 // @webSite      https://visualikigai.cmpunjabrashancard.pk
 // @description  Cómics, manhwas y novelas ligeras en español. Catálogo grande con filtros por tipo, género y orden.
@@ -84,19 +85,20 @@ function _itemsDe(html) {
   return items;
 }
 function _consulta(page, filter, extra) {
-  var _a, _b;
+  var _a, _b, _c;
   const partes = [];
   const uno = (k) => {
     var _a2, _b2;
     return (_b2 = (_a2 = filter == null ? void 0 : filter[k]) == null ? void 0 : _a2[0]) != null ? _b2 : "";
   };
-  const tipo = uno("tipo");
-  if (tipo) partes.push(`tipos[]=${encodeURIComponent(tipo)}`);
+  for (const tipo of (_a = filter == null ? void 0 : filter["tipo"]) != null ? _a : []) {
+    if (tipo) partes.push(`tipos[]=${encodeURIComponent(tipo)}`);
+  }
   const genero = uno("genero");
   if (genero) partes.push(`generos[]=${encodeURIComponent(genero)}`);
-  const ordenar = (_a = extra == null ? void 0 : extra["ordenar"]) != null ? _a : uno("ordenar");
+  const ordenar = (_b = extra == null ? void 0 : extra["ordenar"]) != null ? _b : uno("ordenar");
   if (ordenar) partes.push(`ordenar=${encodeURIComponent(ordenar)}`);
-  const direccion = (_b = extra == null ? void 0 : extra["direccion"]) != null ? _b : uno("direccion");
+  const direccion = (_c = extra == null ? void 0 : extra["direccion"]) != null ? _c : uno("direccion");
   if (direccion) partes.push(`direccion=${encodeURIComponent(direccion)}`);
   partes.push(`pagina=${page}`);
   return `${BASE}/series/?${partes.join("&")}`;
@@ -293,7 +295,7 @@ async function createFilter() {
       options: { "": "Todos", manga: "Manga", novel: "Novela", comic: "C\xF3mic" },
       default: "",
       min: 1,
-      max: 1
+      max: 3
     },
     genero: { title: "G\xE9nero", options: GENEROS, default: "", min: 1, max: 1 },
     ordenar: {

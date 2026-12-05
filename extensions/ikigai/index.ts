@@ -153,8 +153,11 @@ function _consulta(
   // el lector POR OBRA a partir del tipo que devuelve detail(), asi que una
   // novela abre con el lector de texto y un comic con el de paginas, sin que
   // esta extension aparezca en los filtros de video.
-  const tipo = uno('tipo');
-  if (tipo) partes.push(`tipos[]=${encodeURIComponent(tipo)}`);
+  // Puede venir mas de uno: la zona Mangas de PrismHub pide manga Y novela
+  // juntos (el comic va a la zona Comics), y el sitio acepta tipos[] repetido.
+  for (const tipo of filter?.['tipo'] ?? []) {
+    if (tipo) partes.push(`tipos[]=${encodeURIComponent(tipo)}`);
+  }
 
   const genero = uno('genero');
   if (genero) partes.push(`generos[]=${encodeURIComponent(genero)}`);
@@ -550,7 +553,7 @@ export async function createFilter(): Promise<Record<string, unknown>> {
       options: { '': 'Todos', manga: 'Manga', novel: 'Novela', comic: 'Cómic' },
       default: '',
       min: 1,
-      max: 1,
+      max: 3,
     },
     genero: { title: 'Género', options: GENEROS, default: '', min: 1, max: 1 },
     ordenar: {
