@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LaMovie
-// @version      1.5.0
+// @version      1.5.1
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -242,10 +242,25 @@ async function _datos(ruta) {
   if (r.error || r.data == null) throw new Error(r.message || "LaMovie no encontr\xF3 eso");
   return r.data;
 }
-var KINDS = ["movie", "tvshow", "anime"];
-var POST_TYPE = { movie: "movies", tvshow: "tvshows", anime: "animes" };
-var KIND_DE_POST = { movies: "movie", tvshows: "tvshow", animes: "anime" };
-var SEGMENTO = { movie: "pelicula", tvshow: "serie", anime: "anime" };
+var KINDS = ["movie", "tvshow", "anime", "novel"];
+var POST_TYPE = {
+  movie: "movies",
+  tvshow: "tvshows",
+  anime: "animes",
+  novel: "novels"
+};
+var KIND_DE_POST = {
+  movies: "movie",
+  tvshows: "tvshow",
+  animes: "anime",
+  novels: "novel"
+};
+var SEGMENTO = {
+  movie: "pelicula",
+  tvshow: "serie",
+  anime: "anime",
+  novel: "novela"
+};
 function _tipoDeMedio(kind) {
   if (kind === "movie") return "movie";
   if (kind === "anime") return "anime";
@@ -282,8 +297,8 @@ function _numero(x) {
 }
 function _generos(i) {
   const nombres = (i.genres || []).map((id) => {
-    var _a;
-    return (_a = _taxonomias == null ? void 0 : _taxonomias.genres[String(id)]) == null ? void 0 : _a.name;
+    var _a, _b;
+    return (_b = (_a = _taxonomias == null ? void 0 : _taxonomias.genres[String(id)]) == null ? void 0 : _a.name) == null ? void 0 : _b.replace(/&amp;/g, "&");
   }).filter((x) => !!x);
   return nombres.length ? nombres : void 0;
 }
@@ -356,7 +371,7 @@ var _TIPO_VIEJO = {
   movies: "movie",
   tvshows: "tvshow",
   animes: "anime",
-  novels: "tvshow"
+  novels: "novel"
 };
 function _leerFiltro(filter) {
   const v = (k) => {
@@ -393,7 +408,7 @@ function _opciones(tax, todos, orden) {
   const out = { "": todos };
   const lista = Object.keys(tax || {}).map((id) => ({ id, t: tax[id] }));
   lista.sort((a, b) => orden ? orden(a.t, b.t) : a.t.name.localeCompare(b.t.name));
-  for (const { id, t } of lista) out[id] = t.name;
+  for (const { id, t } of lista) out[id] = t.name.replace(/&amp;/g, "&");
   return out;
 }
 async function createFilter() {
@@ -401,7 +416,7 @@ async function createFilter() {
   return {
     tipo: {
       title: "Tipo",
-      options: { "": "Todos", movie: "Pel\xEDculas", tvshow: "Series", anime: "Animes" },
+      options: { "": "Todos", movie: "Pel\xEDculas", tvshow: "Series", anime: "Animes", novel: "Novelas" },
       default: "",
       min: 1,
       max: 1
@@ -496,14 +511,15 @@ var _KIND_DE_SEGMENTO = {
   peliculas: "movie",
   series: "tvshow",
   animes: "anime",
-  novelas: "tvshow"
+  novela: "novel",
+  novelas: "novel"
 };
 function _referenciaDe(url) {
   const ep = /[?&]ep=(\d+)/.exec(url);
   const t = /\/temporada\/(\d+)\/episodio\/(\d+)/.exec(url) || /[?&]s=(\d+)&e=(\d+)/.exec(url);
-  const actual = /\/(pelicula|serie|anime)\/\d+\/([^/?#]+)/.exec(url);
+  const actual = /\/(pelicula|serie|anime|novela)\/\d+\/([^/?#]+)/.exec(url);
   const vieja = /\/(peliculas|series|animes|novelas)\/([^/?#]+)/.exec(url);
-  const suelto = /\/(pelicula|serie|anime)\//.exec(url);
+  const suelto = /\/(pelicula|serie|anime|novela)\//.exec(url);
   const m = actual || vieja;
   const seg = m ? m[1] : suelto ? suelto[1] : "";
   const kind = _KIND_DE_SEGMENTO[seg];
@@ -525,7 +541,7 @@ async function _ficha(ref) {
   try {
     return await _datos(`/single/${tipo}?slug=${encodeURIComponent(ref.slug)}&postType=${tipo}`);
   } catch (e) {
-    const otro = ref.kind === "anime" ? "tvshows" : ref.kind === "tvshow" ? "animes" : null;
+    const otro = ref.kind === "anime" ? "tvshows" : ref.kind === "tvshow" ? "animes" : ref.kind === "novel" ? "tvshows" : null;
     if (!otro) throw new Error("Este t\xEDtulo ya no est\xE1 en LaMovie");
     return _datos(`/single/${otro}?slug=${encodeURIComponent(ref.slug)}&postType=${otro}`);
   }

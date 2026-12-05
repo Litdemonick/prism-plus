@@ -61,15 +61,25 @@ async function _datos<T = any>(ruta: string): Promise<T> {
 }
 
 // ─── Tipos de contenido ─────────────────────────────────────────────────────
-type Kind = 'movie' | 'tvshow' | 'anime';
-const KINDS: Kind[] = ['movie', 'tvshow', 'anime'];
+// `novel`: las telenovelas, un tipo aparte en la API (`novels`). Antes no
+// estaba y la extensión las descartaba en silencio: «Sin senos no hay paraíso»
+// salía en el buscador del sitio y no en el de la app (medido el 2026-12-05,
+// 47 en el sitio). Se piden y se ven igual que una serie.
+type Kind = 'movie' | 'tvshow' | 'anime' | 'novel';
+const KINDS: Kind[] = ['movie', 'tvshow', 'anime', 'novel'];
 
 /** El `postType` de la API para cada tipo, y al revés. */
-const POST_TYPE: Record<Kind, string> = { movie: 'movies', tvshow: 'tvshows', anime: 'animes' };
-const KIND_DE_POST: Record<string, Kind> = { movies: 'movie', tvshows: 'tvshow', animes: 'anime' };
+const POST_TYPE: Record<Kind, string> = {
+  movie: 'movies', tvshow: 'tvshows', anime: 'animes', novel: 'novels',
+};
+const KIND_DE_POST: Record<string, Kind> = {
+  movies: 'movie', tvshows: 'tvshow', animes: 'anime', novels: 'novel',
+};
 
 // El tramo de la dirección para cada tipo (/pelicula/:id/:slug, etc.).
-const SEGMENTO: Record<Kind, string> = { movie: 'pelicula', tvshow: 'serie', anime: 'anime' };
+const SEGMENTO: Record<Kind, string> = {
+  movie: 'pelicula', tvshow: 'serie', anime: 'anime', novel: 'novela',
+};
 
 function _tipoDeMedio(kind: string): MediaType {
   if (kind === 'movie') return 'movie';
@@ -149,7 +159,8 @@ function _numero(x: string | number | null | undefined): number | undefined {
 
 function _generos(i: LMItem): string[] | undefined {
   const nombres = (i.genres || [])
-    .map((id) => _taxonomias?.genres[String(id)]?.name)
+    // «Action &amp; Adventure»: el sitio guarda el nombre con el & escapado.
+    .map((id) => _taxonomias?.genres[String(id)]?.name?.replace(/&amp;/g, '&'))
     .filter((x): x is string => !!x);
   return nombres.length ? nombres : undefined;
 }
@@ -254,7 +265,7 @@ interface Filtro {
 
 // Los valores de versiones anteriores, por si la app los tiene guardados.
 const _TIPO_VIEJO: Record<string, Kind> = {
-  movies: 'movie', tvshows: 'tvshow', animes: 'anime', novels: 'tvshow',
+  movies: 'movie', tvshows: 'tvshow', animes: 'anime', novels: 'novel',
 };
 
 function _leerFiltro(filter?: Record<string, string[]>): Filtro {
@@ -300,7 +311,7 @@ function _opciones(
   const out: Record<string, string> = { '': todos };
   const lista = Object.keys(tax || {}).map((id) => ({ id, t: (tax as Taxonomia)[id] }));
   lista.sort((a, b) => (orden ? orden(a.t, b.t) : a.t.name.localeCompare(b.t.name)));
-  for (const { id, t } of lista) out[id] = t.name;
+  for (const { id, t } of lista) out[id] = t.name.replace(/&amp;/g, '&');
   return out;
 }
 
@@ -309,7 +320,7 @@ export async function createFilter(): Promise<Record<string, unknown>> {
   return {
     tipo: {
       title: 'Tipo',
-      options: { '': 'Todos', movie: 'Películas', tvshow: 'Series', anime: 'Animes' },
+      options: { '': 'Todos', movie: 'Películas', tvshow: 'Series', anime: 'Animes', novel: 'Novelas' },
       default: '', min: 1, max: 1,
     },
     orden: {
@@ -420,7 +431,7 @@ interface Referencia {
 
 const _KIND_DE_SEGMENTO: Record<string, Kind> = {
   pelicula: 'movie', serie: 'tvshow', anime: 'anime',
-  peliculas: 'movie', series: 'tvshow', animes: 'anime', novelas: 'tvshow',
+  peliculas: 'movie', series: 'tvshow', animes: 'anime', novela: 'novel', novelas: 'novel',
 };
 
 /**
@@ -437,9 +448,9 @@ function _referenciaDe(url: string): Referencia {
   const ep = /[?&]ep=(\d+)/.exec(url);
   const t =
     /\/temporada\/(\d+)\/episodio\/(\d+)/.exec(url) || /[?&]s=(\d+)&e=(\d+)/.exec(url);
-  const actual = /\/(pelicula|serie|anime)\/\d+\/([^/?#]+)/.exec(url);
+  const actual = /\/(pelicula|serie|anime|novela)\/\d+\/([^/?#]+)/.exec(url);
   const vieja = /\/(peliculas|series|animes|novelas)\/([^/?#]+)/.exec(url);
-  const suelto = /\/(pelicula|serie|anime)\//.exec(url);
+  const suelto = /\/(pelicula|serie|anime|novela)\//.exec(url);
   const m = actual || vieja;
   const seg = m ? m[1] : suelto ? suelto[1] : '';
   const kind = _KIND_DE_SEGMENTO[seg];
@@ -464,7 +475,10 @@ async function _ficha(ref: Referencia): Promise<LMItem> {
     return await _datos<LMItem>(`/single/${tipo}?slug=${encodeURIComponent(ref.slug)}&postType=${tipo}`);
   } catch (e) {
     // Una serie que el sitio pasó a anime (o al revés).
-    const otro = ref.kind === 'anime' ? 'tvshows' : ref.kind === 'tvshow' ? 'animes' : null;
+    const otro = ref.kind === 'anime' ? 'tvshows'
+      : ref.kind === 'tvshow' ? 'animes'
+      : ref.kind === 'novel' ? 'tvshows'
+      : null;
     if (!otro) throw new Error('Este título ya no está en LaMovie');
     return _datos<LMItem>(`/single/${otro}?slug=${encodeURIComponent(ref.slug)}&postType=${otro}`);
   }
