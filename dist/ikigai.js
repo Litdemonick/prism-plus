@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Ikigai Mangas
-// @version      1.1.9
+// @version      1.2.0
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -8,17 +8,44 @@
 // @type         mixedReading
 // @nsfw         false
 // @latestLabel  nuevos-capitulos
-// @webSite      https://visorikigai.gettocaboca.com
+// @webSite      https://visualikigai.cmpunjabrashancard.pk
 // @description  Cómics, manhwas y novelas ligeras en español. Catálogo grande con filtros por tipo, género y orden.
 // ==/PrismHubExtension==
 // extensions/ikigai/index.ts
-var BASE = "https://visorikigai.gettocaboca.com";
+var DOMINIOS = [
+  "https://visualikigai.cmpunjabrashancard.pk",
+  "https://visualikigai.treefy.online",
+  "https://visualikigai.aplikando.com",
+  "https://visorikigai.gettocaboca.com"
+];
+var BASE = DOMINIOS[0];
 var LECTOR = "https://viralikigai.radiot.space";
-async function _html(url) {
+function _pedir(url, sitio) {
   return sendMessage(
     "request",
-    JSON.stringify([url, { method: "get", headers: { Referer: BASE + "/" } }])
+    JSON.stringify([url, { method: "get", headers: { Referer: sitio + "/" } }])
   );
+}
+async function _html(url) {
+  const propio = DOMINIOS.find((d) => url.startsWith(d));
+  if (!propio) return _pedir(url, BASE);
+  const ruta = url.slice(propio.length);
+  try {
+    return await _pedir(BASE + ruta, BASE);
+  } catch (primero) {
+    for (const otro of DOMINIOS) {
+      if (otro === BASE) continue;
+      try {
+        const html = await _pedir(otro + ruta, otro);
+        if (!/ikigai/i.test(html)) continue;
+        console.log(`[ikigai] ${BASE} no contesta, se sigue con ${otro}`);
+        BASE = otro;
+        return html;
+      } catch (e) {
+      }
+    }
+    throw primero;
+  }
 }
 function _decode(s) {
   return s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").trim();

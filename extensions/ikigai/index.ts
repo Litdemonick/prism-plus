@@ -4,7 +4,24 @@ import type { PrismItem, PrismDetail, PrismMangaWatch } from '../../sdk/types';
 // a diferencia de fetch() que usa http.Client básico.
 declare function sendMessage(channel: string, data: string): Promise<string>;
 
-const BASE = 'https://visorikigai.gettocaboca.com';
+// ─── Dónde vive el catálogo ─────────────────────────────────────────────────
+//
+// Ikigai cambia de dominio cada tanto y deja el viejo muerto: el 2026-12-05
+// `visorikigai.gettocaboca.com` resolvía pero no aceptaba conexiones, y la
+// extensión se quedaba sin nada. Su propio visor de capítulos (LECTOR, que no
+// se mudó) lista los dominios vigentes; de ahí salen estos, el que andaba
+// primero. Los enlaces guardados son solo el nombre de la serie, sin dominio,
+// así que una mudanza no rompe nada guardado.
+//
+// Se usa el primero. Si falla la red, se prueba el siguiente y el que contesta
+// queda como el de la sesión. Mientras el primero ande no suma ninguna demora.
+const DOMINIOS = [
+  'https://visualikigai.cmpunjabrashancard.pk',
+  'https://visualikigai.treefy.online',
+  'https://visualikigai.aplikando.com',
+  'https://visorikigai.gettocaboca.com',
+];
+let BASE = DOMINIOS[0];
 // Los capítulos NO se leen en el mismo dominio que el catálogo: el visor vive
 // aparte. Confirmado mirando la navegación real del sitio.
 const LECTOR = 'https://viralikigai.radiot.space';
@@ -12,11 +29,36 @@ const LECTOR = 'https://viralikigai.radiot.space';
 // El sitio es Qwik con render en servidor, así que el HTML ya viene armado y se
 // puede leer sin ejecutar JavaScript. Eso deja marcas <!--qv ...--> entre medio
 // del marcado; ninguna de las expresiones de acá depende de ellas.
-async function _html(url: string): Promise<string> {
+function _pedir(url: string, sitio: string): Promise<string> {
   return sendMessage(
     'request',
-    JSON.stringify([url, { method: 'get', headers: { Referer: BASE + '/' } }]),
+    JSON.stringify([url, { method: 'get', headers: { Referer: sitio + '/' } }]),
   );
+}
+
+async function _html(url: string): Promise<string> {
+  const propio = DOMINIOS.find((d) => url.startsWith(d));
+  if (!propio) return _pedir(url, BASE);
+  const ruta = url.slice(propio.length);
+  try {
+    return await _pedir(BASE + ruta, BASE);
+  } catch (primero) {
+    for (const otro of DOMINIOS) {
+      if (otro === BASE) continue;
+      try {
+        const html = await _pedir(otro + ruta, otro);
+        // Un dominio abandonado puede contestar con una página de parking:
+        // solo cuenta si de verdad es el sitio.
+        if (!/ikigai/i.test(html)) continue;
+        console.log(`[ikigai] ${BASE} no contesta, se sigue con ${otro}`);
+        BASE = otro;
+        return html;
+      } catch {
+        // Se prueba el siguiente.
+      }
+    }
+    throw primero;
+  }
 }
 
 function _decode(s: string): string {
