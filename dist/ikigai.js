@@ -1,13 +1,12 @@
 // ==PrismHubExtension==
 // @name         Ikigai Mangas
-// @version      1.2.2
+// @version      1.2.3
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
 // @package      io.prismhub.ikigai
 // @type         mixedReading
 // @nsfw         false
-// @contentKind  manga-y-comic
 // @latestLabel  nuevos-capitulos
 // @webSite      https://visualikigai.cmpunjabrashancard.pk
 // @description  Cómics, manhwas y novelas ligeras en español. Catálogo grande con filtros por tipo, género y orden.

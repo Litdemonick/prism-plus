@@ -108,10 +108,9 @@
     {
       "name": "Ikigai Mangas",
       "package": "io.prismhub.ikigai",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "author": "PrismPlus",
       "type": "mixedReading",
-      "contentKind": "manga-y-comic",
       "icon": "",
       "description": "Cómics, manhwas y novelas ligeras en español. Catálogo grande con filtros por tipo, género y orden.",
       "lang": "es",
@@ -119,8 +118,8 @@
       "license": "MIT",
       "latestLabel": "nuevos-capitulos",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/ikigai.js",
-      "sha256": "f15d4deba6ecf2d0d73a51462691deb68331f1889aeb83414b3a1b8afcdde474",
-      "signature": "qBJbovJck9Nuy/En2vbuGWWeuvKSti78AMdwqoHbbASKH+dGHJhbsE24m/Fe2F2WsDvVHxhUFB8mUpRZKGFUDw=="
+      "sha256": "e4c74eb9acf2978fdd155ec67ba4582774283dd2e7d56a1b34a775fd236e18d4",
+      "signature": "OPXrx0vWP3vyXUoES7DCfpnTBJZlLHf/Tj8j87D4Lh97P4h8UM4+wr4T68tudZXa+DBdT+DcJIHHfUKlS8gLAA=="
     },
     {
       "name": "JKAnime",
