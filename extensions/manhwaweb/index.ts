@@ -314,10 +314,29 @@ export async function detail(id: string): Promise<PrismDetail> {
       // Extract chapter ID: last non-empty path segment of the link
       const chapterId = link.replace(/\/$/, '').split('/').pop() ?? link;
       const num = c['chapter'] as number;
+      // La vista previa del capítulo (`img`, una lista). Solo la traen
+      // algunos (medido 2026-12-06: 249 de 1661 capítulos en 20 obras), y
+      // las alojadas en imageshack están muertas (0 de 17 cargaron; las de
+      // img1mw/img2mw, 23 de 23): esas no se mandan. La app la muestra solo
+      // si el usuario enciende el ojo de vista previa (spoilers).
+      const imgs = Array.isArray(c['img']) ? (c['img'] as unknown[]) : [];
+      const previews = imgs
+        .filter((u): u is string => typeof u === 'string' && /^https?:\/\//.test(u) && !/imageshack/i.test(u))
+        .slice(0, 4);
+      const thumbnail = previews[0];
+      // La fecha en que el sitio subió el capítulo (`create`, en milisegundos),
+      // la misma que muestra la web debajo de cada uno.
+      const creado = Number(c['create']);
+      const airDate = Number.isFinite(creado) && creado > 0
+        ? new Date(creado).toISOString().slice(0, 10)
+        : undefined;
       return {
         title: `Capítulo ${num}`,
         url: chapterId,
         number: typeof num === 'number' ? num : undefined,
+        thumbnail,
+        previews: previews.length ? previews : undefined,
+        airDate,
       };
     })
     .filter((e): e is NonNullable<typeof e> => e !== null);

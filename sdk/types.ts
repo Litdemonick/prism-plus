@@ -77,6 +77,9 @@ export interface PrismEpisode {
   url: string;
   /** Miniatura del episodio */
   thumbnail?: string;
+  /** Imágenes de vista previa del capítulo (pueden ser spoilers; la app las
+   *  muestra solo si el usuario toca el ojo). Máximo 4. */
+  previews?: string[];
   /** Duración en segundos */
   duration?: number;
   /** Fecha de estreno — ISO 8601 (YYYY-MM-DD) */

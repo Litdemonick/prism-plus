@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ManhwaWeb
-// @version      1.4.5
+// @version      1.4.6
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -236,10 +236,18 @@ async function detail(id) {
     if (!link) return null;
     const chapterId = (_b = link.replace(/\/$/, "").split("/").pop()) != null ? _b : link;
     const num = c["chapter"];
+    const imgs = Array.isArray(c["img"]) ? c["img"] : [];
+    const previews = imgs.filter((u) => typeof u === "string" && /^https?:\/\//.test(u) && !/imageshack/i.test(u)).slice(0, 4);
+    const thumbnail = previews[0];
+    const creado = Number(c["create"]);
+    const airDate = Number.isFinite(creado) && creado > 0 ? new Date(creado).toISOString().slice(0, 10) : void 0;
     return {
       title: `Cap\xEDtulo ${num}`,
       url: chapterId,
-      number: typeof num === "number" ? num : void 0
+      number: typeof num === "number" ? num : void 0,
+      thumbnail,
+      previews: previews.length ? previews : void 0,
+      airDate
     };
   }).filter((e) => e !== null);
   const rawStatus = String((_a = d["_status"]) != null ? _a : "").toLowerCase();
@@ -366,6 +374,25 @@ function _mediaType(u) {
   return /\.mp4$/i.test(_rutaDe(u)) ? 'mp4' : 'hls';
 }
 
+// Un episodio del SDK ({title, url, thumbnail?, duration?, airDate?}) como
+// lo espera PrismHub ({name, url, ...}). Antes solo pasaban name y url: la
+// miniatura, la duración y la fecha que ya mandaba la extensión se perdían
+// acá. Lo que no viene, no se agrega (PrismHub sigue igual que antes).
+function _epApp(e, primeroName) {
+  var o = {
+    name: primeroName ? (e.name || e.title || e.url) : (e.title || e.name || e.url),
+    url: e.url
+  };
+  if (e.thumbnail) o.thumbnail = String(e.thumbnail);
+  if (Array.isArray(e.previews)) {
+    var pv = e.previews.filter(function (x) { return typeof x === 'string' && x; }).slice(0, 4);
+    if (pv.length) o.previews = pv;
+  }
+  if (typeof e.duration === 'number' && e.duration > 0) o.duration = e.duration;
+  if (e.airDate) o.airDate = String(e.airDate);
+  return o;
+}
+
 export default class extends Extension {
   async latest(page) { return latest(page); }
   async search(kw, page, filter) { return search(kw, page, filter); }
@@ -405,7 +432,7 @@ export default class extends Extension {
           urls: s.episodes.filter(function (e) {
             return e && e.url;
           }).map(function (e) {
-            return { name: e.title || e.name || e.url, url: e.url };
+            return _epApp(e, false);
           })
         };
       });
@@ -421,7 +448,7 @@ export default class extends Extension {
           urls: (Array.isArray(g.urls) ? g.urls : []).filter(function (e) {
             return e && e.url;
           }).map(function (e) {
-            return { name: e.name || e.title || e.url, url: e.url };
+            return _epApp(e, true);
           })
         };
       });
@@ -429,7 +456,7 @@ export default class extends Extension {
       grouped = [{
         title: 'Episodios',
         urls: eps.filter(function (e) { return e && e.url; }).map(function (e) {
-          return { name: e.title || e.name || e.url, url: e.url };
+          return _epApp(e, false);
         })
       }];
     }
