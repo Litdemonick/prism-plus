@@ -211,40 +211,92 @@ export async function detail(url: string): Promise<PrismDetail> {
   const fullUrl = _fullUrl(url);
   const html = await _get(fullUrl);
 
-  // El <h1> del título NO contiene solo texto: trae un <small>(2022)</small>
-  // con el año adentro. El patrón anterior exigía </h1> justo después del
-  // texto ([^<]+? no puede cruzar una etiqueta), así que no matcheaba nunca y
-  // el detalle quedaba sin título — y como el Historial/Favoritos guardan el
-  // título que viene del detalle, la card del Home también salía en blanco.
-  // Se toma todo el interior del h1, se descarta el <small> del año y se
-  // limpian etiquetas por si el sitio agrega alguna más.
-  const titleHtml = /<h1 class="element-title[^"]*">([\s\S]*?)<\/h1>/i.exec(html)?.[1] ?? '';
-  const title = decodeEntities(
+  // ── El sitio rediseñó la ficha (medido 2026-12-06) ─────────────────────
+  //
+  // El encabezado pasó a clases `zt-hd__*`: el título va en
+  // `<h1 class="zt-hd__title">`, la portada en `.zt-hd__cover img`, los
+  // géneros en `.zt-hd__genre` y el estado en `.zt-hd__state--…`. Con los
+  // patrones viejos la ficha llegaba SIN título ni portada (la app mostraba
+  // «Sin título» en la ficha y en el lector, y el historial lo guardaba así).
+  // Se prueba primero lo nuevo, después lo viejo (por si el sitio vuelve
+  // atrás) y al final las etiquetas `og:` de la página.
+  const titleHtml =
+    /<h1 class="zt-hd__title[^"]*"[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1] ??
+    /<h1 class="element-title[^"]*">([\s\S]*?)<\/h1>/i.exec(html)?.[1] ??
+    '';
+  // El viejo traía un <small>(2022)</small> con el año dentro del h1.
+  let title = decodeEntities(
     stripTags(titleHtml.replace(/<small[\s\S]*?<\/small>/gi, '')),
   ).trim();
-  const cover = /<img class="book-thumbnail" src="([^"]+)"/i.exec(html)?.[1];
+  if (!title) {
+    const og = /<meta property="og:title" content="([^"]+)"/i.exec(html)?.[1] ?? '';
+    title = decodeEntities(og)
+      .replace(/^Ver\s+/i, '')
+      .replace(/\s+Online Gratis\s*\|.*$/i, '')
+      .replace(/\s*\|\s*ZonaTMO\s*$/i, '')
+      .trim();
+  }
+  const cover =
+    /<div class="zt-hd__cover">\s*<img src="([^"]+)"/i.exec(html)?.[1] ??
+    /<img class="book-thumbnail" src="([^"]+)"/i.exec(html)?.[1] ??
+    /<meta property="og:image" content="([^"]+)"/i.exec(html)?.[1];
   const description = stripTags(
-    /<p class="element-description[^"]*" id="manga-synopsis">([\s\S]*?)<\/p>/i.exec(html)?.[1] ?? '',
+    /<p[^>]*id="manga-synopsis"[^>]*>([\s\S]*?)<\/p>/i.exec(html)?.[1] ?? '',
   ).trim();
 
   const genres: string[] = [];
-  for (const m of html.matchAll(
-    /class="badge badge-primary py-2 px-4 mx-1 my-2"\s*href="https:\/\/zonatmo\.org\/biblioteca\?genders\[\]=\d+">\s*([^<]+?)\s*</g,
-  )) {
+  for (const m of html.matchAll(/class="zt-hd__genre"[^>]*>\s*([^<]+?)\s*</g)) {
     genres.push(decodeEntities(m[1].trim()));
   }
+  if (genres.length === 0) {
+    for (const m of html.matchAll(
+      /class="badge badge-primary py-2 px-4 mx-1 my-2"\s*href="https:\/\/zonatmo\.org\/biblioteca\?genders\[\]=\d+">\s*([^<]+?)\s*</g,
+    )) {
+      genres.push(decodeEntities(m[1].trim()));
+    }
+  }
 
+  const estadoNuevo = /zt-hd__state--([a-z]+)/i.exec(html)?.[1];
   const statusText = /class="book-status [a-z]+">(?:[\s\S]*?<\/span>)?\s*([^<]+)</i.exec(html)?.[1]?.trim();
   const status: PrismDetail['status'] =
-    statusText === 'En curso'
+    estadoNuevo === 'publishing' || statusText === 'En curso'
       ? 'ongoing'
-      : statusText === 'Completado'
+      : estadoNuevo === 'ended' || statusText === 'Completado' || statusText === 'Finalizado'
         ? 'completed'
-        : statusText === 'Finalizado'
-          ? 'completed'
-          : statusText === 'Hiatus'
-            ? 'hiatus'
-            : undefined;
+        : estadoNuevo === 'hiatus' || statusText === 'Hiatus'
+          ? 'hiatus'
+          : undefined;
+
+  // Las cifras del encabezado: «2026 Estreno», «4.5 Puntuación».
+  const cifras = new Map<string, string>();
+  for (const m of html.matchAll(
+    /<b[^>]*>(?:<i[^>]*><\/i>)?\s*([^<]*?)\s*<\/b>\s*<span>([^<]+)<\/span>/g,
+  )) {
+    cifras.set(m[2].trim().toLowerCase(), m[1].trim());
+  }
+  const anio = parseInt(cifras.get('estreno') ?? '', 10);
+  const puntaje = parseFloat(cifras.get('puntuación') ?? '');
+
+  // Autor y otros títulos, para la sección «Detalles» de la app. «Subido
+  // por» y «Actualizado» son del sitio, no de la obra: quedan afuera.
+  const extra: Record<string, string> = {};
+  for (const m of html.matchAll(/<dt>\s*([^<]+?)\s*<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g)) {
+    const clave = decodeEntities(m[1].trim());
+    if (/^(subido por|actualizado)$/i.test(clave)) continue;
+    const valor = decodeEntities(stripTags(m[2]).replace(/\s+/g, ' ')).trim();
+    if (valor) extra[clave] = valor;
+  }
+  const otros: string[] = [];
+  const alt = /<p class="zt-hd__alt">([\s\S]*?)<\/p>/i.exec(html)?.[1];
+  if (alt) otros.push(decodeEntities(stripTags(alt)).trim());
+  const lista = /<details class="zt-hd__alts[^"]*"[^>]*>([\s\S]*?)<\/details>/i.exec(html)?.[1];
+  if (lista) {
+    for (const m of lista.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)) {
+      otros.push(decodeEntities(stripTags(m[1])).trim());
+    }
+  }
+  const otrosUnicos = [...new Set(otros.filter((o) => o && o !== title))];
+  if (otrosUnicos.length > 0) extra['Títulos alternativos'] = otrosUnicos.join(', ');
 
   // Cada capítulo puede tener varios grupos de traducción subidos — se usa
   // el primer link "Leer online" listado (el que el sitio muestra primero
@@ -262,7 +314,17 @@ export async function detail(url: string): Promise<PrismDetail> {
   }
   episodes.reverse();
 
-  return { title, cover, description, genres, episodes, status };
+  return {
+    title,
+    cover,
+    description,
+    genres,
+    episodes,
+    status,
+    year: Number.isFinite(anio) && anio > 0 ? anio : undefined,
+    rating: Number.isFinite(puntaje) && puntaje > 0 ? puntaje : undefined,
+    extra: Object.keys(extra).length > 0 ? extra : undefined,
+  };
 }
 
 // ─── Lectura ────────────────────────────────────────────────────────────────

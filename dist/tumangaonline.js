@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         TuMangaOnline
-// @version      1.1.0
+// @version      1.1.1
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -362,25 +362,61 @@ async function createFilter() {
   };
 }
 async function detail(url) {
-  var _a, _b, _c, _d, _e, _f, _g;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t;
   const fullUrl = _fullUrl(url);
   const html = await _get(fullUrl);
-  const titleHtml = (_b = (_a = /<h1 class="element-title[^"]*">([\s\S]*?)<\/h1>/i.exec(html)) == null ? void 0 : _a[1]) != null ? _b : "";
-  const title = decodeEntities(
+  const titleHtml = (_d = (_c = (_a = /<h1 class="zt-hd__title[^"]*"[^>]*>([\s\S]*?)<\/h1>/i.exec(html)) == null ? void 0 : _a[1]) != null ? _c : (_b = /<h1 class="element-title[^"]*">([\s\S]*?)<\/h1>/i.exec(html)) == null ? void 0 : _b[1]) != null ? _d : "";
+  let title = decodeEntities(
     stripTags(titleHtml.replace(/<small[\s\S]*?<\/small>/gi, ""))
   ).trim();
-  const cover = (_c = /<img class="book-thumbnail" src="([^"]+)"/i.exec(html)) == null ? void 0 : _c[1];
+  if (!title) {
+    const og = (_f = (_e = /<meta property="og:title" content="([^"]+)"/i.exec(html)) == null ? void 0 : _e[1]) != null ? _f : "";
+    title = decodeEntities(og).replace(/^Ver\s+/i, "").replace(/\s+Online Gratis\s*\|.*$/i, "").replace(/\s*\|\s*ZonaTMO\s*$/i, "").trim();
+  }
+  const cover = (_k = (_i = (_g = /<div class="zt-hd__cover">\s*<img src="([^"]+)"/i.exec(html)) == null ? void 0 : _g[1]) != null ? _i : (_h = /<img class="book-thumbnail" src="([^"]+)"/i.exec(html)) == null ? void 0 : _h[1]) != null ? _k : (_j = /<meta property="og:image" content="([^"]+)"/i.exec(html)) == null ? void 0 : _j[1];
   const description = stripTags(
-    (_e = (_d = /<p class="element-description[^"]*" id="manga-synopsis">([\s\S]*?)<\/p>/i.exec(html)) == null ? void 0 : _d[1]) != null ? _e : ""
+    (_m = (_l = /<p[^>]*id="manga-synopsis"[^>]*>([\s\S]*?)<\/p>/i.exec(html)) == null ? void 0 : _l[1]) != null ? _m : ""
   ).trim();
   const genres = [];
-  for (const m of html.matchAll(
-    /class="badge badge-primary py-2 px-4 mx-1 my-2"\s*href="https:\/\/zonatmo\.org\/biblioteca\?genders\[\]=\d+">\s*([^<]+?)\s*</g
-  )) {
+  for (const m of html.matchAll(/class="zt-hd__genre"[^>]*>\s*([^<]+?)\s*</g)) {
     genres.push(decodeEntities(m[1].trim()));
   }
-  const statusText = (_g = (_f = /class="book-status [a-z]+">(?:[\s\S]*?<\/span>)?\s*([^<]+)</i.exec(html)) == null ? void 0 : _f[1]) == null ? void 0 : _g.trim();
-  const status = statusText === "En curso" ? "ongoing" : statusText === "Completado" ? "completed" : statusText === "Finalizado" ? "completed" : statusText === "Hiatus" ? "hiatus" : void 0;
+  if (genres.length === 0) {
+    for (const m of html.matchAll(
+      /class="badge badge-primary py-2 px-4 mx-1 my-2"\s*href="https:\/\/zonatmo\.org\/biblioteca\?genders\[\]=\d+">\s*([^<]+?)\s*</g
+    )) {
+      genres.push(decodeEntities(m[1].trim()));
+    }
+  }
+  const estadoNuevo = (_n = /zt-hd__state--([a-z]+)/i.exec(html)) == null ? void 0 : _n[1];
+  const statusText = (_p = (_o = /class="book-status [a-z]+">(?:[\s\S]*?<\/span>)?\s*([^<]+)</i.exec(html)) == null ? void 0 : _o[1]) == null ? void 0 : _p.trim();
+  const status = estadoNuevo === "publishing" || statusText === "En curso" ? "ongoing" : estadoNuevo === "ended" || statusText === "Completado" || statusText === "Finalizado" ? "completed" : estadoNuevo === "hiatus" || statusText === "Hiatus" ? "hiatus" : void 0;
+  const cifras = /* @__PURE__ */ new Map();
+  for (const m of html.matchAll(
+    /<b[^>]*>(?:<i[^>]*><\/i>)?\s*([^<]*?)\s*<\/b>\s*<span>([^<]+)<\/span>/g
+  )) {
+    cifras.set(m[2].trim().toLowerCase(), m[1].trim());
+  }
+  const anio = parseInt((_q = cifras.get("estreno")) != null ? _q : "", 10);
+  const puntaje = parseFloat((_r = cifras.get("puntuaci\xF3n")) != null ? _r : "");
+  const extra = {};
+  for (const m of html.matchAll(/<dt>\s*([^<]+?)\s*<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g)) {
+    const clave = decodeEntities(m[1].trim());
+    if (/^(subido por|actualizado)$/i.test(clave)) continue;
+    const valor = decodeEntities(stripTags(m[2]).replace(/\s+/g, " ")).trim();
+    if (valor) extra[clave] = valor;
+  }
+  const otros = [];
+  const alt = (_s = /<p class="zt-hd__alt">([\s\S]*?)<\/p>/i.exec(html)) == null ? void 0 : _s[1];
+  if (alt) otros.push(decodeEntities(stripTags(alt)).trim());
+  const lista = (_t = /<details class="zt-hd__alts[^"]*"[^>]*>([\s\S]*?)<\/details>/i.exec(html)) == null ? void 0 : _t[1];
+  if (lista) {
+    for (const m of lista.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)) {
+      otros.push(decodeEntities(stripTags(m[1])).trim());
+    }
+  }
+  const otrosUnicos = [...new Set(otros.filter((o) => o && o !== title))];
+  if (otrosUnicos.length > 0) extra["T\xEDtulos alternativos"] = otrosUnicos.join(", ");
   const episodes = [];
   const chapterRe = /data-number="([0-9.]+)">\s*Capítulo [0-9.]+\s*<\/span>[\s\S]*?<a href="(https:\/\/zonatmo\.org\/view_uploads\/\d+)" class="btn btn-sm btn-primary">/g;
   for (const m of html.matchAll(chapterRe)) {
@@ -392,7 +428,17 @@ async function detail(url) {
     });
   }
   episodes.reverse();
-  return { title, cover, description, genres, episodes, status };
+  return {
+    title,
+    cover,
+    description,
+    genres,
+    episodes,
+    status,
+    year: Number.isFinite(anio) && anio > 0 ? anio : void 0,
+    rating: Number.isFinite(puntaje) && puntaje > 0 ? puntaje : void 0,
+    extra: Object.keys(extra).length > 0 ? extra : void 0
+  };
 }
 var _IMAGE_RE = /src="(https:\/\/[a-z0-9.-]+\.zonatmo\.org(?::\d+)?\/chapters\/[^"]+)"/g;
 async function watch(url) {
