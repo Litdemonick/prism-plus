@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ManhwaWeb
-// @version      1.4.6
+// @version      1.4.7
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -29,7 +29,8 @@ function _item(m) {
   const caps = m["_numero_cap"] || m["chapter"];
   const novela = m["_tipo"] === "novela" ? "Novela" : "";
   const update = [novela, caps != null ? `Cap. ${caps}` : ""].filter(Boolean).join(" \xB7 ") || void 0;
-  return { title, url: id, cover, update, headers: HEADERS };
+  const adult = m["_erotico"] === "si" ? true : m["_erotico"] === "no" ? false : void 0;
+  return { title, url: id, cover, update, headers: HEADERS, adult };
 }
 var GENRES = {
   "3": "Acci\xF3n",
@@ -252,7 +253,8 @@ async function detail(id) {
   }).filter((e) => e !== null);
   const rawStatus = String((_a = d["_status"]) != null ? _a : "").toLowerCase();
   const status = rawStatus.includes("publicando") ? "ongoing" : rawStatus.includes("finalizado") || rawStatus.includes("completo") ? "completed" : rawStatus.includes("pausa") || rawStatus.includes("hiatus") ? "hiatus" : rawStatus.includes("proximamente") || rawStatus.includes("pr\xF3ximamente") ? "upcoming" : void 0;
-  return { title, cover, description, episodes, genres, status, headers: HEADERS };
+  const adult = d["_erotico"] === "si" ? true : d["_erotico"] === "no" ? false : void 0;
+  return { title, cover, description, episodes, genres, status, headers: HEADERS, adult };
 }
 async function _paginas(chapterId) {
   var _a;
@@ -394,7 +396,10 @@ function _epApp(e, primeroName) {
 }
 
 export default class extends Extension {
-  async latest(page) { return latest(page); }
+  // El segundo argumento son las opciones de la app (hoy: `{adultos: true}`
+  // con el modo para adultos de la sesión encendido). Una extensión que no las usa
+  // las ignora; sin pasarlas, ninguna podía enterarse.
+  async latest(page, opciones) { return latest(page, opciones); }
   async search(kw, page, filter) { return search(kw, page, filter); }
   async createFilter(filter) { return (typeof createFilter === 'function') ? createFilter(filter) : {}; }
   async top(filter, page) { return (typeof top === 'function') ? top(filter, page) : []; }

@@ -26,7 +26,10 @@ function _item(m: Record<string, unknown>): PrismItem {
   // intacto porque la reparación de enlaces de la app compara títulos.
   const novela = m['_tipo'] === 'novela' ? 'Novela' : '';
   const update = [novela, caps != null ? `Cap. ${caps}` : ''].filter(Boolean).join(' · ') || undefined;
-  return { title, url: id, cover, update, headers: HEADERS };
+  // `_erotico` viene en el listado de /manhwa/library (no en /manhwa/nuevos):
+  // si falta, no se informa nada y la app decide con sus otras señales.
+  const adult = m['_erotico'] === 'si' ? true : m['_erotico'] === 'no' ? false : undefined;
+  return { title, url: id, cover, update, headers: HEADERS, adult };
 }
 
 // Géneros reales del sitio (id -> nombre) — confirmado desde el bundle JS
@@ -353,7 +356,17 @@ export async function detail(id: string): Promise<PrismDetail> {
     : rawStatus.includes('proximamente') || rawStatus.includes('próximamente') ? 'upcoming'
     : undefined;
 
-  return { title, cover, description, episodes, genres, status, headers: HEADERS };
+  // ── La marca de adultos del propio sitio ──────────────────────────────
+  //
+  // La ficha trae `_erotico` ("si"/"no"), que es lo que el sitio usa para
+  // separar su solapa de adultos. Sin informarlo, una obra erótica abierta
+  // por un camino normal (búsqueda, novedades) quedaba guardada como normal
+  // en la app: medido con «La Tienda del Placer» (`_erotico: "si"`, géneros
+  // Milf/Mujer casada, ninguno de los que la app reconoce como sexuales).
+  // Mismo campo que ya usa MangaDex con su contentRating.
+  const adult = d['_erotico'] === 'si' ? true : d['_erotico'] === 'no' ? false : undefined;
+
+  return { title, cover, description, episodes, genres, status, headers: HEADERS, adult };
 }
 
 // ── Capítulos que no se pueden leer (medido 2026-10-05) ─────────────────────

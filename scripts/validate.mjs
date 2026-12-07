@@ -29,7 +29,9 @@ const REQUIRED_EXPORTS = ['latest', 'search', 'detail', 'watch'];
 // makeHeader() de build.mjs. Opcional: sin declararlo, la extensión sigue
 // funcionando igual, solo queda "sin clasificar" en las zonas nuevas de la
 // app (Anime/Series/Películas).
-const VALID_CONTENT_KINDS = ['anime', 'accion-real', 'mixto'];
+// 'comic' y 'manga-y-comic' son de las extensiones de lectura: dicen a qué
+// zona de la app van (Cómics, o Mangas y Cómics). Ver Extension.contentKind.
+const VALID_CONTENT_KINDS = ['anime', 'accion-real', 'mixto', 'comic', 'manga-y-comic'];
 
 // ─── Scan ────────────────────────────────────────────────────────────────────
 

@@ -174,7 +174,7 @@
     {
       "name": "ManhwaWeb",
       "package": "io.prismhub.manhwaweb",
-      "version": "1.4.6",
+      "version": "1.4.7",
       "author": "PrismPlus",
       "type": "manga",
       "icon": "",
@@ -185,8 +185,8 @@
       "nsfw": "false",
       "latestLabel": "nuevos-capitulos",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/manhwaweb.js",
-      "sha256": "85f1e33284a1635dcddd3ff9e12950ff1e980836ae4e24715c84216afd5e1f25",
-      "signature": "3xILanF7VFYK22BPz+HlADwRF5SUCfzmyR5P5beul8xX8zRHwYADWmffXkpdyB5L8/0HCsvno999JGdMZVFnAQ=="
+      "sha256": "ee3525045dac48316f4da94c67b218c74525a684f6f40836ca71b28e90dd51fc",
+      "signature": "r5BAr7FhJ5wp//J4CrQPvIKfLUr2QPkNTDPzi15GpC+XTLU/4nhFJbWPqFYeM1HpMcpCvXP2+t4OKbeLta+jBQ=="
     },
     {
       "name": "Olympus",
