@@ -1,13 +1,13 @@
 // ==PrismHubExtension==
 // @name         TuMangaOnline
-// @version      1.1.2
+// @version      1.1.3
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
 // @package      io.prismhub.tumangaonline
 // @type         manga
 // @nsfw         false
-// @latestLabel  ultimos-anadidos
+// @latestLabel  lo-mas-leido
 // @webSite      https://zonatmo.org
 // @description  Todo el catálogo de ZonaTMO: manga, manhwa y manhua en español, con filtros bien completos.
 // ==/PrismHubExtension==
@@ -199,15 +199,37 @@ function _parseCatalog(html) {
   }
   return items;
 }
-async function latest(page) {
+var _finDelSemanal = null;
+var _yaEnElTop = /* @__PURE__ */ new Set();
+async function _top(orden, page) {
   const query = _buildQuery({
-    order_item: "creation",
-    order_dir: "desc",
+    sort: orden,
     "exclude_genders[]": _GENEROS_ADULTOS,
     page: page > 1 ? String(page) : void 0
   });
-  const html = await _get(`${BASE}/biblioteca?${query}`);
-  return _parseCatalog(html);
+  return _parseCatalog(await _get(`${BASE}/biblioteca?${query}`));
+}
+async function latest(page) {
+  if (page <= 1) {
+    _finDelSemanal = null;
+    _yaEnElTop.clear();
+  }
+  if (_finDelSemanal === null) {
+    const semanal = await _top("weekly", page);
+    if (semanal.length > 0) {
+      for (const o of semanal) _yaEnElTop.add(o.url);
+      return semanal;
+    }
+    _finDelSemanal = page - 1;
+  }
+  for (let i = 0; i < 3; i++) {
+    const mensual = await _top("monthly", page - _finDelSemanal + i);
+    if (mensual.length === 0) return [];
+    const nuevas = mensual.filter((o) => !_yaEnElTop.has(o.url));
+    for (const o of nuevas) _yaEnElTop.add(o.url);
+    if (nuevas.length > 0) return nuevas;
+  }
+  return [];
 }
 async function search(keyword, page, filter) {
   var _a, _b, _c, _d, _e;

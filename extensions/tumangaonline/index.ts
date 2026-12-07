@@ -59,8 +59,35 @@ function _parseCatalog(html: string): PrismItem[] {
   return items;
 }
 
+// Hasta qué página llegó el top semanal (null: todavía no se terminó) y lo
+// que ya se mostró, para que el mensual no repita. Se reinicia en la página 1.
+let _finDelSemanal: number | null = null;
+const _yaEnElTop = new Set<string>();
+
+/** Una página del top de la biblioteca, sin lo explícito. */
+async function _top(orden: 'weekly' | 'monthly', page: number): Promise<PrismItem[]> {
+  const query = _buildQuery({
+    sort: orden,
+    'exclude_genders[]': _GENEROS_ADULTOS,
+    page: page > 1 ? String(page) : undefined,
+  });
+  return _parseCatalog(await _get(`${BASE}/biblioteca?${query}`));
+}
+
 export async function latest(page: number): Promise<PrismItem[]> {
-  // ── «Lo último» sale de la biblioteca, no de la portada ─────────────────
+  // ── «Lo más leído»: primero el semanal y después el mensual ─────────────
+  //
+  // Pedido para el Inicio, en vez de lo último añadido. Es el «Lo más leído»
+  // de la portada del sitio, con sus dos pestañas una detrás de la otra (sin
+  // botones): las páginas del top semanal y, cuando se terminan (unas doce,
+  // medido), las del mensual, sin repetir las que ya salieron.
+  //
+  // Los dos salen de la biblioteca (`sort=weekly` / `sort=monthly`, los
+  // mismos enlaces «Ver todo el top» del sitio, mismo orden: medido en vivo),
+  // así que siguen aceptando que se excluyan géneros. Sin eso la segunda
+  // página del semanal ya traía obras explícitas (medido).
+  //
+  // ── Y sale de la biblioteca, no de la portada ───────────────────────────
   //
   // La portada tiene su sección de recién agregados, y era la que se usaba:
   // viene curada por el sitio y es la que le muestra a su gente. El problema
@@ -73,17 +100,31 @@ export async function latest(page: number): Promise<PrismItem[]> {
   // poco menos curado a cambio de poder decir qué no se quiere ver, que en el
   // Inicio no es negociable.
   //
-  // `/biblioteca` a secas devolvía el orden por defecto del sitio, que NO es
-  // por fecha: de ahí que antes «lo último» mostrara obras viejas. Por eso van
-  // los dos parámetros del orden puestos a mano.
-  const query = _buildQuery({
-    order_item: 'creation',
-    order_dir: 'desc',
-    'exclude_genders[]': _GENEROS_ADULTOS,
-    page: page > 1 ? String(page) : undefined,
-  });
-  const html = await _get(`${BASE}/biblioteca?${query}`);
-  return _parseCatalog(html);
+  // `/biblioteca` a secas devolvía el orden por defecto del sitio: por eso el
+  // orden va puesto a mano.
+  if (page <= 1) {
+    _finDelSemanal = null;
+    _yaEnElTop.clear();
+  }
+  if (_finDelSemanal === null) {
+    const semanal = await _top('weekly', page);
+    if (semanal.length > 0) {
+      for (const o of semanal) _yaEnElTop.add(o.url);
+      return semanal;
+    }
+    _finDelSemanal = page - 1;
+  }
+  // Del mensual, solo lo que no estuvo en el semanal. Si una página entera
+  // ya había salido, se mira la siguiente (hasta tres) para no devolver una
+  // vacía: la app lo tomaría como que no hay más.
+  for (let i = 0; i < 3; i++) {
+    const mensual = await _top('monthly', page - _finDelSemanal + i);
+    if (mensual.length === 0) return [];
+    const nuevas = mensual.filter((o) => !_yaEnElTop.has(o.url));
+    for (const o of nuevas) _yaEnElTop.add(o.url);
+    if (nuevas.length > 0) return nuevas;
+  }
+  return [];
 }
 
 export async function search(
