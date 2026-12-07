@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         TuMangaOnline
-// @version      1.1.3
+// @version      1.1.4
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -384,7 +384,7 @@ async function createFilter() {
   };
 }
 async function detail(url) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x;
   const fullUrl = _fullUrl(url);
   const html = await _get(fullUrl);
   const titleHtml = (_d = (_c = (_a = /<h1 class="zt-hd__title[^"]*"[^>]*>([\s\S]*?)<\/h1>/i.exec(html)) == null ? void 0 : _a[1]) != null ? _c : (_b = /<h1 class="element-title[^"]*">([\s\S]*?)<\/h1>/i.exec(html)) == null ? void 0 : _b[1]) != null ? _d : "";
@@ -428,10 +428,18 @@ async function detail(url) {
     const valor = decodeEntities(stripTags(m[2]).replace(/\s+/g, " ")).trim();
     if (valor) extra[clave] = valor;
   }
+  const kicker = (_t = (_s = /<p class="zt-hd__kicker">([\s\S]*?)<\/p>/i.exec(html)) == null ? void 0 : _s[1]) != null ? _t : "";
+  const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const tipo = (_u = /<a[^>]*>\s*([^<]+?)\s*<\/a>/i.exec(kicker)) == null ? void 0 : _u[1];
+  if (tipo) extra["Tipo"] = mayuscula(decodeEntities(tipo));
+  const demografia = (_v = /<span>\s*([^<]+?)\s*<\/span>/i.exec(kicker)) == null ? void 0 : _v[1];
+  if (demografia) extra["Demograf\xEDa"] = mayuscula(decodeEntities(demografia));
+  const visitas = cifras.get("visitas");
+  if (visitas) extra["Visitas"] = visitas;
   const otros = [];
-  const alt = (_s = /<p class="zt-hd__alt">([\s\S]*?)<\/p>/i.exec(html)) == null ? void 0 : _s[1];
+  const alt = (_w = /<p class="zt-hd__alt">([\s\S]*?)<\/p>/i.exec(html)) == null ? void 0 : _w[1];
   if (alt) otros.push(decodeEntities(stripTags(alt)).trim());
-  const lista = (_t = /<details class="zt-hd__alts[^"]*"[^>]*>([\s\S]*?)<\/details>/i.exec(html)) == null ? void 0 : _t[1];
+  const lista = (_x = /<details class="zt-hd__alts[^"]*"[^>]*>([\s\S]*?)<\/details>/i.exec(html)) == null ? void 0 : _x[1];
   if (lista) {
     for (const m of lista.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)) {
       otros.push(decodeEntities(stripTags(m[1])).trim());

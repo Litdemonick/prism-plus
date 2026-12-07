@@ -327,6 +327,19 @@ export async function detail(url: string): Promise<PrismDetail> {
     const valor = decodeEntities(stripTags(m[2]).replace(/\s+/g, ' ')).trim();
     if (valor) extra[clave] = valor;
   }
+  // Lo que el encabezado muestra y la ficha no traía (pedido): el tipo y
+  // la demografía de la línea de arriba del título («manga · shounen») y
+  // las visitas de las cifras («516 K Visitas»). La puntuación y el año ya
+  // van en sus campos propios, y los capítulos los cuenta la app.
+  const kicker = /<p class="zt-hd__kicker">([\s\S]*?)<\/p>/i.exec(html)?.[1] ?? '';
+  const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const tipo = /<a[^>]*>\s*([^<]+?)\s*<\/a>/i.exec(kicker)?.[1];
+  if (tipo) extra['Tipo'] = mayuscula(decodeEntities(tipo));
+  const demografia = /<span>\s*([^<]+?)\s*<\/span>/i.exec(kicker)?.[1];
+  if (demografia) extra['Demografía'] = mayuscula(decodeEntities(demografia));
+  const visitas = cifras.get('visitas');
+  if (visitas) extra['Visitas'] = visitas;
+
   const otros: string[] = [];
   const alt = /<p class="zt-hd__alt">([\s\S]*?)<\/p>/i.exec(html)?.[1];
   if (alt) otros.push(decodeEntities(stripTags(alt)).trim());
