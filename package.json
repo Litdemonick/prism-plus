@@ -27,6 +27,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test.mjs",
     "live-test": "node scripts/live-test.mjs",
+    "medir": "node scripts/medir-campos.mjs",
     "build:ci": "npm run validate && node scripts/build.mjs"
   },
   "devDependencies": {
