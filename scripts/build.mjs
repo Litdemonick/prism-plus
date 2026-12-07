@@ -294,7 +294,10 @@ function _epApp(e, primeroName) {
 }
 
 export default class extends Extension {
-  async latest(page) { return latest(page); }
+  // El segundo argumento son las opciones de la app (hoy: \`{adultos: true}\`
+  // con el modo para adultos de la sesión encendido). Una extensión que no las usa
+  // las ignora; sin pasarlas, ninguna podía enterarse.
+  async latest(page, opciones) { return latest(page, opciones); }
   async search(kw, page, filter) { return search(kw, page, filter); }
   async createFilter(filter) { return (typeof createFilter === 'function') ? createFilter(filter) : {}; }
   async top(filter, page) { return (typeof top === 'function') ? top(filter, page) : []; }

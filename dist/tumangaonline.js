@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         TuMangaOnline
-// @version      1.1.4
+// @version      1.1.5
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -201,21 +201,24 @@ function _parseCatalog(html) {
 }
 var _finDelSemanal = null;
 var _yaEnElTop = /* @__PURE__ */ new Set();
-async function _top(orden, page) {
+var _topConAdultos = false;
+async function _top(orden, page, adultos) {
   const query = _buildQuery({
     sort: orden,
-    "exclude_genders[]": _GENEROS_ADULTOS,
+    "exclude_genders[]": adultos ? void 0 : _GENEROS_ADULTOS,
     page: page > 1 ? String(page) : void 0
   });
   return _parseCatalog(await _get(`${BASE}/biblioteca?${query}`));
 }
-async function latest(page) {
-  if (page <= 1) {
+async function latest(page, opciones) {
+  const adultos = (opciones == null ? void 0 : opciones.adultos) === true;
+  if (page <= 1 || adultos !== _topConAdultos) {
     _finDelSemanal = null;
     _yaEnElTop.clear();
+    _topConAdultos = adultos;
   }
   if (_finDelSemanal === null) {
-    const semanal = await _top("weekly", page);
+    const semanal = await _top("weekly", page, adultos);
     if (semanal.length > 0) {
       for (const o of semanal) _yaEnElTop.add(o.url);
       return semanal;
@@ -223,7 +226,7 @@ async function latest(page) {
     _finDelSemanal = page - 1;
   }
   for (let i = 0; i < 3; i++) {
-    const mensual = await _top("monthly", page - _finDelSemanal + i);
+    const mensual = await _top("monthly", page - _finDelSemanal + i, adultos);
     if (mensual.length === 0) return [];
     const nuevas = mensual.filter((o) => !_yaEnElTop.has(o.url));
     for (const o of nuevas) _yaEnElTop.add(o.url);
@@ -574,7 +577,10 @@ function _epApp(e, primeroName) {
 }
 
 export default class extends Extension {
-  async latest(page) { return latest(page); }
+  // El segundo argumento son las opciones de la app (hoy: `{adultos: true}`
+  // con el modo para adultos de la sesión encendido). Una extensión que no las usa
+  // las ignora; sin pasarlas, ninguna podía enterarse.
+  async latest(page, opciones) { return latest(page, opciones); }
   async search(kw, page, filter) { return search(kw, page, filter); }
   async createFilter(filter) { return (typeof createFilter === 'function') ? createFilter(filter) : {}; }
   async top(filter, page) { return (typeof top === 'function') ? top(filter, page) : []; }

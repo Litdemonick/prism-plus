@@ -63,18 +63,33 @@ function _parseCatalog(html: string): PrismItem[] {
 // que ya se mostró, para que el mensual no repita. Se reinicia en la página 1.
 let _finDelSemanal: number | null = null;
 const _yaEnElTop = new Set<string>();
+// Con qué modo se armó lo de arriba: si cambia, se empieza de cero.
+let _topConAdultos = false;
 
-/** Una página del top de la biblioteca, sin lo explícito. */
-async function _top(orden: 'weekly' | 'monthly', page: number): Promise<PrismItem[]> {
+/** Una página del top de la biblioteca; sin lo explícito, salvo [adultos]. */
+async function _top(
+  orden: 'weekly' | 'monthly',
+  page: number,
+  adultos: boolean,
+): Promise<PrismItem[]> {
   const query = _buildQuery({
     sort: orden,
-    'exclude_genders[]': _GENEROS_ADULTOS,
+    'exclude_genders[]': adultos ? undefined : _GENEROS_ADULTOS,
     page: page > 1 ? String(page) : undefined,
   });
   return _parseCatalog(await _get(`${BASE}/biblioteca?${query}`));
 }
 
-export async function latest(page: number): Promise<PrismItem[]> {
+export async function latest(
+  page: number,
+  opciones?: { adultos?: boolean },
+): Promise<PrismItem[]> {
+  // ── Con el modo para adultos de la app encendido, el top completo ───────
+  //
+  // La app manda `{adultos: true}` solo con ese modo prendido; ahí el top es
+  // el del sitio tal cual, explícito incluido. Sin el dato —una app vieja o
+  // el modo apagado— se queda en lo seguro.
+  const adultos = opciones?.adultos === true;
   // ── «Lo más leído»: primero el semanal y después el mensual ─────────────
   //
   // Pedido para el Inicio, en vez de lo último añadido. Es el «Lo más leído»
@@ -102,12 +117,13 @@ export async function latest(page: number): Promise<PrismItem[]> {
   //
   // `/biblioteca` a secas devolvía el orden por defecto del sitio: por eso el
   // orden va puesto a mano.
-  if (page <= 1) {
+  if (page <= 1 || adultos !== _topConAdultos) {
     _finDelSemanal = null;
     _yaEnElTop.clear();
+    _topConAdultos = adultos;
   }
   if (_finDelSemanal === null) {
-    const semanal = await _top('weekly', page);
+    const semanal = await _top('weekly', page, adultos);
     if (semanal.length > 0) {
       for (const o of semanal) _yaEnElTop.add(o.url);
       return semanal;
@@ -118,7 +134,7 @@ export async function latest(page: number): Promise<PrismItem[]> {
   // ya había salido, se mira la siguiente (hasta tres) para no devolver una
   // vacía: la app lo tomaría como que no hay más.
   for (let i = 0; i < 3; i++) {
-    const mensual = await _top('monthly', page - _finDelSemanal + i);
+    const mensual = await _top('monthly', page - _finDelSemanal + i, adultos);
     if (mensual.length === 0) return [];
     const nuevas = mensual.filter((o) => !_yaEnElTop.has(o.url));
     for (const o of nuevas) _yaEnElTop.add(o.url);
