@@ -274,7 +274,7 @@
     {
       "name": "TuMangaOnline",
       "package": "io.prismhub.tumangaonline",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": "PrismPlus",
       "type": "manga",
       "icon": "",
@@ -284,8 +284,8 @@
       "license": "MIT",
       "latestLabel": "ultimos-anadidos",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/tumangaonline.js",
-      "sha256": "8f2d594803a113575f4aeb3ce74f61321b3e4158a6ea39a11c640bf06aa60615",
-      "signature": "0gH8zl+ylOMq5zhIYKpiTPop9B8F59I6uSjQanf+GyIOBg8Myz1YKdMf8RKInbEl+PQybrjMVRsad+JWRhViCg=="
+      "sha256": "23c9ca2959e41c160ed70f7ec652301c98ee1cd0eb7640a2a655524132b36c13",
+      "signature": "U+6s0EnbKwfekUq74coKg2ANUuqcV6xkJjCi3pyS8/WCcM8/fJI5BwAzdj/o3naNr07gA9QqVaW7SRVLSmHIAw=="
     },
     {
       "name": "XVideos",

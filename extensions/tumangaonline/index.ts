@@ -296,7 +296,9 @@ export async function detail(url: string): Promise<PrismDetail> {
     }
   }
   const otrosUnicos = [...new Set(otros.filter((o) => o && o !== title))];
-  if (otrosUnicos.length > 0) extra['Títulos alternativos'] = otrosUnicos.join(', ');
+  // Con « | » y no con coma: los títulos largos llevan comas adentro, y la
+  // app corta la lista sin dudas en «|» (ver DatosEnPastillas).
+  if (otrosUnicos.length > 0) extra['Títulos alternativos'] = otrosUnicos.join(' | ');
 
   // Cada capítulo puede tener varios grupos de traducción subidos — se usa
   // el primer link "Leer online" listado (el que el sitio muestra primero
