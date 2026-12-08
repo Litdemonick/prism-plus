@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ManhwaWeb
-// @version      1.4.7
+// @version      1.4.8
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -256,12 +256,27 @@ async function detail(id) {
   const adult = d["_erotico"] === "si" ? true : d["_erotico"] === "no" ? false : void 0;
   return { title, cover, description, episodes, genres, status, headers: HEADERS, adult };
 }
-async function _paginas(chapterId) {
+async function _imgsDeCapitulo(chapterId) {
   var _a;
-  const d = await _get(`/chapters/see/${encodeURIComponent(chapterId)}`);
-  if (typeof d !== "object" || d === null) return null;
-  const imgs = ((_a = d["chapter"]) == null ? void 0 : _a["img"]) || [];
-  if (!imgs.length) return null;
+  const id = encodeURIComponent(chapterId);
+  try {
+    const d = await _get(`/chapters/see_new/${id}`);
+    const imgs = (d == null ? void 0 : d["img"]) || [];
+    if (Array.isArray(imgs) && imgs.length) return imgs;
+  } catch (e) {
+  }
+  try {
+    const d = await _get(`/chapters/see/${id}`);
+    if (typeof d !== "object" || d === null) return null;
+    const imgs = ((_a = d["chapter"]) == null ? void 0 : _a["img"]) || [];
+    if (Array.isArray(imgs) && imgs.length) return imgs;
+  } catch (e) {
+  }
+  return null;
+}
+async function _paginas(chapterId) {
+  const imgs = await _imgsDeCapitulo(chapterId);
+  if (!imgs) return null;
   if (imgs[0].indexOf("imageshack.com") !== -1) {
     try {
       const r = await sendMessage("request", JSON.stringify([imgs[0], { method: "get", headers: HEADERS }]));

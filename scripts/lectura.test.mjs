@@ -59,3 +59,51 @@ test('Muestreo cubre primero, medio y último sin repetir ni inventar capítulos
   assert.deepEqual(muestraDeCapitulos([{ url: 'a' }]), [{ url: 'a' }]);
   assert.deepEqual(muestraDeCapitulos(['a','b','c','d','e'].map(url => ({url}))).map(c => c.url), ['a','c','e']);
 });
+
+// ── ManhwaWeb: la lectura pasó a /chapters/see_new ───────────────────────
+// Caso real medido: «Bonkotsu Shinpei no Monster Life» cap. 23.5 abre en la
+// web, pero `/chapters/see/{id}` viejo le contesta 404 y la extensión avisaba
+// «las imágenes ya no existen». El endpoint nuevo entrega las páginas en
+// `img` (arriba). Se prueba see_new y queda el viejo como respaldo.
+const codigoManhwa = readFileSync(new URL('../dist/manhwaweb.js', import.meta.url), 'utf8')
+  .replace('export default class', 'globalThis.Adaptador = class');
+const IMGS_MHW = ['https://img2mw.xyz/a/001.webp', 'https://img2mw.xyz/a/002.webp'];
+
+async function paginasManhwa(responder, chapterId) {
+  const pedidos = [];
+  const ctx = {
+    Extension: class {},
+    sendMessage: async (_canal, data) => {
+      const [url] = JSON.parse(data);
+      pedidos.push(url);
+      return responder(url);
+    },
+  };
+  runInNewContext(codigoManhwa, ctx);
+  const resultado = await new ctx.Adaptador().watch(chapterId);
+  return { resultado: JSON.parse(JSON.stringify(resultado)), pedidos };
+}
+
+test('ManhwaWeb lee por see_new y toma las páginas de img', async () => {
+  const { resultado, pedidos } = await paginasManhwa((url) => {
+    if (url.includes('/chapters/see_new/')) return JSON.stringify({ img: IMGS_MHW });
+    throw new Error('404'); // el see viejo ya no conoce este capítulo
+  }, 'obra-23.5_01');
+  assert.deepEqual(resultado.urls, IMGS_MHW);
+  assert.match(pedidos[0], /\/chapters\/see_new\//);
+});
+
+test('ManhwaWeb usa el see viejo si see_new no trae páginas', async () => {
+  const { resultado } = await paginasManhwa((url) => {
+    if (url.includes('/chapters/see_new/')) return JSON.stringify({ img: [] });
+    return JSON.stringify({ chapter: { img: IMGS_MHW } });
+  }, 'obra-1_01');
+  assert.deepEqual(resultado.urls, IMGS_MHW);
+});
+
+test('ManhwaWeb no entrega un capítulo vacío como si tuviera páginas', async () => {
+  await assert.rejects(
+    paginasManhwa(() => JSON.stringify({ img: [] }), 'obra-2_01'),
+    /no existen en el sitio/,
+  );
+});

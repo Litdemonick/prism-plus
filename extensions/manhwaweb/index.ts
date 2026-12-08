@@ -385,13 +385,45 @@ export async function detail(id: string): Promise<PrismDetail> {
 // el enlace directo está roto y el de `versions` no). Antes se mostraba el
 // lector vacío y sin aviso. Ahora se prueban las otras versiones, y si
 // ninguna anda se avisa qué pasa.
+//
+// ── Endpoint nuevo de lectura (medido 2026-12) ────────────────────────────
+//
+// El sitio pasó a leer con `/chapters/see_new/{id}`: la web arma el lector con
+// ese pedido y las páginas vienen en `img` (arriba), no en `chapter.img`. El
+// `/chapters/see/{id}` viejo sigue contestando para los capítulos viejos pero
+// da 404 en los nuevos: «Bonkotsu Shinpei no Monster Life» cap. 23 y 23.5
+// abren en la web y acá fallaban con «las imágenes ya no existen». En una
+// muestra de 53 capítulos de 23 obras (5 plataformas), see_new anduvo en 51 y
+// el viejo en 36, sin ningún caso en que solo anduviera el viejo. Se prueba
+// primero see_new y queda el viejo como respaldo.
+
+/** Las imágenes de un capítulo, venga del endpoint nuevo o del viejo. */
+async function _imgsDeCapitulo(chapterId: string): Promise<string[] | null> {
+  const id = encodeURIComponent(chapterId);
+  // Formato nuevo: `{ img: [...] }`.
+  try {
+    const d = await _get<Record<string, unknown>>(`/chapters/see_new/${id}`);
+    const imgs = (d?.['img'] as string[]) || [];
+    if (Array.isArray(imgs) && imgs.length) return imgs;
+  } catch {
+    // El sitio puede no conocer see_new para este capítulo puntual.
+  }
+  // Formato viejo: `{ chapter: { img: [...] } }`.
+  try {
+    const d = await _get<Record<string, unknown>>(`/chapters/see/${id}`);
+    if (typeof d !== 'object' || d === null) return null;
+    const imgs = ((d['chapter'] as Record<string, unknown>)?.['img'] as string[]) || [];
+    if (Array.isArray(imgs) && imgs.length) return imgs;
+  } catch {
+    // Capítulo roto o sin páginas.
+  }
+  return null;
+}
 
 /** Las páginas de un capítulo, o null si está roto o vacío. */
 async function _paginas(chapterId: string): Promise<string[] | null> {
-  const d = await _get<Record<string, unknown>>(`/chapters/see/${encodeURIComponent(chapterId)}`);
-  if (typeof d !== 'object' || d === null) return null;
-  const imgs = ((d['chapter'] as Record<string, unknown>)?.['img'] as string[]) || [];
-  if (!imgs.length) return null;
+  const imgs = await _imgsDeCapitulo(chapterId);
+  if (!imgs) return null;
   // Se pregunta por la primera página en vez de dar imageshack por muerto
   // para siempre: si vuelve, vuelve a andar solo.
   if (imgs[0].indexOf('imageshack.com') !== -1) {
