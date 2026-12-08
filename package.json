@@ -25,7 +25,7 @@
     "build": "npm run validate && node scripts/build.mjs && node scripts/live-test.mjs",
     "build:una": "node scripts/build-una.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test.mjs",
+    "test": "node scripts/test.mjs && node --test scripts/lectura.test.mjs",
     "live-test": "node scripts/live-test.mjs",
     "medir": "node scripts/medir-campos.mjs",
     "build:ci": "npm run validate && node scripts/build.mjs"

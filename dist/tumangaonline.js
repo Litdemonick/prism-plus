@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         TuMangaOnline
-// @version      1.1.5
+// @version      1.1.6
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -473,12 +473,30 @@ async function detail(url) {
     extra: Object.keys(extra).length > 0 ? extra : void 0
   };
 }
-var _IMAGE_RE = /src="(https:\/\/[a-z0-9.-]+\.zonatmo\.org(?::\d+)?\/chapters\/[^"]+)"/g;
 async function watch(url) {
   const html = await _get(_fullUrl(url));
   const urls = [];
-  for (const m of html.matchAll(_IMAGE_RE)) {
-    urls.push(m[1]);
+  const vistos = /* @__PURE__ */ new Set();
+  const limpio = html.replace(/<!--[^]*?-->|<script\b[^]*?<\/script\s*>/gi, "");
+  for (const imagen of limpio.matchAll(/<img\b[^>]*>/gi)) {
+    const atributos = {};
+    for (const a of imagen[0].matchAll(/([\w-]+)\s*=\s*(["'])([^]*?)\2/g)) {
+      atributos[a[1].toLowerCase()] = decodeEntities(a[3]).trim();
+    }
+    const delLector = /(?:^|\s)reader-image(?:\s|$)/.test(atributos["class"] || "");
+    for (const clave of ["data-src", "data-lazy-src", "src"]) {
+      const valor = atributos[clave];
+      if (!valor) continue;
+      const pagina = valor.startsWith("//") ? `https:${valor}` : valor.startsWith("/") ? `${BASE}${valor}` : valor;
+      if (!/^https?:\/\/[^/\s]+\/\S+$/i.test(pagina)) continue;
+      const rutaConocida = /^https:\/\/(?:[a-z0-9.-]+\.)?zonatmo\.org(?::\d+)?\/(?:chapters|i)\//i.test(pagina);
+      if (!delLector && !rutaConocida) continue;
+      if (!vistos.has(pagina)) {
+        vistos.add(pagina);
+        urls.push(pagina);
+      }
+      break;
+    }
   }
   return { urls, headers: { Referer: `${BASE}/` } };
 }

@@ -401,19 +401,31 @@ export async function detail(url: string): Promise<PrismDetail> {
 
 // ─── Lectura ────────────────────────────────────────────────────────────────
 
-// El host de las imágenes varía por capítulo — confirmado en vivo con 3
-// variantes distintas: "storage.zonatmo.org", "storage2.zonatmo.org" y
-// "storage2.zonatmo.org:8091" (con puerto explícito). El regex viejo tenía
-// el host fijo ("storage2" sin puerto) y por eso algunos capítulos
-// devolvían 0 páginas — se generaliza a cualquier subdominio de
-// zonatmo.org con puerto opcional, mientras el path tenga "/chapters/".
-const _IMAGE_RE = /src="(https:\/\/[a-z0-9.-]+\.zonatmo\.org(?::\d+)?\/chapters\/[^"]+)"/g;
-
+// ZonaTMO sirve páginas tanto desde /chapters/ como desde su proxy /i/.
+// Se leen imágenes, no preloads ni URLs dentro de scripts. La clase del lector
+// permite conservar las páginas ante otro cambio de CDN sin incluir portadas.
 export async function watch(url: string): Promise<PrismMangaWatch> {
   const html = await _get(_fullUrl(url));
   const urls: string[] = [];
-  for (const m of html.matchAll(_IMAGE_RE)) {
-    urls.push(m[1]);
+  const vistos = new Set<string>();
+  const limpio = html.replace(/<!--[^]*?-->|<script\b[^]*?<\/script\s*>/gi, '');
+  for (const imagen of limpio.matchAll(/<img\b[^>]*>/gi)) {
+    const atributos: Record<string, string> = {};
+    for (const a of imagen[0].matchAll(/([\w-]+)\s*=\s*(["'])([^]*?)\2/g)) {
+      atributos[a[1].toLowerCase()] = decodeEntities(a[3]).trim();
+    }
+    const delLector = /(?:^|\s)reader-image(?:\s|$)/.test(atributos['class'] || '');
+    for (const clave of ['data-src', 'data-lazy-src', 'src']) {
+      const valor = atributos[clave];
+      if (!valor) continue;
+      const pagina = valor.startsWith('//') ? `https:${valor}`
+        : valor.startsWith('/') ? `${BASE}${valor}` : valor;
+      if (!/^https?:\/\/[^/\s]+\/\S+$/i.test(pagina)) continue;
+      const rutaConocida = /^https:\/\/(?:[a-z0-9.-]+\.)?zonatmo\.org(?::\d+)?\/(?:chapters|i)\//i.test(pagina);
+      if (!delLector && !rutaConocida) continue;
+      if (!vistos.has(pagina)) { vistos.add(pagina); urls.push(pagina); }
+      break;
+    }
   }
   return { urls, headers: { Referer: `${BASE}/` } };
 }

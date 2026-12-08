@@ -24,6 +24,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import http from 'node:http';
 import https from 'node:https';
 import CryptoJS from 'crypto-js';
+import { comprobarLectura, muestraDeCapitulos } from './comprobar-lectura.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST_DIR = join(ROOT, 'dist');
@@ -370,8 +371,9 @@ function descargarImagen(url, headers = {}, saltos = 4) {
 
 // ─── Chequeos por extensión ─────────────────────────────────────────────────
 
-async function checkExtension(inst, pkg) {
+async function checkExtension(inst, pkg, tipo) {
   const checks = [];
+  const registrarLectura = (name, ok, detail) => checks.push({ name, ok, detail, leve: true, lectura: true });
   const add = (name, ok, detail) => checks.push({ name, ok, detail });
   // Igual que add, pero lo que falle acá NO cuenta para dar la extension por
   // rota: se informa y nada mas.
@@ -652,6 +654,7 @@ async function checkExtension(inst, pkg) {
           cover: typeof d?.cover === 'string' ? d.cover.trim() : '',
           headers: d?.headers || {},
           groups,
+          tipo: d?.type || tipo,
           probed: item,
         };
         if (count > 0) break;
@@ -686,23 +689,30 @@ async function checkExtension(inst, pkg) {
       }
     }
 
-    // 6d. Para lectura (manga/cómic): la PRIMERA página de un capítulo real
-    // tiene que cargar también — mismo bug de Ikigai, del lado del lector.
-    // Se prueba solo si watch() devuelve la forma {urls:[...]} (páginas de
-    // imagen); una extensión de vídeo devuelve otra forma y no aplica acá.
-    const primerCapitulo = (best?.groups || []).flatMap((g) => g?.urls || [])[0];
-    if (primerCapitulo?.url) {
+    // Primero, intermedio y último: los capítulos pueden usar distintos CDNs.
+    // Un capítulo roto se informa sin bloquear toda la extensión a sus lectores.
+    const capitulos = (best?.groups || []).flatMap((g) => g?.urls || []);
+    const esLectura = ['manga', 'fikushon', 'mixedReading'].includes(best?.tipo);
+    const muestra = esLectura ? muestraDeCapitulos(capitulos) : capitulos.slice(0, 1);
+    for (const capitulo of muestra) {
+      if (!capitulo?.url) continue;
+      const etiqueta = `watch — ${capitulo.name || capitulo.url}`;
       try {
-        const w = await withTimeout(inst.watch(primerCapitulo.url), 40000, 'watch');
-        if (w && Array.isArray(w.urls) && w.urls.length > 0) {
-          const r = await descargarImagen(w.urls[0], w.headers || {});
-          add('watch — primera página carga', r.ok, r.detalle);
+        const w = await withTimeout(inst.watch(capitulo.url), 40000, 'watch');
+        const lectura = comprobarLectura(w, best?.tipo);
+        if (lectura) {
+          registrarLectura(etiqueta, lectura.ok, lectura.detalle);
+          if (lectura.ok && lectura.tipo === 'manga') {
+            const r = await descargarImagen(w.urls[0], w.headers || {});
+            registrarLectura(`${etiqueta} — primera página carga`, r.ok, r.detalle);
+          }
         } else if (PROFUNDO && w && typeof w.url === 'string') {
           const r = await probarVideo(inst, w);
           avisar('watch — el vídeo arranca', r.ok, r.detalle);
         }
       } catch (e) {
-        avisar(PROFUNDO ? 'watch — el episodio abre' : 'watch — primera página carga', false, short(e));
+        if (esLectura) registrarLectura(etiqueta, false, short(e));
+        else avisar(etiqueta, false, short(e));
       }
     }
   } catch (e) {
@@ -862,6 +872,7 @@ if (bundles.length === 0) {
 
 const results = [];
 let failedCount = 0;
+let readingFailureCount = 0;
 
 console.log(`\n🌐  Live tests — ${bundles.length} bundle(s) contra sus sitios reales\n`);
 
@@ -884,7 +895,7 @@ for (const file of bundles) {
     checks =
       tipo === 'live'
         ? await checkLiveExtension(inst, pkg)
-        : await checkExtension(inst, pkg);
+        : await checkExtension(inst, pkg, tipo);
   } catch (e) {
     checks = [{ name: 'cargar bundle', ok: false, detail: short(e) }];
   }
@@ -894,6 +905,7 @@ for (const file of bundles) {
   // que funciona le bloquea el contenido al usuario para nada.
   const failures = checks.filter((c) => !c.ok && !c.leve);
   const avisos = checks.filter((c) => !c.ok && c.leve);
+  if (checks.some((c) => c.lectura && !c.ok)) readingFailureCount++;
   const ok = failures.length === 0;
   if (!ok) failedCount++;
 
@@ -978,7 +990,10 @@ if (JSON_OUT) {
   console.log(`📄  Resultado crudo en ${JSON_OUT}`);
 }
 
-if (failedCount > 0 && !REPORT_ONLY) {
+// Impide publicar una lectura fallida; el informe de salud conserva el aviso
+// por capítulo para no bloquear a todos por una sola subida rota.
+if (readingFailureCount > 0) console.log(`${readingFailureCount} extensión(es) con fallos de lectura en la muestra`);
+if ((failedCount > 0 || readingFailureCount > 0) && !REPORT_ONLY) {
   console.error(
     '\n⛔  No publiques así: arreglá lo de arriba, o usá --report-only si el\n' +
       '    sitio está caído y necesitás publicar igual.\n',
