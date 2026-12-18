@@ -393,6 +393,10 @@ export async function detail(slug: string): Promise<PrismDetail> {
       title: `Capítulo ${c.name}`,
       url: `${slug}::${c.id}`,
       number: Number(c.name) || undefined,
+      // Fecha de subida (ISO): la app la muestra en la lista de capítulos.
+      airDate: /^\d{4}-\d{2}-\d{2}/.test(c.published_at ?? '')
+        ? c.published_at.slice(0, 10)
+        : undefined,
     }));
 
   return { title, cover, description, episodes, genres, status };

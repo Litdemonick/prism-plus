@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Olympus
-// @version      1.2.17
+// @version      1.2.18
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -212,13 +212,18 @@ async function detail(slug) {
   const status = statusName.includes("activo") ? "ongoing" : statusName.includes("final") ? "completed" : statusName.includes("pausa") || statusName.includes("hiatus") ? "hiatus" : void 0;
   const chapters = await _allChapters(slug);
   const vistos = /* @__PURE__ */ new Set();
-  const episodes = chapters.filter((c) => c && c.name != null && c.id != null).filter((c) => !vistos.has(String(c.name)) && !!vistos.add(String(c.name))).map((c) => ({
-    // El endpoint de lectura necesita slug + id del capítulo — viajan
-    // juntos en la url ya que watch() solo recibe este string.
-    title: `Cap\xEDtulo ${c.name}`,
-    url: `${slug}::${c.id}`,
-    number: Number(c.name) || void 0
-  }));
+  const episodes = chapters.filter((c) => c && c.name != null && c.id != null).filter((c) => !vistos.has(String(c.name)) && !!vistos.add(String(c.name))).map((c) => {
+    var _a2;
+    return {
+      // El endpoint de lectura necesita slug + id del capítulo — viajan
+      // juntos en la url ya que watch() solo recibe este string.
+      title: `Cap\xEDtulo ${c.name}`,
+      url: `${slug}::${c.id}`,
+      number: Number(c.name) || void 0,
+      // Fecha de subida (ISO): la app la muestra en la lista de capítulos.
+      airDate: /^\d{4}-\d{2}-\d{2}/.test((_a2 = c.published_at) != null ? _a2 : "") ? c.published_at.slice(0, 10) : void 0
+    };
+  });
   return { title, cover, description, episodes, genres, status };
 }
 var _numeros = /* @__PURE__ */ new Map();
