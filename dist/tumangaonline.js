@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         TuMangaOnline
-// @version      1.1.6
+// @version      1.1.7
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -452,14 +452,22 @@ async function detail(url) {
   if (otrosUnicos.length > 0) extra["T\xEDtulos alternativos"] = otrosUnicos.join(" | ");
   const episodes = [];
   const chapterRe = /data-number="([0-9.]+)">\s*Capítulo [0-9.]+\s*<\/span>[\s\S]*?<a href="(https:\/\/zonatmo\.org\/view_uploads\/\d+)" class="btn btn-sm btn-primary">/g;
-  for (const m of html.matchAll(chapterRe)) {
+  const capitulos = [...html.matchAll(chapterRe)];
+  capitulos.forEach((m, i) => {
+    var _a2, _b2, _c2;
     const num = parseFloat(m[1]);
+    const desde = ((_a2 = m.index) != null ? _a2 : 0) + m[0].length;
+    const hasta = (_c2 = (_b2 = capitulos[i + 1]) == null ? void 0 : _b2.index) != null ? _c2 : html.length;
+    const f = /fa-calendar[^>]*><\/i>\s*(\d{2})\/(\d{2})\/(\d{4})/.exec(
+      html.slice(desde, hasta)
+    );
     episodes.push({
       title: `Cap\xEDtulo ${m[1]}`,
       url: m[2],
-      number: Number.isFinite(num) ? num : void 0
+      number: Number.isFinite(num) ? num : void 0,
+      airDate: f ? `${f[3]}-${f[2]}-${f[1]}` : void 0
     });
-  }
+  });
   episodes.reverse();
   return {
     title,

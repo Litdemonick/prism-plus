@@ -376,14 +376,23 @@ export async function detail(url: string): Promise<PrismDetail> {
   const episodes: PrismEpisode[] = [];
   const chapterRe =
     /data-number="([0-9.]+)">\s*Capítulo [0-9.]+\s*<\/span>[\s\S]*?<a href="(https:\/\/zonatmo\.org\/view_uploads\/\d+)" class="btn btn-sm btn-primary">/g;
-  for (const m of html.matchAll(chapterRe)) {
+  const capitulos = [...html.matchAll(chapterRe)];
+  capitulos.forEach((m, i) => {
     const num = parseFloat(m[1]);
+    // La fecha de subida va dentro del mismo capítulo, después del botón
+    // «Leer online» (dd/mm/aaaa junto al ícono de calendario).
+    const desde = (m.index ?? 0) + m[0].length;
+    const hasta = capitulos[i + 1]?.index ?? html.length;
+    const f = /fa-calendar[^>]*><\/i>\s*(\d{2})\/(\d{2})\/(\d{4})/.exec(
+      html.slice(desde, hasta),
+    );
     episodes.push({
       title: `Capítulo ${m[1]}`,
       url: m[2],
       number: Number.isFinite(num) ? num : undefined,
+      airDate: f ? `${f[3]}-${f[2]}-${f[1]}` : undefined,
     });
-  }
+  });
   episodes.reverse();
 
   return {
