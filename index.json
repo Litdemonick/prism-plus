@@ -191,7 +191,7 @@
     {
       "name": "Olympus",
       "package": "io.prismhub.olympus",
-      "version": "1.2.16",
+      "version": "1.2.17",
       "author": "PrismPlus",
       "type": "manga",
       "icon": "",
@@ -201,8 +201,8 @@
       "license": "MIT",
       "latestLabel": "nuevos-lanzamientos",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/olympus.js",
-      "sha256": "6f9c3dfd5a974a8368a43dfc00dcf1c72f7e260375ecd062bff14f6086292739",
-      "signature": "hRzSFntCmAUPxXF+CKQbfso/ANSiwsSTB7M3pRKtMr1lfzMHrexLjNlZvgnhZHjDqYuRYvwjNqJE3ee1zdSNBQ=="
+      "sha256": "38033b81cd6da8a325fb8816a5a059a0fa78cb77b11810a3c856423b22ad5fc3",
+      "signature": "spjLOrif1cT6462AteEWYQIk6vr+/UqLQQXh54JZYHWVIncDvwTaA6+3+BdfIVmVzIYIFyLPmDN021rxEzyDDQ=="
     },
     {
       "name": "Pornhub",

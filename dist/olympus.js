@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Olympus
-// @version      1.2.16
+// @version      1.2.17
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -13,6 +13,13 @@
 // ==/PrismHubExtension==
 // extensions/olympus/index.ts
 var BASE = "https://olympusxyz.com";
+function _portada(c) {
+  const s = typeof c === "string" ? c.trim() : "";
+  if (!s) return "";
+  if (s.startsWith("//")) return "https:" + s;
+  if (s.startsWith("/")) return BASE + s;
+  return s;
+}
 var _TILDES = {
   \u00E1: "a",
   \u00E9: "e",
@@ -39,7 +46,7 @@ function _item(s) {
   return {
     title: s.name,
     url: s.slug,
-    cover: s.cover,
+    cover: _portada(s.cover),
     update: s.chapter_count != null ? `Cap. ${s.chapter_count}` : void 0
   };
 }
@@ -50,7 +57,7 @@ async function latest(page) {
     return {
       title: s.name,
       url: s.slug,
-      cover: s.cover,
+      cover: _portada(s.cover),
       update: ((_a = s.last_chapters) == null ? void 0 : _a[0]) ? `Cap. ${s.last_chapters[0].name}` : void 0
     };
   });
@@ -137,7 +144,7 @@ async function top(filter, page) {
   return list.map((s) => ({
     title: s.name,
     url: s.slug,
-    cover: s.cover,
+    cover: _portada(s.cover),
     update: `${_fmtViews(periodo === "mensual" ? s.monthly_views : s.total_views)} vistas`
   }));
 }
@@ -198,7 +205,7 @@ async function detail(slug) {
     throw new Error("Olympus no devolvi\xF3 datos para esta obra. Intent\xE1 m\xE1s tarde.");
   }
   const title = s["name"] || slug;
-  const cover = s["cover"] || "";
+  const cover = _portada(s["cover"]);
   const description = s["summary"] || "";
   const genres = (s["genres"] || []).filter((g) => g && typeof g.name === "string").map((g) => g.name.trim());
   const statusName = (((_a = s["status"]) == null ? void 0 : _a.name) || "").toLowerCase();
@@ -326,8 +333,30 @@ function _mediaType(u) {
   return /\.mp4$/i.test(_rutaDe(u)) ? 'mp4' : 'hls';
 }
 
+// Un episodio del SDK ({title, url, thumbnail?, duration?, airDate?}) como
+// lo espera PrismHub ({name, url, ...}). Antes solo pasaban name y url: la
+// miniatura, la duración y la fecha que ya mandaba la extensión se perdían
+// acá. Lo que no viene, no se agrega (PrismHub sigue igual que antes).
+function _epApp(e, primeroName) {
+  var o = {
+    name: primeroName ? (e.name || e.title || e.url) : (e.title || e.name || e.url),
+    url: e.url
+  };
+  if (e.thumbnail) o.thumbnail = String(e.thumbnail);
+  if (Array.isArray(e.previews)) {
+    var pv = e.previews.filter(function (x) { return typeof x === 'string' && x; }).slice(0, 4);
+    if (pv.length) o.previews = pv;
+  }
+  if (typeof e.duration === 'number' && e.duration > 0) o.duration = e.duration;
+  if (e.airDate) o.airDate = String(e.airDate);
+  return o;
+}
+
 export default class extends Extension {
-  async latest(page) { return latest(page); }
+  // El segundo argumento son las opciones de la app (hoy: `{adultos: true}`
+  // con el modo para adultos de la sesión encendido). Una extensión que no las usa
+  // las ignora; sin pasarlas, ninguna podía enterarse.
+  async latest(page, opciones) { return latest(page, opciones); }
   async search(kw, page, filter) { return search(kw, page, filter); }
   async createFilter(filter) { return (typeof createFilter === 'function') ? createFilter(filter) : {}; }
   async top(filter, page) { return (typeof top === 'function') ? top(filter, page) : []; }
@@ -365,7 +394,7 @@ export default class extends Extension {
           urls: s.episodes.filter(function (e) {
             return e && e.url;
           }).map(function (e) {
-            return { name: e.title || e.name || e.url, url: e.url };
+            return _epApp(e, false);
           })
         };
       });
@@ -381,7 +410,7 @@ export default class extends Extension {
           urls: (Array.isArray(g.urls) ? g.urls : []).filter(function (e) {
             return e && e.url;
           }).map(function (e) {
-            return { name: e.name || e.title || e.url, url: e.url };
+            return _epApp(e, true);
           })
         };
       });
@@ -389,7 +418,7 @@ export default class extends Extension {
       grouped = [{
         title: 'Episodios',
         urls: eps.filter(function (e) { return e && e.url; }).map(function (e) {
-          return { name: e.title || e.name || e.url, url: e.url };
+          return _epApp(e, false);
         })
       }];
     }

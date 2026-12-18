@@ -5,6 +5,17 @@ import type { PrismItem, PrismDetail, PrismMangaWatch } from '../../sdk/types';
 declare function sendMessage(channel: string, data: string): Promise<string>;
 
 const BASE = 'https://olympusxyz.com';
+
+// El sitio pasó a mandar las portadas relativas («/img/240/…», medido el
+// 2026-12-17): sin el dominio la app no puede cargarlas (en el listado, la
+// ficha y la biblioteca salían vacías). Se completan acá, una sola vez.
+function _portada(c: unknown): string {
+  const s = typeof c === 'string' ? c.trim() : '';
+  if (!s) return '';
+  if (s.startsWith('//')) return 'https:' + s;
+  if (s.startsWith('/')) return BASE + s;
+  return s;
+}
 // El listado de capítulos vivía en un backend aparte (panel.olympusxyz.com).
 // Ese servidor desapareció (2026-10-27: ni resuelve el nombre) y el sitio
 // principal ahora sirve la misma ruta. Todo va por BASE.
@@ -57,7 +68,7 @@ function _item(s: OlympusListItem): PrismItem {
   return {
     title: s.name,
     url: s.slug,
-    cover: s.cover,
+    cover: _portada(s.cover),
     update: s.chapter_count != null ? `Cap. ${s.chapter_count}` : undefined,
   };
 }
@@ -71,7 +82,7 @@ export async function latest(page: number): Promise<PrismItem[]> {
     .map(s => ({
       title: s.name,
       url: s.slug,
-      cover: s.cover,
+      cover: _portada(s.cover),
       update: s.last_chapters?.[0] ? `Cap. ${s.last_chapters[0].name}` : undefined,
     }));
 }
@@ -220,7 +231,7 @@ export async function top(
   return list.map(s => ({
     title: s.name,
     url: s.slug,
-    cover: s.cover,
+    cover: _portada(s.cover),
     update: `${_fmtViews(periodo === 'mensual' ? s.monthly_views : s.total_views)} vistas`,
   }));
 }
@@ -347,7 +358,7 @@ export async function detail(slug: string): Promise<PrismDetail> {
   }
 
   const title = (s['name'] as string) || slug;
-  const cover = (s['cover'] as string) || '';
+  const cover = _portada(s['cover']);
   const description = (s['summary'] as string) || '';
   // g puede venir null/undefined dentro del array — filtrar antes de leer
   // .name, si no un solo elemento roto tumba todo el detalle.
