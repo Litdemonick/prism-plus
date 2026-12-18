@@ -619,7 +619,8 @@ export async function detail(slug: string): Promise<PrismDetail> {
   // Capítulos: cada uno es un enlace a /capitulo/<id>/. Se conserva el ORDEN de
   // aparición y después se invierte, porque la ficha los lista del más nuevo al
   // más viejo y el lector espera el orden de lectura.
-  const episodes: { title: string; url: string; number?: number }[] = [];
+  const _MESES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const episodes: { title: string; url: string; number?: number; airDate?: string }[] = [];
   const vistos = new Set<string>();
   // Igual que en el catalogo: por posicion, no por <a>...</a>. Las tarjetas de
   // capitulo llevan miniatura, contadores y fecha, asi que nunca cerraban
@@ -659,10 +660,19 @@ export async function detail(slug: string): Promise<PrismDetail> {
       // corta en el encabezado del capitulo para que el titulo no salga con
       // esa cola.
       const enc = /(cap[íi]tulo\s*[\d.]+(?:\s*:\s*[^<]{1,60})?)/i.exec(texto);
+      // La fecha va en un <time dateTime="Fri Apr 12 2024 …"> al final de la
+      // tarjeta: se busca hasta el capítulo siguiente, sin el tope de 1500
+      // (la miniatura sola ya come casi todo ese largo).
+      const tarjeta = fragmento.slice(desde, siguiente === -1 ? desde + 4000 : siguiente);
+      const f = /dateTime="\w{3} (\w{3}) (\d{1,2}) (\d{4})/.exec(tarjeta);
+      const mes = f ? _MESES.indexOf(f[1]) + 1 : 0;
       episodes.push({
         title: enc ? enc[1].trim() : `Capítulo ${num ? num[1] : episodes.length + 1}`,
         url: id,
         number: num ? Number(num[1]) : undefined,
+        airDate: f && mes > 0
+          ? `${f[3]}-${String(mes).padStart(2, '0')}-${f[2].padStart(2, '0')}`
+          : undefined,
       });
     }
   };

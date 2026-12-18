@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Ikigai Mangas
-// @version      1.2.3
+// @version      1.2.4
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -337,6 +337,7 @@ async function detail(slug) {
     cover = u;
     break;
   }
+  const _MESES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const episodes = [];
   const vistos = /* @__PURE__ */ new Set();
   const reCap = /href="\/capitulo\/(\d+)\/"/g;
@@ -357,10 +358,14 @@ async function detail(slug) {
       const alt = (_a = /alt="(cap[íi]tulo\s*[\d.]+[^"]*)"/i.exec(crudo)) == null ? void 0 : _a[1];
       const num = (_b = /cap[íi]tulo\s*([\d.]+)/i.exec(texto)) != null ? _b : alt ? /cap[íi]tulo\s*([\d.]+)/i.exec(alt) : null;
       const enc = /(cap[íi]tulo\s*[\d.]+(?:\s*:\s*[^<]{1,60})?)/i.exec(texto);
+      const tarjeta = fragmento.slice(desde, siguiente === -1 ? desde + 4e3 : siguiente);
+      const f = /dateTime="\w{3} (\w{3}) (\d{1,2}) (\d{4})/.exec(tarjeta);
+      const mes = f ? _MESES.indexOf(f[1]) + 1 : 0;
       episodes.push({
         title: enc ? enc[1].trim() : `Cap\xEDtulo ${num ? num[1] : episodes.length + 1}`,
         url: id,
-        number: num ? Number(num[1]) : void 0
+        number: num ? Number(num[1]) : void 0,
+        airDate: f && mes > 0 ? `${f[3]}-${String(mes).padStart(2, "0")}-${f[2].padStart(2, "0")}` : void 0
       });
     }
   };
@@ -556,8 +561,30 @@ function _mediaType(u) {
   return /\.mp4$/i.test(_rutaDe(u)) ? 'mp4' : 'hls';
 }
 
+// Un episodio del SDK ({title, url, thumbnail?, duration?, airDate?}) como
+// lo espera PrismHub ({name, url, ...}). Antes solo pasaban name y url: la
+// miniatura, la duración y la fecha que ya mandaba la extensión se perdían
+// acá. Lo que no viene, no se agrega (PrismHub sigue igual que antes).
+function _epApp(e, primeroName) {
+  var o = {
+    name: primeroName ? (e.name || e.title || e.url) : (e.title || e.name || e.url),
+    url: e.url
+  };
+  if (e.thumbnail) o.thumbnail = String(e.thumbnail);
+  if (Array.isArray(e.previews)) {
+    var pv = e.previews.filter(function (x) { return typeof x === 'string' && x; }).slice(0, 4);
+    if (pv.length) o.previews = pv;
+  }
+  if (typeof e.duration === 'number' && e.duration > 0) o.duration = e.duration;
+  if (e.airDate) o.airDate = String(e.airDate);
+  return o;
+}
+
 export default class extends Extension {
-  async latest(page) { return latest(page); }
+  // El segundo argumento son las opciones de la app (hoy: `{adultos: true}`
+  // con el modo para adultos de la sesión encendido). Una extensión que no las usa
+  // las ignora; sin pasarlas, ninguna podía enterarse.
+  async latest(page, opciones) { return latest(page, opciones); }
   async search(kw, page, filter) { return search(kw, page, filter); }
   async createFilter(filter) { return (typeof createFilter === 'function') ? createFilter(filter) : {}; }
   async top(filter, page) { return (typeof top === 'function') ? top(filter, page) : []; }
@@ -595,7 +622,7 @@ export default class extends Extension {
           urls: s.episodes.filter(function (e) {
             return e && e.url;
           }).map(function (e) {
-            return { name: e.title || e.name || e.url, url: e.url };
+            return _epApp(e, false);
           })
         };
       });
@@ -611,7 +638,7 @@ export default class extends Extension {
           urls: (Array.isArray(g.urls) ? g.urls : []).filter(function (e) {
             return e && e.url;
           }).map(function (e) {
-            return { name: e.name || e.title || e.url, url: e.url };
+            return _epApp(e, true);
           })
         };
       });
@@ -619,7 +646,7 @@ export default class extends Extension {
       grouped = [{
         title: 'Episodios',
         urls: eps.filter(function (e) { return e && e.url; }).map(function (e) {
-          return { name: e.title || e.name || e.url, url: e.url };
+          return _epApp(e, false);
         })
       }];
     }

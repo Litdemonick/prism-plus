@@ -108,7 +108,7 @@
     {
       "name": "Ikigai Mangas",
       "package": "io.prismhub.ikigai",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "author": "PrismPlus",
       "type": "mixedReading",
       "icon": "",
@@ -118,8 +118,8 @@
       "license": "MIT",
       "latestLabel": "nuevos-capitulos",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/ikigai.js",
-      "sha256": "e4c74eb9acf2978fdd155ec67ba4582774283dd2e7d56a1b34a775fd236e18d4",
-      "signature": "OPXrx0vWP3vyXUoES7DCfpnTBJZlLHf/Tj8j87D4Lh97P4h8UM4+wr4T68tudZXa+DBdT+DcJIHHfUKlS8gLAA=="
+      "sha256": "27a8310d51541f2fe0d55c57a51b268ef21a87029fcd80d7a46435606bd32b60",
+      "signature": "LBc+ElmeybDFiRdbnTocmftgKP9ef/trmHS9oDm2kCfeXcZDMA0vexSVxLI3vcgAdws9//I3vo3xbr9tzX3gBQ=="
     },
     {
       "name": "JKAnime",
