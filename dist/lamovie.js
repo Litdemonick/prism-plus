@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LaMovie
-// @version      1.5.2
+// @version      1.5.3
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -242,6 +242,12 @@ async function _datos(ruta) {
   if (r.error || r.data == null) throw new Error(r.message || "LaMovie no encontr\xF3 eso");
   return r.data;
 }
+async function _pagina(ruta) {
+  const r = await _get(`${API}${ruta}`);
+  if (r.error && r.message === "empty") return { posts: [] };
+  if (r.error || r.data == null) throw new Error(r.message || "LaMovie no encontr\xF3 eso");
+  return r.data;
+}
 var KINDS = ["movie", "tvshow", "anime", "novel"];
 var POST_TYPE = {
   movie: "movies",
@@ -451,7 +457,7 @@ async function _listar(kind, page, f) {
   await _leerTaxonomias();
   const tipo = POST_TYPE[kind];
   const orden = f.orden === "popular" ? "views" : "latest";
-  const r = await _datos(
+  const r = await _pagina(
     `/listing/${tipo}?postType=${tipo}&page=${page}&postsPerPage=${POR_PAGINA}&orderBy=${orden}&order=desc${_filtroApi(f)}`
   );
   if (r.pagination && page > r.pagination.last_page) return [];
@@ -490,7 +496,7 @@ async function search(keyword, page, filter) {
   await _leerTaxonomias();
   const f = _leerFiltro(filter);
   const tipo = f.kind ? POST_TYPE[f.kind] : "any";
-  const r = await _datos(
+  const r = await _pagina(
     `/search?postType=${tipo}&q=${encodeURIComponent(kw)}&page=${page}&postsPerPage=${POR_PAGINA}${_filtroApi(f)}`
   );
   if (r.pagination && page > r.pagination.last_page) return [];
@@ -803,7 +809,10 @@ function _epApp(e, primeroName) {
 }
 
 export default class extends Extension {
-  async latest(page) { return latest(page); }
+  // El segundo argumento son las opciones de la app (hoy: `{adultos: true}`
+  // con el modo para adultos de la sesión encendido). Una extensión que no las usa
+  // las ignora; sin pasarlas, ninguna podía enterarse.
+  async latest(page, opciones) { return latest(page, opciones); }
   async search(kw, page, filter) { return search(kw, page, filter); }
   async createFilter(filter) { return (typeof createFilter === 'function') ? createFilter(filter) : {}; }
   async top(filter, page) { return (typeof top === 'function') ? top(filter, page) : []; }

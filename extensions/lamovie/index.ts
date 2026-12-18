@@ -60,6 +60,21 @@ async function _datos<T = any>(ruta: string): Promise<T> {
   return r.data;
 }
 
+/**
+ * Una página de una lista (búsqueda o catálogo). Sin ninguna coincidencia la
+ * API no manda una lista vacía: contesta `{"error":true,"message":"empty"}`
+ * (medido el 2026-12-18 buscando «deja de fumar»). Eso no es un fallo, es
+ * «no hay nada», y como fallo la app marcaba a LaMovie con error en cada
+ * búsqueda sin resultados. Una ficha o un reproductor sí lo siguen tomando
+ * como error (ahí «no hay nada» lo es).
+ */
+async function _pagina(ruta: string): Promise<LMPagina> {
+  const r = await _get<{ error?: boolean; message?: string; data?: LMPagina }>(`${API}${ruta}`);
+  if (r.error && r.message === 'empty') return { posts: [] };
+  if (r.error || r.data == null) throw new Error(r.message || 'LaMovie no encontró eso');
+  return r.data;
+}
+
 // ─── Tipos de contenido ─────────────────────────────────────────────────────
 // `novel`: las telenovelas, un tipo aparte en la API (`novels`). Antes no
 // estaba y la extensión las descartaba en silencio: «Sin senos no hay paraíso»
@@ -349,7 +364,7 @@ async function _listar(kind: Kind, page: number, f: Filtro): Promise<PrismItem[]
   await _leerTaxonomias();
   const tipo = POST_TYPE[kind];
   const orden = f.orden === 'popular' ? 'views' : 'latest';
-  const r = await _datos<LMPagina>(
+  const r = await _pagina(
     `/listing/${tipo}?postType=${tipo}&page=${page}&postsPerPage=${POR_PAGINA}` +
       `&orderBy=${orden}&order=desc${_filtroApi(f)}`,
   );
@@ -404,7 +419,7 @@ export async function search(
   await _leerTaxonomias();
   const f = _leerFiltro(filter);
   const tipo = f.kind ? POST_TYPE[f.kind] : 'any';
-  const r = await _datos<LMPagina>(
+  const r = await _pagina(
     `/search?postType=${tipo}&q=${encodeURIComponent(kw)}&page=${page}&postsPerPage=${POR_PAGINA}${_filtroApi(f)}`,
   );
   if (r.pagination && page > r.pagination.last_page) return [];
