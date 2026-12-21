@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Olympus
-// @version      1.2.18
+// @version      1.2.19
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -197,6 +197,9 @@ async function detail(slug) {
       d = await _get(
         `${BASE}/api/series/${encodeURIComponent(slug)}?type=comic`
       );
+      if ((d == null ? void 0 : d.statusCode) === 404) {
+        sinObra = true;
+      }
     }
   }
   const s = d == null ? void 0 : d.data;

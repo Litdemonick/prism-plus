@@ -342,6 +342,12 @@ export async function detail(slug: string): Promise<PrismDetail> {
       d = await _get<{ data: Record<string, unknown> }>(
         `${BASE}/api/series/${encodeURIComponent(slug)}?type=comic`,
       );
+      // El reintento con el otro nombre también dio 404: la que se encontró
+      // era otra obra de nombre parecido y la guardada ya no existe. Antes
+      // este caso caía en «intentá más tarde» (reportado 2026-12-20).
+      if ((d as unknown as { statusCode?: number })?.statusCode === 404) {
+        sinObra = true;
+      }
     }
   }
 
