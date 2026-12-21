@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         TuDeporte
-// @version      1.0.1
+// @version      1.0.2
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -70,6 +70,7 @@ async function schedule() {
   for (const e of lista) {
     const objetivo = _objetivoDe(e.link);
     if (!objetivo) continue;
+    if (/\/drm\//i.test(objetivo)) continue;
     const clave = `${e.category}|${e.title}|${e.date}|${e.time}`;
     let g = grupos.get(clave);
     if (!g) {
@@ -106,38 +107,67 @@ function _playbackDirecto(html) {
   const m = /playbackURL\s*=\s*"([^"]+)"/.exec(html);
   return m ? m[1].replace(/\\\//g, "/") : null;
 }
-function _playbackOfuscado(html) {
-  const forEachRef = /(\w+)\.forEach\(e=>\{[\s\S]{0,200}?fromCharCode/.exec(html);
-  const kRef = /var\s+k\s*=\s*(\w+)\(\)\s*\+\s*(\w+)\(\)/.exec(html);
-  if (!forEachRef || !kRef) return null;
-  const arrayMatch = new RegExp(
-    forEachRef[1] + "\\s*=\\s*(\\[\\[[\\s\\S]*?\\]\\])\\s*;"
-  ).exec(html);
-  if (!arrayMatch) return null;
+var _LISTA = /(\w+)\s*=\s*(\[\[\s*\d+\s*,\s*"[A-Za-z0-9+/=]+"\s*\](?:\s*,\s*\[\s*\d+\s*,\s*"[A-Za-z0-9+/=]+"\s*\])*\s*\])/g;
+function _kDespuesDe(html, desde) {
+  const resto = html.slice(desde, desde + 4e3);
+  const enLinea = /k\s*=\s*\(function\s*\w*\s*\(\)\s*\{\s*return\s+(\d+)\s*;?\s*\}\)\(\)\s*\+\s*\(function\s*\w*\s*\(\)\s*\{\s*return\s+(\d+)\s*;?\s*\}\)\(\)/.exec(
+    resto
+  );
+  if (enLinea) return parseInt(enLinea[1], 10) + parseInt(enLinea[2], 10);
+  const llamadas = /k\s*=\s*(\w+)\(\)\s*\+\s*(\w+)\(\)/.exec(resto);
+  if (!llamadas) return null;
   const numeroDe = (nombre) => {
     const m = new RegExp(
       "function\\s+" + nombre + "\\s*\\(\\)\\s*\\{\\s*return\\s+(\\d+)"
     ).exec(html);
     return m ? parseInt(m[1], 10) : null;
   };
-  const n1 = numeroDe(kRef[1]);
-  const n2 = numeroDe(kRef[2]);
-  if (n1 === null || n2 === null) return null;
-  const k = n1 + n2;
+  const a = numeroDe(llamadas[1]);
+  const b = numeroDe(llamadas[2]);
+  return a === null || b === null ? null : a + b;
+}
+function _descifrar(lista, k) {
   let pares;
   try {
-    pares = JSON.parse(arrayMatch[1]);
+    pares = JSON.parse(lista);
   } catch (e) {
     return null;
   }
   pares.sort((a, b) => a[0] - b[0]);
-  let url = "";
+  let salida = "";
   for (const [, v] of pares) {
     const digitos = _fromB64(v).replace(/\D/g, "");
     if (!digitos) return null;
-    url += String.fromCharCode(parseInt(digitos, 10) - k);
+    salida += String.fromCharCode(parseInt(digitos, 10) - k);
   }
-  return url || null;
+  return salida;
+}
+function _m3u8De(texto) {
+  const t = texto.trim();
+  if (/^https?:\/\/\S+\.m3u8/i.test(t)) return t;
+  if (!t.startsWith("{")) return null;
+  try {
+    const cfg = JSON.parse(t);
+    for (const clave of ["src", "source", "file", "url"]) {
+      const v = cfg[clave];
+      if (typeof v === "string" && /\.m3u8/i.test(v)) return v;
+    }
+  } catch (e) {
+    return null;
+  }
+  return null;
+}
+function _playbackOfuscado(html) {
+  _LISTA.lastIndex = 0;
+  let m;
+  while ((m = _LISTA.exec(html)) !== null) {
+    const k = _kDespuesDe(html, m.index + m[0].length);
+    if (k === null) continue;
+    const texto = _descifrar(m[2], k);
+    const url = texto ? _m3u8De(texto) : null;
+    if (url) return url;
+  }
+  return null;
 }
 function _m3u8Suelto(html) {
   const m = /https?:\/\/[^'"<>\s]+\.m3u8[^'"<>\s]*/.exec(html);
@@ -251,8 +281,30 @@ function _mediaType(u) {
   return /\.mp4$/i.test(_rutaDe(u)) ? 'mp4' : 'hls';
 }
 
+// Un episodio del SDK ({title, url, thumbnail?, duration?, airDate?}) como
+// lo espera PrismHub ({name, url, ...}). Antes solo pasaban name y url: la
+// miniatura, la duración y la fecha que ya mandaba la extensión se perdían
+// acá. Lo que no viene, no se agrega (PrismHub sigue igual que antes).
+function _epApp(e, primeroName) {
+  var o = {
+    name: primeroName ? (e.name || e.title || e.url) : (e.title || e.name || e.url),
+    url: e.url
+  };
+  if (e.thumbnail) o.thumbnail = String(e.thumbnail);
+  if (Array.isArray(e.previews)) {
+    var pv = e.previews.filter(function (x) { return typeof x === 'string' && x; }).slice(0, 4);
+    if (pv.length) o.previews = pv;
+  }
+  if (typeof e.duration === 'number' && e.duration > 0) o.duration = e.duration;
+  if (e.airDate) o.airDate = String(e.airDate);
+  return o;
+}
+
 export default class extends Extension {
-  async latest(page) { return latest(page); }
+  // El segundo argumento son las opciones de la app (hoy: `{adultos: true}`
+  // con el modo para adultos de la sesión encendido). Una extensión que no las usa
+  // las ignora; sin pasarlas, ninguna podía enterarse.
+  async latest(page, opciones) { return latest(page, opciones); }
   async search(kw, page, filter) { return search(kw, page, filter); }
   async createFilter(filter) { return (typeof createFilter === 'function') ? createFilter(filter) : {}; }
   async top(filter, page) { return (typeof top === 'function') ? top(filter, page) : []; }
@@ -290,7 +342,7 @@ export default class extends Extension {
           urls: s.episodes.filter(function (e) {
             return e && e.url;
           }).map(function (e) {
-            return { name: e.title || e.name || e.url, url: e.url };
+            return _epApp(e, false);
           })
         };
       });
@@ -306,7 +358,7 @@ export default class extends Extension {
           urls: (Array.isArray(g.urls) ? g.urls : []).filter(function (e) {
             return e && e.url;
           }).map(function (e) {
-            return { name: e.name || e.title || e.url, url: e.url };
+            return _epApp(e, true);
           })
         };
       });
@@ -314,7 +366,7 @@ export default class extends Extension {
       grouped = [{
         title: 'Episodios',
         urls: eps.filter(function (e) { return e && e.url; }).map(function (e) {
-          return { name: e.title || e.name || e.url, url: e.url };
+          return _epApp(e, false);
         })
       }];
     }

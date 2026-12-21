@@ -259,7 +259,7 @@
     {
       "name": "TuDeporte",
       "package": "io.prismhub.tudeporte",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "PrismPlus",
       "type": "live",
       "icon": "",
@@ -268,10 +268,8 @@
       "webSite": "https://tudeporte.lat",
       "license": "MIT",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/tudeporte.js",
-      "sha256": "d1d2de6fa5ab9fba9083e7e7a28598307dcae20f2a58911087cdc4d270d73d0e",
-      "signature": "8kF/DO0lxjTvRhkGQ9WrlQ4UKVEzMMdtULoqCJBF/1ey5q/tOH5zoRAtdErFg57uCR66aV1p11nTeldrvKqZAg==",
-      "unstable": true,
-      "unstableReason": "broken"
+      "sha256": "c12da8a7b61d13c2c544a570017fd7346046cbfdd67c56ae949290da2c47ac89",
+      "signature": "IdyIuQn8vZjPincAFCh/2KZ3obp4PFEAivKpasBCU4jfWWYaGA5BSLY5YHK6cC23xQQN8FEjWw883hQt4IjYAw=="
     },
     {
       "name": "TuMangaOnline",

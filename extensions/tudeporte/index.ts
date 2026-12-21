@@ -96,6 +96,11 @@ export async function schedule(): Promise<PrismLiveEvent[]> {
   for (const e of lista) {
     const objetivo = _objetivoDe(e.link);
     if (!objetivo) continue;
+    // Las señales con DRM (medido 2026-12-20: stream85x.sbs, ruta /drm/, un
+    // DASH con clave ClearKey) no las puede abrir ningún reproductor de la
+    // app. Ofrecerlas era mostrar señales que nunca arrancan: se dejan fuera,
+    // y un partido que solo tenía esas no aparece.
+    if (/\/drm\//i.test(objetivo)) continue;
     const clave = `${e.category}|${e.title}|${e.date}|${e.time}`;
     let g = grupos.get(clave);
     if (!g) {
@@ -174,47 +179,90 @@ function _playbackDirecto(html: string): string | null {
   return m ? m[1].replace(/\\\//g, '/') : null;
 }
 
-function _playbackOfuscado(html: string): string | null {
-  // El nombre del array y el de las dos funciones cambian en CADA respuesta
-  // (medido: "yK"/"KBNlW"/"BUwYa" en una, "rq"/"sDZuW"/"nvDXw" en otra) — la
-  // estructura es la única parte estable. Se encuentra el array por lo que
-  // HACE (el `.forEach` que arma `playbackURL` con `atob`+`fromCharCode`),
-  // no por cómo se llama.
-  const forEachRef = /(\w+)\.forEach\(e=>\{[\s\S]{0,200}?fromCharCode/.exec(html);
-  const kRef = /var\s+k\s*=\s*(\w+)\(\)\s*\+\s*(\w+)\(\)/.exec(html);
-  if (!forEachRef || !kRef) return null;
+// ─── El cifrado de los reproductores (medido de nuevo 2026-12-20) ─────────
+//
+// Todos usan la misma idea con distinta ropa: una lista de pares
+// [orden, base64]; cada base64 da una cadena con dígitos, a ese número se le
+// resta `k` (la suma de dos funciones que devuelven un número) y sale UN
+// carácter. Dos formas vistas:
+//
+//   · streamxhd1.com  → `ok=[[...]]; var k=AbC()+DeF();` con
+//     `function AbC(){return 65626;}` aparte. La página trae TRES listas así
+//     (la del vídeo y dos de publicidad): se prueban todas y vale la que da
+//     una dirección .m3u8.
+//   · streamtp99a.sbs → `var data=[[...]],k=(function X(){return N})()+
+//     (function Y(){return M})();` y lo que sale no es la dirección sino un
+//     JSON de configuración del reproductor con la dirección en `src`.
+//
+// Los nombres cambian en cada respuesta: se busca la FORMA, no el nombre.
+const _LISTA = /(\w+)\s*=\s*(\[\[\s*\d+\s*,\s*"[A-Za-z0-9+/=]+"\s*\](?:\s*,\s*\[\s*\d+\s*,\s*"[A-Za-z0-9+/=]+"\s*\])*\s*\])/g;
 
-  const arrayMatch = new RegExp(
-    forEachRef[1] + '\\s*=\\s*(\\[\\[[\\s\\S]*?\\]\\])\\s*;',
-  ).exec(html);
-  if (!arrayMatch) return null;
-
+function _kDespuesDe(html: string, desde: number): number | null {
+  const resto = html.slice(desde, desde + 4000);
+  const enLinea =
+    /k\s*=\s*\(function\s*\w*\s*\(\)\s*\{\s*return\s+(\d+)\s*;?\s*\}\)\(\)\s*\+\s*\(function\s*\w*\s*\(\)\s*\{\s*return\s+(\d+)\s*;?\s*\}\)\(\)/.exec(
+      resto,
+    );
+  if (enLinea) return parseInt(enLinea[1], 10) + parseInt(enLinea[2], 10);
+  const llamadas = /k\s*=\s*(\w+)\(\)\s*\+\s*(\w+)\(\)/.exec(resto);
+  if (!llamadas) return null;
   const numeroDe = (nombre: string): number | null => {
     const m = new RegExp(
       'function\\s+' + nombre + '\\s*\\(\\)\\s*\\{\\s*return\\s+(\\d+)',
     ).exec(html);
     return m ? parseInt(m[1], 10) : null;
   };
-  const n1 = numeroDe(kRef[1]);
-  const n2 = numeroDe(kRef[2]);
-  if (n1 === null || n2 === null) return null;
-  const k = n1 + n2;
+  const a = numeroDe(llamadas[1]);
+  const b = numeroDe(llamadas[2]);
+  return a === null || b === null ? null : a + b;
+}
 
+function _descifrar(lista: string, k: number): string | null {
   let pares: [number, string][];
   try {
-    pares = JSON.parse(arrayMatch[1]);
+    pares = JSON.parse(lista);
   } catch {
     return null;
   }
   pares.sort((a, b) => a[0] - b[0]);
-
-  let url = '';
+  let salida = '';
   for (const [, v] of pares) {
     const digitos = _fromB64(v).replace(/\D/g, '');
     if (!digitos) return null;
-    url += String.fromCharCode(parseInt(digitos, 10) - k);
+    salida += String.fromCharCode(parseInt(digitos, 10) - k);
   }
-  return url || null;
+  return salida;
+}
+
+function _m3u8De(texto: string): string | null {
+  const t = texto.trim();
+  if (/^https?:\/\/\S+\.m3u8/i.test(t)) return t;
+  if (!t.startsWith('{')) return null;
+  try {
+    const cfg = JSON.parse(t) as Record<string, unknown>;
+    for (const clave of ['src', 'source', 'file', 'url']) {
+      const v = cfg[clave];
+      if (typeof v === 'string' && /\.m3u8/i.test(v)) return v;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function _playbackOfuscado(html: string): string | null {
+  _LISTA.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = _LISTA.exec(html)) !== null) {
+    // `k` se busca DESPUÉS de la lista: la de streamtp99a pasa de 5000
+    // caracteres y contando desde su comienzo quedaba fuera del tramo.
+    const k = _kDespuesDe(html, m.index + m[0].length);
+    if (k === null) continue;
+    const texto = _descifrar(m[2], k);
+    const url = texto ? _m3u8De(texto) : null;
+    if (url) return url;
+  }
+  return null;
 }
 
 function _m3u8Suelto(html: string): string | null {
