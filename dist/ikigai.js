@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Ikigai Mangas
-// @version      1.2.4
+// @version      1.2.5
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -331,11 +331,15 @@ async function detail(slug) {
   const desc = /<meta[^>]+name="description"[^>]+content="([^"]*)"/.exec(completo);
   const description = desc ? _decode(desc[1]) : "";
   let cover;
-  const imgs = html.match(/https:\/\/image\d?\.ikigaimangas\.cloud\/[^"'\s]+/g) || [];
-  for (const u of imgs) {
-    if (/rs:fill:80:110/.test(u)) continue;
-    cover = u;
-    break;
+  let mayor = 0;
+  const reImg = /https:\/\/[^"'\s]+\/rs:fill:(\d+):(\d+)[^"'\s]*/g;
+  let mi;
+  while ((mi = reImg.exec(html)) !== null) {
+    const area = Number(mi[1]) * Number(mi[2]);
+    if (area > mayor) {
+      mayor = area;
+      cover = mi[0];
+    }
   }
   const _MESES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const episodes = [];
@@ -357,7 +361,9 @@ async function detail(slug) {
       vistos.add(id);
       const alt = (_a = /alt="(cap[íi]tulo\s*[\d.]+[^"]*)"/i.exec(crudo)) == null ? void 0 : _a[1];
       const num = (_b = /cap[íi]tulo\s*([\d.]+)/i.exec(texto)) != null ? _b : alt ? /cap[íi]tulo\s*([\d.]+)/i.exec(alt) : null;
-      const enc = /(cap[íi]tulo\s*[\d.]+(?:\s*:\s*[^<]{1,60})?)/i.exec(texto);
+      const h3 = /<h3[^>]*>([\s\S]*?)<\/h3>/i.exec(crudo);
+      const delH3 = h3 ? _stripTags(h3[1]).replace(/\s+/g, " ").trim() : "";
+      const enc = delH3 ? [delH3, delH3] : /(cap[íi]tulo\s*[\d.]+(?:\s*:\s*[^<]{1,60})?)/i.exec(texto);
       const tarjeta = fragmento.slice(desde, siguiente === -1 ? desde + 4e3 : siguiente);
       const f = /dateTime="\w{3} (\w{3}) (\d{1,2}) (\d{4})/.exec(tarjeta);
       const mes = f ? _MESES.indexOf(f[1]) + 1 : 0;
@@ -451,7 +457,7 @@ async function watch(chapterId) {
   const html = await _html(url);
   const urls = [];
   const vistos = /* @__PURE__ */ new Set();
-  const re = /https:\/\/image\d?\.ikigaimangas\.cloud\/series\/\d+\/\d+\/[^"'<>\\]+?\.(?:webp|jpg|jpeg|png)/g;
+  const re = /https:\/\/[a-z0-9.-]+\/series\/\d+\/\d+\/[^"'<>\\]+?\.(?:webp|jpg|jpeg|png)/g;
   let m;
   while ((m = re.exec(html)) !== null) {
     const u = _decode(m[0]).replace(/ /g, "%20");
@@ -461,7 +467,7 @@ async function watch(chapterId) {
     urls.push(u);
   }
   const numeroDe = (u) => {
-    const nombre = u.slice(u.lastIndexOf("/") + 1);
+    const nombre = u.slice(u.lastIndexOf("/") + 1).replace(/-[0-9a-f]{6,}(\.[a-z]+)$/i, "$1");
     const m2 = /(\d+)\.[a-z]+$/.exec(nombre);
     return m2 ? Number(m2[1]) : null;
   };

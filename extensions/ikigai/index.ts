@@ -78,7 +78,7 @@ function _stripTags(s: string): string {
 
 // Cabeceras para TODA imagen del sitio (portadas y paginas de capitulo).
 //
-// El CDN (image2/image3.ikigaimangas.cloud) esta detras de una regla de
+// El CDN (img2/img3.1ikvisim.site, antes ikigaimangas.cloud) esta detras de una regla de
 // Cloudflare que responde 403 "Sorry, you have been blocked" a cualquier pedido
 // sin cabeceras Sec-Fetch-*, que un navegador siempre manda y el cliente de la
 // app no. Medido el 2026-09-26: sin ella 403 con cualquier User-Agent y
@@ -608,12 +608,23 @@ export async function detail(slug: string): Promise<PrismDetail> {
 
   // La portada de la ficha es la primera imagen del redimensionador que no sea
   // una miniatura de menú.
+  //
+  // 2026-12-20: el CDN se mudó de `image2.ikigaimangas.cloud` a
+  // `img2.1ikvisim.site` y la ficha quedó sin portada. Ya no se busca por
+  // nombre de host: se toma la imagen MÁS GRANDE del redimensionador
+  // (`rs:fill:<ancho>:<alto>`) dentro de <main>. La portada va a 350x500; las
+  // miniaturas de capítulos (100x100), de equipos y de recomendadas (152x152)
+  // son siempre más chicas.
   let cover: string | undefined;
-  const imgs = html.match(/https:\/\/image\d?\.ikigaimangas\.cloud\/[^"'\s]+/g) || [];
-  for (const u of imgs) {
-    if (/rs:fill:80:110/.test(u)) continue;
-    cover = u;
-    break;
+  let mayor = 0;
+  const reImg = /https:\/\/[^"'\s]+\/rs:fill:(\d+):(\d+)[^"'\s]*/g;
+  let mi: RegExpExecArray | null;
+  while ((mi = reImg.exec(html)) !== null) {
+    const area = Number(mi[1]) * Number(mi[2]);
+    if (area > mayor) {
+      mayor = area;
+      cover = mi[0];
+    }
   }
 
   // Capítulos: cada uno es un enlace a /capitulo/<id>/. Se conserva el ORDEN de
@@ -659,7 +670,16 @@ export async function detail(slug: string): Promise<PrismDetail> {
       // La ventana trae de yapa los "me gusta", las vistas y la fecha. Se
       // corta en el encabezado del capitulo para que el titulo no salga con
       // esa cola.
-      const enc = /(cap[íi]tulo\s*[\d.]+(?:\s*:\s*[^<]{1,60})?)/i.exec(texto);
+      //
+      // El nombre exacto está en el <h3> de la tarjeta («Capítulo 11: al día
+      // con la raw»). Leyendo el texto de toda la tarjeta se colaban los
+      // contadores y la fecha: «Capítulo 1: pre-estreno oficial 281 12,6 mil
+      // hace 3 sem.» (2026-12-20). El encabezado por patrón queda de respaldo.
+      const h3 = /<h3[^>]*>([\s\S]*?)<\/h3>/i.exec(crudo);
+      const delH3 = h3 ? _stripTags(h3[1]).replace(/\s+/g, ' ').trim() : '';
+      const enc = delH3
+        ? [delH3, delH3]
+        : /(cap[íi]tulo\s*[\d.]+(?:\s*:\s*[^<]{1,60})?)/i.exec(texto);
       // La fecha va en un <time dateTime="Fri Apr 12 2024 …"> al final de la
       // tarjeta: se busca hasta el capítulo siguiente, sin el tope de 1500
       // (la miniatura sola ya come casi todo ese largo).
@@ -853,8 +873,12 @@ export async function watch(
   // Solo rutas de pagina (/series/<id>/<cap>/...), y admitiendo espacios en el
   // nombre: algunas carpetas traen paginas como "0-Nombre De La Obra.webp" y
   // cortar en el primer espacio las perdia.
+  //
+  // Sin nombre de host: el CDN se mudó (image3.ikigaimangas.cloud →
+  // img3.1ikvisim.site, 2026-12-20) y con el host escrito ningún capítulo
+  // traía páginas — todos decían «no tiene contenido publicado».
   const re =
-    /https:\/\/image\d?\.ikigaimangas\.cloud\/series\/\d+\/\d+\/[^"'<>\\]+?\.(?:webp|jpg|jpeg|png)/g;
+    /https:\/\/[a-z0-9.-]+\/series\/\d+\/\d+\/[^"'<>\\]+?\.(?:webp|jpg|jpeg|png)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html)) !== null) {
     const u = _decode(m[0]).replace(/ /g, '%20');
@@ -875,7 +899,12 @@ export async function watch(
   // Exigiendo que el nombre fuera solo numeros, ninguna daba resultado y el
   // orden quedaba librado a como viniera el HTML — funcionaba de casualidad.
   const numeroDe = (u: string): number | null => {
-    const nombre = u.slice(u.lastIndexOf('/') + 1);
+    // Los nombres nuevos llevan un código al final («0_01-45806c47bea3.webp»):
+    // sin quitarlo, el último número era el del código (un 3) y las páginas
+    // salían desordenadas.
+    const nombre = u
+      .slice(u.lastIndexOf('/') + 1)
+      .replace(/-[0-9a-f]{6,}(\.[a-z]+)$/i, '$1');
     const m2 = /(\d+)\.[a-z]+$/.exec(nombre);
     return m2 ? Number(m2[1]) : null;
   };
