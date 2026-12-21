@@ -603,7 +603,11 @@ export async function detail(slug: string): Promise<PrismDetail> {
     ? _decode(tituloCrudo[1]).replace(/\s*\|\s*Ikigai Mangas\s*$/i, '')
     : slug;
 
-  const desc = /<meta[^>]+name="description"[^>]+content="([^"]*)"/.exec(completo);
+  // En cualquier orden de atributos: el sitio pasó a escribir `content`
+  // antes que `name` y la ficha quedó «Sin descripción» (2026-12-20).
+  const desc =
+    /<meta[^>]+name="description"[^>]+content="([^"]*)"/.exec(completo) ??
+    /<meta[^>]+content="([^"]*)"[^>]+name="description"/.exec(completo);
   const description = desc ? _decode(desc[1]) : '';
 
   // La portada de la ficha es la primera imagen del redimensionador que no sea

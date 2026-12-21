@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Ikigai Mangas
-// @version      1.2.5
+// @version      1.2.6
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -321,6 +321,7 @@ async function createFilter() {
   };
 }
 async function detail(slug) {
+  var _a;
   const url = `${BASE}/series/${encodeURIComponent(slug)}/`;
   const completo = await _html(url);
   const iniMain = completo.indexOf("<main");
@@ -328,7 +329,7 @@ async function detail(slug) {
   const html = iniMain !== -1 && finMain > iniMain ? completo.slice(iniMain, finMain) : completo;
   const tituloCrudo = /<title[^>]*>([\s\S]*?)<\/title>/.exec(completo);
   const title = tituloCrudo ? _decode(tituloCrudo[1]).replace(/\s*\|\s*Ikigai Mangas\s*$/i, "") : slug;
-  const desc = /<meta[^>]+name="description"[^>]+content="([^"]*)"/.exec(completo);
+  const desc = (_a = /<meta[^>]+name="description"[^>]+content="([^"]*)"/.exec(completo)) != null ? _a : /<meta[^>]+content="([^"]*)"[^>]+name="description"/.exec(completo);
   const description = desc ? _decode(desc[1]) : "";
   let cover;
   let mayor = 0;
@@ -346,7 +347,7 @@ async function detail(slug) {
   const vistos = /* @__PURE__ */ new Set();
   const reCap = /href="\/capitulo\/(\d+)\/"/g;
   const _agregarCapitulos = (fragmento) => {
-    var _a, _b;
+    var _a2, _b;
     let m;
     reCap.lastIndex = 0;
     while ((m = reCap.exec(fragmento)) !== null) {
@@ -359,7 +360,7 @@ async function detail(slug) {
       const texto = _stripTags(crudo);
       if (/^(primer|último|ultimo)\s+cap/i.test(texto)) continue;
       vistos.add(id);
-      const alt = (_a = /alt="(cap[íi]tulo\s*[\d.]+[^"]*)"/i.exec(crudo)) == null ? void 0 : _a[1];
+      const alt = (_a2 = /alt="(cap[íi]tulo\s*[\d.]+[^"]*)"/i.exec(crudo)) == null ? void 0 : _a2[1];
       const num = (_b = /cap[íi]tulo\s*([\d.]+)/i.exec(texto)) != null ? _b : alt ? /cap[íi]tulo\s*([\d.]+)/i.exec(alt) : null;
       const h3 = /<h3[^>]*>([\s\S]*?)<\/h3>/i.exec(crudo);
       const delH3 = h3 ? _stripTags(h3[1]).replace(/\s+/g, " ").trim() : "";
