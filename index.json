@@ -141,7 +141,7 @@
     {
       "name": "LaMovie",
       "package": "io.prismhub.lamovie",
-      "version": "1.5.4",
+      "version": "1.5.5",
       "author": "PrismHub",
       "type": "bangumi",
       "contentKind": "accion-real",
@@ -152,8 +152,8 @@
       "license": "MIT",
       "latestLabel": "recien-anadidas",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/lamovie.js",
-      "sha256": "9c4948b045f6b9ffbdadd40dc11518207deea00458f13347a855bbcbbd6391e2",
-      "signature": "y+m54Zj/fie3LvHJpqCZu53bj0i63LR/kufG8QhUGJPCgtIc2+M03Enmhjkhhe5yyVNopp3lQR0eV1WZiBnpDw=="
+      "sha256": "c3b1eb346777c58c7b3bd932219694cde28fda1841a88052c7aa732ae8fe9223",
+      "signature": "5CSZVO+vEDIeMiBpfTfpDM8ugrXnCM8pLUX5DPVffV0jJzX0Qn6EHrz0GBxWERo9pWZoxxToZ/YUNOmX4Dq9Aw=="
     },
     {
       "name": "MangaDex",

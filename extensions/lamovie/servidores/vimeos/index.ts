@@ -95,10 +95,26 @@ function grantValido(master: string, host: string): boolean {
   }
 }
 
+/**
+ * El embed de una dirección de vídeo YA resuelta, o null si no lo es.
+ *
+ * La app guarda de cada servidor la dirección que se le devolvió (el
+ * `master.m3u8`), no el embed, y es lo que vuelve a mandar al cambiar de
+ * servidor o al descargar con uno que no es el primero. Esa dirección sola no
+ * sirve: el CDN pide la credencial, que no viaja con ella, y además vence a las
+ * 3 h (`e=10800`). El código del vídeo sí viaja (`fr=`), así que se rearma el
+ * embed y se resuelve de nuevo, con credencial fresca.
+ */
+export function embedDeResuelta(url: string): string | null {
+  const m = /\/hls2\/[^?]*\?(?:[^#]*&)?fr=([a-z0-9]+)/i.exec(url);
+  return m ? `https://vimeos.net/embed-${m[1]}.html` : null;
+}
+
 export async function resolver(
-  url: string,
+  pedida: string,
   referer: string,
 ): Promise<ServidorResuelto | null> {
+  const url = embedDeResuelta(pedida) ?? pedida;
   const host = hostDe(url);
   const delHost: Record<string, string> = host
     ? { Referer: `https://${host}/`, Origin: `https://${host}` }

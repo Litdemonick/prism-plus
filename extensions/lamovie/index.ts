@@ -12,6 +12,7 @@ import type {
 declare function sendMessage(channel: string, data: string): Promise<string>;
 
 import { resolver as resolverServidor, servidorDe, SERVIDORES } from './servidores';
+import { embedDeResuelta } from './servidores/vimeos';
 
 // ─── La API de WordPress, otra vez ──────────────────────────────────────────
 //
@@ -695,6 +696,16 @@ async function _resolver(embed: string, lang?: string): Promise<PrismStream | nu
     quality: idioma ? `${boton} · ${idioma}` : boton,
     nativo: true,
   };
+}
+
+/**
+ * Las direcciones ya resueltas que el adaptador NO debe devolver tal cual:
+ * las de Vimeos. Su CDN pide una credencial que no viaja con la dirección y
+ * vence a las 3 h, así que al volver a ese servidor (o al descargar con él)
+ * hay que resolverla de nuevo. Ver `embedDeResuelta`.
+ */
+export function volverAResolver(url: string): boolean {
+  return embedDeResuelta(url) !== null;
 }
 
 export async function watch(url: string): Promise<PrismWatch> {

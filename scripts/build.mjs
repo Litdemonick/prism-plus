@@ -390,8 +390,16 @@ export default class extends Extension {
   async watch(url) {
     // Fast-path 1: URL ya resuelta (stream directo .m3u8 o .mp4).
     // El wrapper del build script la devuelve sin llamar a la extensión.
+    //
+    // Salvo que la extensión diga que ESA dirección hay que volver a
+    // resolverla (\`volverAResolver\`, opcional: si no la define, nada cambia).
+    // Es el caso de un CDN que pide una credencial que no viaja con la
+    // dirección y que además vence: devuelta tal cual, con cabeceras vacías,
+    // da 403. Medido con Vimeos en LaMovie (2026-12-22).
+    var _reresolver = typeof volverAResolver === 'function' &&
+        volverAResolver(url) === true;
     if (typeof url === 'string' && url.indexOf('http') === 0 &&
-        _isDirectMediaUrl(url)) {
+        _isDirectMediaUrl(url) && !_reresolver) {
       return { type: _mediaType(url), url: url, headers: {} };
     }
 

@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LaMovie
-// @version      1.5.4
+// @version      1.5.5
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -271,8 +271,13 @@ function grantValido(master, host) {
     return false;
   }
 }
-async function resolver(url, referer) {
-  var _a, _b, _c, _d;
+function embedDeResuelta(url) {
+  const m = /\/hls2\/[^?]*\?(?:[^#]*&)?fr=([a-z0-9]+)/i.exec(url);
+  return m ? `https://vimeos.net/embed-${m[1]}.html` : null;
+}
+async function resolver(pedida, referer) {
+  var _a, _b, _c, _d, _e;
+  const url = (_a = embedDeResuelta(pedida)) != null ? _a : pedida;
   const host = hostDe(url);
   const delHost = host ? { Referer: `https://${host}/`, Origin: `https://${host}` } : {};
   const html = await pedir(url, referer);
@@ -289,10 +294,10 @@ async function resolver(url, referer) {
   const res = await enviar(destino, url, camposAUrlencoded(form.campos));
   if (!res) return null;
   const grant = leerCredencial(res.body);
-  const guard = (_b = (_a = grant == null ? void 0 : grant.credential) != null ? _a : leerGuard(res.body, res.headers)) != null ? _b : previo;
+  const guard = (_c = (_b = grant == null ? void 0 : grant.credential) != null ? _b : leerGuard(res.body, res.headers)) != null ? _c : previo;
   if (guard && guard !== previo) guardarGuard(url, guard);
   const conCredencial = guard ? __spreadProps(__spreadValues({}, delHost), { "X-XVS-Playback": guard }) : delHost;
-  const master = (_d = grant == null ? void 0 : grant.url) != null ? _d : (_c = buscarDireccion(res.body, conCredencial)) == null ? void 0 : _c.url;
+  const master = (_e = grant == null ? void 0 : grant.url) != null ? _e : (_d = buscarDireccion(res.body, conCredencial)) == null ? void 0 : _d.url;
   if (!master) return null;
   if (!guard && master.includes("/hls2/pg/")) return null;
   if (guard && host && !grantValido(master, host)) {
@@ -858,6 +863,9 @@ async function _resolver(embed, lang) {
     nativo: true
   };
 }
+function volverAResolver(url) {
+  return embedDeResuelta(url) !== null;
+}
 async function watch(url) {
   if (servidorDe(url)) {
     const s = await _resolver(url);
@@ -1075,8 +1083,16 @@ export default class extends Extension {
   async watch(url) {
     // Fast-path 1: URL ya resuelta (stream directo .m3u8 o .mp4).
     // El wrapper del build script la devuelve sin llamar a la extensión.
+    //
+    // Salvo que la extensión diga que ESA dirección hay que volver a
+    // resolverla (`volverAResolver`, opcional: si no la define, nada cambia).
+    // Es el caso de un CDN que pide una credencial que no viaja con la
+    // dirección y que además vence: devuelta tal cual, con cabeceras vacías,
+    // da 403. Medido con Vimeos en LaMovie (2026-12-22).
+    var _reresolver = typeof volverAResolver === 'function' &&
+        volverAResolver(url) === true;
     if (typeof url === 'string' && url.indexOf('http') === 0 &&
-        _isDirectMediaUrl(url)) {
+        _isDirectMediaUrl(url) && !_reresolver) {
       return { type: _mediaType(url), url: url, headers: {} };
     }
 
