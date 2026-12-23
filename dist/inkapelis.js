@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.2
+// @version      1.0.3
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -68,7 +68,7 @@ function comoRespuesta(crudo) {
   }
   return { body: crudo, headers: {} };
 }
-async function enviar(url, referer, cuerpo, headers) {
+async function enviar(url, referer, cuerpo, headers, json) {
   var _a;
   const host = hostDe(url);
   try {
@@ -85,7 +85,7 @@ async function enviar(url, referer, cuerpo, headers) {
           }, host ? { Origin: `https://${host}` } : {}), {
             Referer: referer
           }), headers),
-          data: cuerpo,
+          data: json != null ? json : cuerpo,
           devolverCabeceras: true
         }
       ])
@@ -743,6 +743,27 @@ async function ficha(ref) {
   return ref.clase === "tv" ? fichaSerie(id) : fichaPelicula(id);
 }
 
+// extensions/inkapelis/servidores/dropload.ts
+async function resolver(url, referer) {
+  const html = await pedir(url, referer);
+  if (!html) return null;
+  const host = hostDe(url);
+  return buscarDireccion(html, host ? { Referer: `https://${host}/` } : void 0);
+}
+
+// extensions/inkapelis/servidores/mixdrop.ts
+async function resolver2(url, referer) {
+  var _a;
+  const html = await pedir(url, referer);
+  if (!html) return null;
+  const destino = (_a = /MDCore\.wurl\s*=\s*["']([^"']+)["']/.exec(desempaquetarTodo(html))) == null ? void 0 : _a[1];
+  if (!destino) return null;
+  return {
+    url: destino.indexOf("http") === 0 ? destino : `https:${destino}`,
+    headers: { "User-Agent": UA_NAVEGADOR, Referer: "https://mixdrop.top/" }
+  };
+}
+
 // extensions/inkapelis/servidores/vimeos/index.ts
 var VIDA_DEL_GUARD_MS = 10 * 60 * 1e3;
 var guards = /* @__PURE__ */ new Map();
@@ -796,7 +817,7 @@ function anotarEmbed(master, embed) {
   }
   embedDeArchivo.set(fr, embed);
 }
-async function resolver(pedida, referer) {
+async function resolver3(pedida, referer) {
   var _a, _b, _c, _d, _e;
   const url = (_a = embedDeResuelta(pedida)) != null ? _a : pedida;
   const host = hostDe(url);
@@ -881,7 +902,7 @@ function idiomaDe2(audios) {
   if (es) return es;
   return audios.length ? audios.join("/") : "Original";
 }
-async function resolver2(url, _referer) {
+async function resolver4(url, _referer) {
   var _a, _b, _c;
   if (url.indexOf("/playlist/") >= 0) return { url, headers: CABECERAS };
   const m = /vixsrc\.to\/(movie\/\d+|tv\/\d+\/\d+\/\d+)/.exec(url);
@@ -910,8 +931,12 @@ async function resolver2(url, _referer) {
 
 // extensions/inkapelis/servidores/index.ts
 var SERVIDORES = [
-  { boton: "Vimeos", hosts: ["vimeos"], resolver },
-  { boton: "VixSrc", hosts: ["vixsrc"], resolver: resolver2 }
+  { boton: "Vimeos", hosts: ["vimeos"], resolver: resolver3 },
+  { boton: "Dropload", hosts: ["dr0pstream", "dropload"], resolver },
+  { boton: "MixDrop", hosts: ["mxdrop", "mixdrop"], resolver: resolver2 },
+  { boton: "SuperVideo", hosts: ["superplayer", "supervideo"], resolver },
+  // Último: casi siempre italiano/inglés, y a veces tarda en dar el vídeo.
+  { boton: "VixSrc", hosts: ["vixsrc"], resolver: resolver4 }
 ];
 function servidorDe(url) {
   const u = url.toLowerCase();
@@ -922,7 +947,7 @@ function servidorDe(url) {
   }
   return null;
 }
-async function resolver3(url, referer) {
+async function resolver5(url, referer) {
   const s = servidorDe(url);
   if (!s) return null;
   try {
@@ -931,6 +956,43 @@ async function resolver3(url, referer) {
     console.log(`[inkapelis/${s.boton}] no se pudo resolver: ${e}`);
     return null;
   }
+}
+
+// extensions/inkapelis/servidores/playlatinsrc.ts
+var BASE2 = "https://playlatinsrc.co";
+function idiomaDe3(version) {
+  const v = (version || "").toLowerCase();
+  if (v.indexOf("lat") === 0) return "Latino";
+  if (v.indexOf("cast") === 0 || v.indexOf("esp") === 0) return "Castellano";
+  if (v.indexOf("sub") === 0) return "Subtitulado";
+  return v ? v.charAt(0).toUpperCase() + v.slice(1) : "Latino";
+}
+async function enlacesDe2(id) {
+  var _a;
+  const pagina = `${BASE2}/movie/${id}`;
+  const html = await pedir(pagina, "https://inkapelis.cyou/");
+  if (!html) return [];
+  const cuerpo = (_a = /body:\s*JSON\.stringify\(\s*\{([^}]*)\}\s*\)/.exec(html)) == null ? void 0 : _a[1];
+  if (!cuerpo) return [];
+  const campo = (k) => {
+    var _a2;
+    return (_a2 = new RegExp(`${k}\\s*:\\s*["']([^"']+)["']`).exec(cuerpo)) == null ? void 0 : _a2[1];
+  };
+  const tipo = campo("type");
+  const tt = campo("id");
+  const token = campo("token");
+  if (!tipo || !tt || !token) return [];
+  const r = await enviar(`${BASE2}/api/embed-links`, pagina, "", {
+    "Content-Type": "application/json"
+  }, { type: tipo, id: tt, token });
+  if (!r) return [];
+  let datos;
+  try {
+    datos = JSON.parse(r.body);
+  } catch (e) {
+    return [];
+  }
+  return (datos.sources || []).filter((s) => !!s.url).map((s) => ({ url: s.url, idioma: idiomaDe3(s.version) }));
 }
 
 // extensions/inkapelis/reproduccion.ts
@@ -947,7 +1009,7 @@ function volverAResolver(url) {
   return embedDeResuelta(url) !== null;
 }
 async function uno(url, referer) {
-  const r = await resolver3(url, referer);
+  const r = await resolver5(url, referer);
   return r ? { stream: { url: r.url, headers: r.headers, nativo: true }, idioma: r.idioma } : null;
 }
 async function reproducir(url) {
@@ -964,7 +1026,9 @@ async function reproducir(url) {
   const listas2 = await Promise.all([
     enlacesDe(id, ref.temporada, ref.episodio).catch(() => []),
     // VixSrc no tiene lista: hay uno por título, o ninguno (lo dice al resolver).
-    Promise.resolve([{ url: direccionDe2(id, ref.temporada, ref.episodio), idioma: "Original" }])
+    Promise.resolve([{ url: direccionDe2(id, ref.temporada, ref.episodio), idioma: "Original" }]),
+    // PlayLatinSRC, solo con películas (con series da otro título).
+    ref.clase === "tv" ? Promise.resolve([]) : enlacesDe2(id).catch(() => [])
   ]);
   const vistos = {};
   const enlaces = [];
@@ -984,9 +1048,13 @@ async function reproducir(url) {
   );
   const usados = {};
   const streams = [];
+  const archivos = {};
   resueltos.forEach((r, i) => {
     var _a, _b;
     if (!r) return;
+    const archivo = r.stream.url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
+    if (archivos[archivo]) return;
+    archivos[archivo] = true;
     const e = enlaces[i];
     const base = `${(_b = (_a = servidorDe(e.url)) == null ? void 0 : _a.boton) != null ? _b : "Servidor"} \xB7 ${r.idioma || e.idioma}`;
     usados[base] = (usados[base] || 0) + 1;

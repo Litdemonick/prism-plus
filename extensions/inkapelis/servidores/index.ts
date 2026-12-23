@@ -6,6 +6,10 @@
 //
 //   Vimeus (vimeus.net)        ⚡ lista de enlaces a vimeos.net — hecho
 //   VixSrc (vixsrc.to)         ⚡ hecho; audio italiano/inglés, va último
+//   PlayLatinSRC               ⚡ solo películas: lista de enlaces a
+//                                Dropload, SuperVideo y MixDrop (hechos) y
+//                                DoodStream (✗: corta la conexión en el
+//                                saludo TLS, ni la página se puede pedir)
 //   VsEmbed / VidSrc.sh        ✗ no: las direcciones vienen cifradas con
 //                                ChaCha20 y una clave que cambia cada 5 min,
 //                                que se descifra con un WebAssembly que también
@@ -16,8 +20,9 @@
 //                                (`/api/c/bootstrap` → `issue` → `stage2`) con
 //                                un `challenge` que calcula su `donut.js`. Es una
 //                                verificación anti-robots: no se esquiva.
-//   PlayLatinSRC               sin medir todavía
 import { type ServidorResuelto } from './comun';
+import * as dropload from './dropload';
+import * as mixdrop from './mixdrop';
 import * as vimeos from './vimeos';
 import * as vixsrc from './vixsrc';
 
@@ -34,6 +39,10 @@ export interface Servidor {
 /** En orden: el primero es el que la app abre sola. */
 export const SERVIDORES: Servidor[] = [
   { boton: 'Vimeos', hosts: ['vimeos'], resolver: vimeos.resolver },
+  { boton: 'Dropload', hosts: ['dr0pstream', 'dropload'], resolver: dropload.resolver },
+  { boton: 'MixDrop', hosts: ['mxdrop', 'mixdrop'], resolver: mixdrop.resolver },
+  { boton: 'SuperVideo', hosts: ['superplayer', 'supervideo'], resolver: dropload.resolver },
+  // Último: casi siempre italiano/inglés, y a veces tarda en dar el vídeo.
   { boton: 'VixSrc', hosts: ['vixsrc'], resolver: vixsrc.resolver },
 ];
 

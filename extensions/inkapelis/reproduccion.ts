@@ -7,6 +7,7 @@ import type { PrismStream, PrismWatch } from '../../sdk/types';
 import { resolver, servidorDe, SERVIDORES } from './servidores';
 import { embedDeResuelta } from './servidores/vimeos';
 import { enlacesDe as enlacesDeVimeus, type Enlace } from './servidores/vimeus';
+import { enlacesDe as enlacesDePlayLatin } from './servidores/playlatinsrc';
 import { direccionDe as direccionVixSrc } from './servidores/vixsrc';
 import { idDe, referenciaDe } from './tmdb';
 
@@ -35,7 +36,7 @@ interface Resuelto { stream: PrismStream; idioma?: string }
 
 async function uno(url: string, referer: string): Promise<Resuelto | null> {
   const r = await resolver(url, referer);
-  // `nativo`: los dos servidores se midieron bajando vídeo de verdad (ver
+  // `nativo`: todos los servidores se midieron bajando vídeo de verdad (ver
   // `servidores/index.ts`); sin esto la app adivina por el nombre.
   return r ? { stream: { url: r.url, headers: r.headers, nativo: true }, idioma: r.idioma } : null;
 }
@@ -57,6 +58,8 @@ export async function reproducir(url: string): Promise<PrismWatch> {
     enlacesDeVimeus(id, ref.temporada, ref.episodio).catch(() => [] as Enlace[]),
     // VixSrc no tiene lista: hay uno por título, o ninguno (lo dice al resolver).
     Promise.resolve([{ url: direccionVixSrc(id, ref.temporada, ref.episodio), idioma: 'Original' }]),
+    // PlayLatinSRC, solo con películas (con series da otro título).
+    ref.clase === 'tv' ? Promise.resolve([] as Enlace[]) : enlacesDePlayLatin(id).catch(() => [] as Enlace[]),
   ]);
 
   // Uno por dirección, solo los que la app sabe reproducir, en orden.
@@ -80,8 +83,15 @@ export async function reproducir(url: string): Promise<PrismWatch> {
   // El nombre de cada fuente tiene que ser único: la app las guarda por nombre.
   const usados: Record<string, number> = {};
   const streams: PrismStream[] = [];
+  // SuperVideo suele entregar el MISMO archivo que Dropload, desde otro nodo
+  // del mismo CDN (r1 en vez de r2): se compara la ruta sola, sin el nodo ni
+  // la firma (`?t=…`), que cambia en cada pedido.
+  const archivos: Record<string, boolean> = {};
   resueltos.forEach((r, i) => {
     if (!r) return;
+    const archivo = r.stream.url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
+    if (archivos[archivo]) return;
+    archivos[archivo] = true;
     const e = enlaces[i];
     const base = `${servidorDe(e.url)?.boton ?? 'Servidor'} · ${r.idioma || e.idioma}`;
     usados[base] = (usados[base] || 0) + 1;

@@ -100,12 +100,16 @@ function comoRespuesta(crudo: string): Respuesta {
  *
  * Las cookies no se tocan acá: la app guarda por extensión las que dejó el GET
  * anterior y las reenvía sola.
+ *
+ * Con `json`, se manda ese objeto en vez de `cuerpo` (y quien llame pone el
+ * `Content-Type: application/json`): así lo pide PlayLatinSRC.
  */
 export async function enviar(
   url: string,
   referer: string,
   cuerpo: string,
   headers?: Record<string, string>,
+  json?: object,
 ): Promise<Respuesta | null> {
   const host = hostDe(url);
   try {
@@ -123,7 +127,7 @@ export async function enviar(
             Referer: referer,
             ...headers,
           },
-          data: cuerpo,
+          data: json ?? cuerpo,
           devolverCabeceras: true,
         },
       ]),
