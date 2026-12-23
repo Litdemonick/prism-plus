@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.6
+// @version      1.0.7
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -382,7 +382,7 @@ function itemDe(i, claseFija) {
 
 // extensions/inkapelis/disponibilidad.ts
 var VIDA_MS = 6 * 60 * 60 * 1e3;
-var A_LA_VEZ = 4;
+var A_LA_VEZ = 6;
 var TOPE_VIMEUS = 2e3;
 var enVimeus = /* @__PURE__ */ new Map();
 async function vimeusTiene(clase, id) {

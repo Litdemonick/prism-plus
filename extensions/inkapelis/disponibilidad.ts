@@ -15,7 +15,7 @@ import { enlacesDe as enlacesDeVimeus } from './servidores/vimeus';
 import { referenciaDe, type Clase } from './tmdb';
 
 const VIDA_MS = 6 * 60 * 60 * 1000;
-const A_LA_VEZ = 4;
+const A_LA_VEZ = 6;
 const TOPE_VIMEUS = 2000;
 
 // ─── Vimeus ─────────────────────────────────────────────────────────────────
@@ -46,8 +46,10 @@ async function vimeusTiene(clase: Clase, id: number): Promise<boolean> {
 export async function conVideo(items: PrismItem[]): Promise<PrismItem[]> {
   const queda: boolean[] = new Array(items.length).fill(false);
   // Una fila de A_LA_VEZ trabajadores: apenas uno termina toma el siguiente.
-  // Antes iban por tandas y cada tanda esperaba a la más lenta; ahora siguen
-  // siendo 4 preguntas a la vez, sin huecos entre tandas.
+  // Antes iban por tandas y cada tanda esperaba a la más lenta; ahora no hay
+  // huecos entre tandas. Son 6 a la vez, lo mismo que abre un navegador
+  // contra un sitio: con 4, tres páginas de lo último tardaban 4,7-5,0 s, y
+  // con 6 tardan 3,5-3,6 s, con los mismos 135 pedidos (medido 2026-12-23).
   let siguiente = 0;
   const trabajador = async () => {
     while (siguiente < items.length) {
