@@ -11,29 +11,139 @@
 // bajó el primer segmento de vídeo, y llegaron entre 250 KB y 2,6 MB. Reproduce
 // en la app, sin navegador de por medio.
 //
-// La dirección viene dentro de un `eval(p,a,c,k,e,d)`. La página además trae
-// jwplayer y anuncios, que acá no se cargan: se saca la dirección y se le pasa
-// al reproductor.
+// ── El formulario de entrada ────────────────────────────────────────────────
 //
-// ── Llega hasta 720p, y se sabe sin bajar nada ──────────────────────────────
+// El embed ya no trae la dirección. Contesta con una pantalla de carga y un
+// formulario que el navegador envía solo: un POST con los mismos campos, con la
+// cookie de sesión del primer pedido. Esa respuesta sí trae el `master.m3u8`,
+// pero el CDN no entrega la lista sin la cabecera `X-XVS-Playback`. Acá se hace
+// lo mismo que el navegador: se envía el formulario tal cual llega y la
+// credencial viaja con las cabeceras del vídeo.
 //
-// Las calidades están escritas en la propia dirección, en el tramo
-// `_,n,h,.urlset` de antes del `master.m3u8`: cada letra es una variante, `n`
-// es 480p y `h` es 720p. Los 9 medidos traen `n,h` — o sea DOS, sin 1080p, aunque
-// la API del sitio etiquete el título como "Full HD". Confirmado abriendo la
-// lista: 1152x480 a 0,74 Mbps y 1728x720 a 2,00 Mbps.
+// El camino de antes (la dirección directo en el embed) sigue siendo el primer
+// intento: si el embed vuelve a traerla, no se envía nada.
 //
-// Para 1080p en este sitio hay que ir a GoodstreamOne, que trae `l,n,h,x`.
+// ── La credencial ───────────────────────────────────────────────────────────
 //
-// Medido: ~2,4 s desde el embed hasta tener el m3u8.
-import { buscarDireccion, hostDe, pedir, type ServidorResuelto } from '../comun';
+// `XVSPlaybackGuard.create({url, credential})`: `credential` es un valor fijo de
+// 64 hex, no se firma por URL, y sirve para la lista, las variantes y cada
+// segmento. Lo que el guard valida es otra cosa: mismo origen que el master, la
+// misma query (`ps`, `pg`, `po`) en cada petición y el directorio dentro de
+// `ps`. Por eso el `Referer` y el `Origin` del stream van con el host del embed
+// y la query tiene que venir en cada URI de la lista.
+//
+// ── Calidad ─────────────────────────────────────────────────────────────────
+//
+// Con el formato viejo se leía en la propia dirección, en el tramo `_,n,h,`:
+// `n` era 480p y `h` 720p, y los 9 medidos traían solo esas dos. Con el
+// formulario la dirección pasa a `/hls2/pg/…` y el player ofrece además 1080p
+// marcado PREMIUM. No se fija ninguna: mpv elige la de mayor bitrate de la
+// lista y, si la 1080p viene restringida, se queda en 720p sola.
+import {
+  buscarDireccion,
+  camposAUrlencoded,
+  direccionAbsoluta,
+  enviar,
+  hostDe,
+  leerCredencial,
+  leerFormulario,
+  leerGuard,
+  pedir,
+  UA_NAVEGADOR,
+  type ServidorResuelto,
+} from '../comun';
+
+/** Cuánto se reusa una credencial para el mismo embed. */
+const VIDA_DEL_GUARD_MS = 10 * 60 * 1000;
+
+/** Credencial por embed. Se poda al guardar: nunca crece más que lo vivo. */
+const guards = new Map<string, { valor: string; vence: number }>();
+
+function guardGuardado(embed: string): string | null {
+  const g = guards.get(embed);
+  if (!g) return null;
+  if (g.vence <= Date.now()) {
+    guards.delete(embed);
+    return null;
+  }
+  return g.valor;
+}
+
+function guardarGuard(embed: string, valor: string): void {
+  const ahora = Date.now();
+  for (const [k, g] of guards) {
+    if (g.vence <= ahora) guards.delete(k);
+  }
+  guards.set(embed, { valor, vence: ahora + VIDA_DEL_GUARD_MS });
+}
+
+/**
+ * Repite del guard lo que hace falta para no devolver una dirección que el CDN
+ * va a rechazar: origen https, directorio dentro de `ps`, `pg` de 32 hex y `po`
+ * igual al host del embed.
+ */
+function grantValido(master: string, host: string): boolean {
+  if (!/^https:\/\//i.test(master) || !master.includes('/hls2/pg/')) return false;
+  const q = master.slice(master.indexOf('?') + 1);
+  const uno = (k: string) => new RegExp(`(?:^|&)${k}=([^&]+)`).exec(q)?.[1];
+  const ps = uno('ps');
+  if (!ps || !/^[a-f0-9]{32}$/.test(uno('pg') ?? '') || uno('po') !== host) return false;
+  try {
+    return decodeURIComponent(ps).split('~').every((d) => d.startsWith('/hls2/pg/'));
+  } catch {
+    return false;
+  }
+}
 
 export async function resolver(
   url: string,
   referer: string,
 ): Promise<ServidorResuelto | null> {
+  const host = hostDe(url);
+  const delHost: Record<string, string> = host
+    ? { Referer: `https://${host}/`, Origin: `https://${host}` }
+    : {};
+
+  // 1 y 2. El camino de siempre: la dirección en el propio embed.
   const html = await pedir(url, referer);
   if (!html) return null;
-  const host = hostDe(url);
-  return buscarDireccion(html, host ? { Referer: `https://${host}/` } : undefined);
+  const previo = guardGuardado(url);
+  const directo = buscarDireccion(
+    html,
+    previo ? { ...delHost, 'X-XVS-Playback': previo } : delHost,
+  );
+  if (directo) return directo;
+
+  // 3. Si no está, la página es el formulario de entrada.
+  const form = leerFormulario(html);
+  if (!form || !form.campos.length) return null;
+
+  // 4. Se envía como el navegador: mismos campos, el embed como Referer.
+  const destino = form.action ? direccionAbsoluta(form.action, url) : url;
+  const res = await enviar(destino, url, camposAUrlencoded(form.campos));
+  if (!res) return null;
+
+  // 5. La credencial, y con ella la dirección.
+  const grant = leerCredencial(res.body);
+  const guard = grant?.credential ?? leerGuard(res.body, res.headers) ?? previo;
+  if (guard && guard !== previo) guardarGuard(url, guard);
+  const conCredencial = guard ? { ...delHost, 'X-XVS-Playback': guard } : delHost;
+
+  // 6. El master sale del grant; si no, se busca en la respuesta.
+  const master = grant?.url ?? buscarDireccion(res.body, conCredencial)?.url;
+  if (!master) return null;
+
+  // Una dirección de `/hls2/pg/` sin credencial no se puede pedir: mejor null
+  // para que VOE tenga su oportunidad.
+  if (!guard && master.includes('/hls2/pg/')) return null;
+  if (guard && host && !grantValido(master, host)) {
+    return buscarDireccion(res.body, conCredencial);
+  }
+
+  // 7. Las cabeceras con las que se pide el vídeo: el mismo UA con el que se
+  //    resolvió, el embed como Referer y la credencial.
+  return {
+    url: master,
+    headers: { 'User-Agent': UA_NAVEGADOR, Referer: url, ...delHost, 'X-XVS-Playback': guard ?? '' },
+  };
 }

@@ -79,6 +79,181 @@ export async function pedir(
   }
 }
 
+/** Lo que devuelve `enviar`: el cuerpo y las cabeceras de la respuesta. */
+export interface Respuesta {
+  body: string;
+  /** Claves en minúsculas. Vacío si la app no las devolvió (versión vieja). */
+  headers: Record<string, string>;
+}
+
+/** Separa `{ body, headers }` si la app lo armó; si no, es el cuerpo solo. */
+function comoRespuesta(crudo: string): Respuesta {
+  try {
+    const j = JSON.parse(crudo);
+    if (j && typeof j === 'object' && typeof j.body === 'string') {
+      const headers: Record<string, string> = {};
+      for (const k of Object.keys(j.headers ?? {})) {
+        headers[k.toLowerCase()] = String(j.headers[k]);
+      }
+      return { body: j.body, headers };
+    }
+  } catch {
+    /* no era JSON: es la página tal cual */
+  }
+  return { body: crudo, headers: {} };
+}
+
+/**
+ * POST de un formulario, como lo manda el navegador al enviarlo.
+ *
+ * Pide también las cabeceras de la respuesta (`devolverCabeceras`). Una app
+ * anterior a esa opción contesta solo el texto: se toma como cuerpo, sin
+ * cabeceras, y quien llame sigue buscando en el cuerpo.
+ *
+ * Las cookies no se tocan acá: la app guarda por extensión las que dejó el GET
+ * anterior y las reenvía sola.
+ */
+export async function enviar(
+  url: string,
+  referer: string,
+  cuerpo: string,
+  headers?: Record<string, string>,
+): Promise<Respuesta | null> {
+  const host = hostDe(url);
+  try {
+    const crudo = await sendMessage(
+      'request',
+      JSON.stringify([
+        url,
+        {
+          method: 'post',
+          headers: {
+            'User-Agent': UA_NAVEGADOR,
+            // Sin esto Dio serializa el cuerpo como JSON y el formulario no se reconoce.
+            'Content-Type': 'application/x-www-form-urlencoded',
+            ...(host ? { Origin: `https://${host}` } : {}),
+            Referer: referer,
+            ...headers,
+          },
+          data: cuerpo,
+          devolverCabeceras: true,
+        },
+      ]),
+    );
+    return comoRespuesta(crudo);
+  } catch (e) {
+    console.log(`[lamovie] POST falló en ${url.slice(0, 45)} :: ${(e as Error)?.message ?? e}`);
+    return null;
+  }
+}
+
+// ─── Formularios ─────────────────────────────────────────────────────────────
+
+function desescaparHtml(s: string): string {
+  return s
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+/** Valor de un atributo dentro de una etiqueta, con o sin comillas. */
+function atributo(etiqueta: string, nombre: string): string | null {
+  const re = new RegExp(`\\s${nombre}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i');
+  const m = re.exec(etiqueta);
+  if (!m) return null;
+  return desescaparHtml(m[1] ?? m[2] ?? m[3] ?? '');
+}
+
+/**
+ * El primer formulario de la página: a dónde se envía y sus campos.
+ *
+ * Los campos van en el orden del HTML y sin nombres fijos: se manda lo que la
+ * página trae, igual que el navegador. Los `input` sin `name` y los `disabled`
+ * no viajan.
+ */
+export function leerFormulario(
+  html: string,
+): { action: string | null; campos: Array<[string, string]> } | null {
+  const m = /<form\b([^>]*)>([\s\S]*?)<\/form>/i.exec(html);
+  if (!m) return null;
+  const action = atributo(m[1], 'action');
+  const campos: Array<[string, string]> = [];
+  for (const input of m[2].matchAll(/<input\b[^>]*>/gi)) {
+    if (/\bdisabled\b/i.test(input[0])) continue;
+    const nombre = atributo(input[0], 'name');
+    if (!nombre) continue;
+    campos.push([nombre, atributo(input[0], 'value') ?? '']);
+  }
+  return { action: action || null, campos };
+}
+
+/** Los campos como cuerpo `application/x-www-form-urlencoded`. */
+export function camposAUrlencoded(campos: Array<[string, string]>): string {
+  const cod = (s: string) => encodeURIComponent(s).replace(/%20/g, '+');
+  return campos.map(([k, v]) => `${cod(k)}=${cod(v)}`).join('&');
+}
+
+/** Un `action` relativo, armado sobre la dirección de la página. */
+export function direccionAbsoluta(action: string, base: string): string {
+  if (/^https?:\/\//i.test(action)) return action;
+  const host = hostDe(base);
+  if (!host) return action;
+  if (action.startsWith('//')) return `https:${action}`;
+  if (action.startsWith('/')) return `https://${host}${action}`;
+  const carpeta = base.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+  return `${carpeta}${action}`;
+}
+
+// ─── Credencial de reproducción ──────────────────────────────────────────────
+
+/**
+ * Saca el `{url, credential}` del `XVSPlaybackGuard.create(...)` que trae el
+ * player.
+ *
+ * El guard NO firma nada: `credential` es un valor fijo de 64 hex que se manda
+ * tal cual en `X-XVS-Playback`, y sirve para la lista, las variantes y cada
+ * segmento. Lo que valida es otra cosa: mismo origen, la misma query del master
+ * (`ps`, `pg`, `po`) y el directorio dentro de `ps`. Por eso el `Referer` y el
+ * `Origin` del stream van con el host del embed.
+ */
+export function leerCredencial(html: string): { url: string; credential: string } | null {
+  const limpio = html.replace(/\\u0026/g, '&').replace(/&amp;/g, '&');
+  const clave = (k: string) => `["']?${k}["']?\\s*:\\s*`;
+  for (const obj of limpio.match(/\{[^{}]*["']?credential["']?\s*:[^{}]*\}/gi) ?? []) {
+    const c = new RegExp(`${clave('credential')}["']([0-9a-f]{64})["']`, 'i').exec(obj);
+    const u = new RegExp(`${clave('url')}["']([^"']+)["']`, 'i').exec(obj);
+    if (c && u) return { url: u[1].replace(/\\\//g, '/'), credential: c[1] };
+  }
+  return null;
+}
+
+/**
+ * La credencial `X-XVS-Playback` que pide el CDN de Vimeos para dar la lista.
+ *
+ * Respaldo de `leerCredencial` cuando el grant no viene armado: primero en las
+ * cabeceras de la respuesta; si no, en la página, tal cual o dentro del
+ * `eval(p,a,c,k,e,d)`. Las formas en que se la busca:
+ * `"X-XVS-Playback": "…"`, `X-XVS-Playback='…'` y
+ * `setRequestHeader('X-XVS-Playback', '…')`.
+ */
+export function leerGuard(respuesta: string, cabeceras?: Record<string, string>): string | null {
+  for (const k of Object.keys(cabeceras ?? {})) {
+    if (k.toLowerCase() === 'x-xvs-playback' && cabeceras![k]) return cabeceras![k];
+  }
+  const plano = `${respuesta}\n${desempaquetarTodo(respuesta)}`;
+  const formas = [
+    /X-XVS-Playback["']?\s*[:=]\s*["']([^"']+)/i,
+    /X-XVS-Playback["']\s*,\s*["']([^"']+)/i,
+  ];
+  for (const re of formas) {
+    const m = re.exec(plano);
+    if (m) return m[1];
+  }
+  return null;
+}
+
 // ─── Ayudantes ───────────────────────────────────────────────────────────────
 
 /** El host de una dirección, sin usar la API URL (no existe en QuickJS). */
@@ -131,12 +306,6 @@ function desempaquetarUno(src: string): string {
 }
 
 /**
- * Busca la dirección del vídeo dentro de una página de embed ya bajada.
- *
- * Desempaqueta lo que haya y prueba, en orden, las cuatro formas en que estos
- * sitios la guardan.
- */
-/**
  * Las cabeceras con las que hay que PEDIR el vídeo.
  *
  * Siempre lleva el mismo User-Agent con el que se resolvió: estos CDN atan el
@@ -147,6 +316,12 @@ function cabecerasDeStream(extra?: Record<string, string>): Record<string, strin
   return { 'User-Agent': UA_NAVEGADOR, ...(extra ?? {}) };
 }
 
+/**
+ * Busca la dirección del vídeo dentro de una página de embed ya bajada.
+ *
+ * Desempaqueta lo que haya y prueba, en orden, las cuatro formas en que estos
+ * sitios la guardan.
+ */
 export function buscarDireccion(
   html: string,
   headers?: Record<string, string>,

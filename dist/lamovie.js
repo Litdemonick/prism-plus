@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LaMovie
-// @version      1.5.3
+// @version      1.5.4
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -13,6 +13,8 @@
 // @description  Películas, series y animes en español desde LaMovie — catálogo, búsqueda y filtros por tipo, género, año, país y plataforma
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
 var __getOwnPropSymbols = Object.getOwnPropertySymbols;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __propIsEnum = Object.prototype.propertyIsEnumerable;
@@ -28,6 +30,7 @@ var __spreadValues = (a, b) => {
     }
   return a;
 };
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 
 // extensions/lamovie/servidores/comun.ts
 var UA_NAVEGADOR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -53,6 +56,113 @@ async function pedir(url, referer, headers) {
     console.log(`[lamovie] no se pudo pedir ${url.slice(0, 45)} :: ${(_a = e == null ? void 0 : e.message) != null ? _a : e}`);
     return null;
   }
+}
+function comoRespuesta(crudo) {
+  var _a;
+  try {
+    const j = JSON.parse(crudo);
+    if (j && typeof j === "object" && typeof j.body === "string") {
+      const headers = {};
+      for (const k of Object.keys((_a = j.headers) != null ? _a : {})) {
+        headers[k.toLowerCase()] = String(j.headers[k]);
+      }
+      return { body: j.body, headers };
+    }
+  } catch (e) {
+  }
+  return { body: crudo, headers: {} };
+}
+async function enviar(url, referer, cuerpo, headers) {
+  var _a;
+  const host = hostDe(url);
+  try {
+    const crudo = await sendMessage(
+      "request",
+      JSON.stringify([
+        url,
+        {
+          method: "post",
+          headers: __spreadValues(__spreadProps(__spreadValues({
+            "User-Agent": UA_NAVEGADOR,
+            // Sin esto Dio serializa el cuerpo como JSON y el formulario no se reconoce.
+            "Content-Type": "application/x-www-form-urlencoded"
+          }, host ? { Origin: `https://${host}` } : {}), {
+            Referer: referer
+          }), headers),
+          data: cuerpo,
+          devolverCabeceras: true
+        }
+      ])
+    );
+    return comoRespuesta(crudo);
+  } catch (e) {
+    console.log(`[lamovie] POST fall\xF3 en ${url.slice(0, 45)} :: ${(_a = e == null ? void 0 : e.message) != null ? _a : e}`);
+    return null;
+  }
+}
+function desescaparHtml(s) {
+  return s.replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+function atributo(etiqueta, nombre) {
+  var _a, _b, _c;
+  const re = new RegExp(`\\s${nombre}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i");
+  const m = re.exec(etiqueta);
+  if (!m) return null;
+  return desescaparHtml((_c = (_b = (_a = m[1]) != null ? _a : m[2]) != null ? _b : m[3]) != null ? _c : "");
+}
+function leerFormulario(html) {
+  var _a;
+  const m = /<form\b([^>]*)>([\s\S]*?)<\/form>/i.exec(html);
+  if (!m) return null;
+  const action = atributo(m[1], "action");
+  const campos = [];
+  for (const input of m[2].matchAll(/<input\b[^>]*>/gi)) {
+    if (/\bdisabled\b/i.test(input[0])) continue;
+    const nombre = atributo(input[0], "name");
+    if (!nombre) continue;
+    campos.push([nombre, (_a = atributo(input[0], "value")) != null ? _a : ""]);
+  }
+  return { action: action || null, campos };
+}
+function camposAUrlencoded(campos) {
+  const cod = (s) => encodeURIComponent(s).replace(/%20/g, "+");
+  return campos.map(([k, v]) => `${cod(k)}=${cod(v)}`).join("&");
+}
+function direccionAbsoluta(action, base) {
+  if (/^https?:\/\//i.test(action)) return action;
+  const host = hostDe(base);
+  if (!host) return action;
+  if (action.startsWith("//")) return `https:${action}`;
+  if (action.startsWith("/")) return `https://${host}${action}`;
+  const carpeta = base.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
+  return `${carpeta}${action}`;
+}
+function leerCredencial(html) {
+  var _a;
+  const limpio = html.replace(/\\u0026/g, "&").replace(/&amp;/g, "&");
+  const clave = (k) => `["']?${k}["']?\\s*:\\s*`;
+  for (const obj of (_a = limpio.match(/\{[^{}]*["']?credential["']?\s*:[^{}]*\}/gi)) != null ? _a : []) {
+    const c = new RegExp(`${clave("credential")}["']([0-9a-f]{64})["']`, "i").exec(obj);
+    const u = new RegExp(`${clave("url")}["']([^"']+)["']`, "i").exec(obj);
+    if (c && u) return { url: u[1].replace(/\\\//g, "/"), credential: c[1] };
+  }
+  return null;
+}
+function leerGuard(respuesta, cabeceras) {
+  for (const k of Object.keys(cabeceras != null ? cabeceras : {})) {
+    if (k.toLowerCase() === "x-xvs-playback" && cabeceras[k]) return cabeceras[k];
+  }
+  const plano = `${respuesta}
+${desempaquetarTodo(respuesta)}`;
+  const formas = [
+    /X-XVS-Playback["']?\s*[:=]\s*["']([^"']+)/i,
+    /X-XVS-Playback["']\s*,\s*["']([^"']+)/i
+  ];
+  for (const re of formas) {
+    const m = re.exec(plano);
+    if (m) return m[1];
+  }
+  return null;
 }
 function hostDe(url) {
   const m = /^https?:\/\/([^/]+)/.exec(url);
@@ -127,11 +237,71 @@ ${u}`;
 }
 
 // extensions/lamovie/servidores/vimeos/index.ts
+var VIDA_DEL_GUARD_MS = 10 * 60 * 1e3;
+var guards = /* @__PURE__ */ new Map();
+function guardGuardado(embed) {
+  const g = guards.get(embed);
+  if (!g) return null;
+  if (g.vence <= Date.now()) {
+    guards.delete(embed);
+    return null;
+  }
+  return g.valor;
+}
+function guardarGuard(embed, valor) {
+  const ahora = Date.now();
+  for (const [k, g] of guards) {
+    if (g.vence <= ahora) guards.delete(k);
+  }
+  guards.set(embed, { valor, vence: ahora + VIDA_DEL_GUARD_MS });
+}
+function grantValido(master, host) {
+  var _a;
+  if (!/^https:\/\//i.test(master) || !master.includes("/hls2/pg/")) return false;
+  const q = master.slice(master.indexOf("?") + 1);
+  const uno = (k) => {
+    var _a2;
+    return (_a2 = new RegExp(`(?:^|&)${k}=([^&]+)`).exec(q)) == null ? void 0 : _a2[1];
+  };
+  const ps = uno("ps");
+  if (!ps || !/^[a-f0-9]{32}$/.test((_a = uno("pg")) != null ? _a : "") || uno("po") !== host) return false;
+  try {
+    return decodeURIComponent(ps).split("~").every((d) => d.startsWith("/hls2/pg/"));
+  } catch (e) {
+    return false;
+  }
+}
 async function resolver(url, referer) {
+  var _a, _b, _c, _d;
+  const host = hostDe(url);
+  const delHost = host ? { Referer: `https://${host}/`, Origin: `https://${host}` } : {};
   const html = await pedir(url, referer);
   if (!html) return null;
-  const host = hostDe(url);
-  return buscarDireccion(html, host ? { Referer: `https://${host}/` } : void 0);
+  const previo = guardGuardado(url);
+  const directo = buscarDireccion(
+    html,
+    previo ? __spreadProps(__spreadValues({}, delHost), { "X-XVS-Playback": previo }) : delHost
+  );
+  if (directo) return directo;
+  const form = leerFormulario(html);
+  if (!form || !form.campos.length) return null;
+  const destino = form.action ? direccionAbsoluta(form.action, url) : url;
+  const res = await enviar(destino, url, camposAUrlencoded(form.campos));
+  if (!res) return null;
+  const grant = leerCredencial(res.body);
+  const guard = (_b = (_a = grant == null ? void 0 : grant.credential) != null ? _a : leerGuard(res.body, res.headers)) != null ? _b : previo;
+  if (guard && guard !== previo) guardarGuard(url, guard);
+  const conCredencial = guard ? __spreadProps(__spreadValues({}, delHost), { "X-XVS-Playback": guard }) : delHost;
+  const master = (_d = grant == null ? void 0 : grant.url) != null ? _d : (_c = buscarDireccion(res.body, conCredencial)) == null ? void 0 : _c.url;
+  if (!master) return null;
+  if (!guard && master.includes("/hls2/pg/")) return null;
+  if (guard && host && !grantValido(master, host)) {
+    return buscarDireccion(res.body, conCredencial);
+  }
+  return {
+    url: master,
+    headers: __spreadProps(__spreadValues({ "User-Agent": UA_NAVEGADOR, Referer: url }, delHost), { "X-XVS-Playback": guard != null ? guard : "" })
+  };
 }
 
 // extensions/lamovie/servidores/voe/index.ts
