@@ -35,7 +35,9 @@ interface Resuelto { stream: PrismStream; idioma?: string }
 
 async function uno(url: string, referer: string): Promise<Resuelto | null> {
   const r = await resolver(url, referer);
-  return r ? { stream: { url: r.url, headers: r.headers }, idioma: r.idioma } : null;
+  // `nativo`: los dos servidores se midieron bajando vídeo de verdad (ver
+  // `servidores/index.ts`); sin esto la app adivina por el nombre.
+  return r ? { stream: { url: r.url, headers: r.headers, nativo: true }, idioma: r.idioma } : null;
 }
 
 export async function reproducir(url: string): Promise<PrismWatch> {

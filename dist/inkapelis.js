@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.0
+// @version      1.0.1
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -648,8 +648,22 @@ function grantValido(master, host) {
   }
 }
 function embedDeResuelta(url) {
+  var _a;
   const m = /\/hls2\/[^?]*\?(?:[^#]*&)?fr=([a-z0-9]+)/i.exec(url);
-  return m ? `https://vimeos.net/embed-${m[1]}.html` : null;
+  if (!m) return null;
+  return (_a = embedDeArchivo.get(m[1])) != null ? _a : `https://vimeos.net/embed-${m[1]}.html`;
+}
+var embedDeArchivo = /* @__PURE__ */ new Map();
+var TOPE_DE_EMBEDS = 200;
+function anotarEmbed(master, embed) {
+  var _a, _b;
+  const fr = (_a = /[?&]fr=([a-z0-9]+)/i.exec(master)) == null ? void 0 : _a[1];
+  if (!fr || fr === ((_b = /embed-([a-z0-9]+)/i.exec(embed)) == null ? void 0 : _b[1])) return;
+  if (embedDeArchivo.size >= TOPE_DE_EMBEDS) {
+    const viejo = embedDeArchivo.keys().next().value;
+    if (viejo !== void 0) embedDeArchivo.delete(viejo);
+  }
+  embedDeArchivo.set(fr, embed);
 }
 async function resolver(pedida, referer) {
   var _a, _b, _c, _d, _e;
@@ -663,7 +677,10 @@ async function resolver(pedida, referer) {
     html,
     previo ? __spreadProps(__spreadValues({}, delHost), { "X-XVS-Playback": previo }) : delHost
   );
-  if (directo) return directo;
+  if (directo) {
+    anotarEmbed(directo.url, url);
+    return directo;
+  }
   const form = leerFormulario(html);
   if (!form || !form.campos.length) return null;
   const destino = form.action ? direccionAbsoluta(form.action, url) : url;
@@ -679,6 +696,7 @@ async function resolver(pedida, referer) {
   if (guard && host && !grantValido(master, host)) {
     return buscarDireccion(res.body, conCredencial);
   }
+  anotarEmbed(master, url);
   return {
     url: master,
     headers: __spreadProps(__spreadValues({ "User-Agent": UA_NAVEGADOR, Referer: url }, delHost), { "X-XVS-Playback": guard != null ? guard : "" })
@@ -827,7 +845,7 @@ function volverAResolver(url) {
 }
 async function uno(url, referer) {
   const r = await resolver3(url, referer);
-  return r ? { stream: { url: r.url, headers: r.headers }, idioma: r.idioma } : null;
+  return r ? { stream: { url: r.url, headers: r.headers, nativo: true }, idioma: r.idioma } : null;
 }
 async function reproducir(url) {
   const embed = embedDeResuelta(url) || (servidorDe(url) ? url : null);

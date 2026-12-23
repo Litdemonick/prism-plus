@@ -106,7 +106,32 @@ function grantValido(master: string, host: string): boolean {
  */
 export function embedDeResuelta(url: string): string | null {
   const m = /\/hls2\/[^?]*\?(?:[^#]*&)?fr=([a-z0-9]+)/i.exec(url);
-  return m ? `https://vimeos.net/embed-${m[1]}.html` : null;
+  if (!m) return null;
+  return embedDeArchivo.get(m[1]) ?? `https://vimeos.net/embed-${m[1]}.html`;
+}
+
+// ── `fr=` es el ARCHIVO, no el embed ─────────────────────────────────────────
+//
+// Medido el 2026-12-23 con Dune: Parte dos: el embed es `kuyys5orh2c6` y la
+// lista resuelta trae `fr=4rixak5egg9k`. Rearmar el embed con `fr` daba «File
+// is no longer available», la extensión contestaba «sin servidores» y la app
+// terminaba abriendo la dirección vieja: 403. En otros títulos los dos códigos
+// coinciden, y por eso no se había visto.
+//
+// Se anota qué embed dio cada archivo al resolverlo. La app vuelve a pedir la
+// misma dirección segundos después (ver `volverAResolver`), con el motor de la
+// extensión vivo. Si se perdiera, queda el rearmado de antes.
+const embedDeArchivo = new Map<string, string>();
+const TOPE_DE_EMBEDS = 200;
+
+function anotarEmbed(master: string, embed: string): void {
+  const fr = /[?&]fr=([a-z0-9]+)/i.exec(master)?.[1];
+  if (!fr || fr === /embed-([a-z0-9]+)/i.exec(embed)?.[1]) return;
+  if (embedDeArchivo.size >= TOPE_DE_EMBEDS) {
+    const viejo = embedDeArchivo.keys().next().value;
+    if (viejo !== undefined) embedDeArchivo.delete(viejo);
+  }
+  embedDeArchivo.set(fr, embed);
 }
 
 export async function resolver(
@@ -127,7 +152,10 @@ export async function resolver(
     html,
     previo ? { ...delHost, 'X-XVS-Playback': previo } : delHost,
   );
-  if (directo) return directo;
+  if (directo) {
+    anotarEmbed(directo.url, url);
+    return directo;
+  }
 
   // 3. Si no está, la página es el formulario de entrada.
   const form = leerFormulario(html);
@@ -157,6 +185,7 @@ export async function resolver(
 
   // 7. Las cabeceras con las que se pide el vídeo: el mismo UA con el que se
   //    resolvió, el embed como Referer y la credencial.
+  anotarEmbed(master, url);
   return {
     url: master,
     headers: { 'User-Agent': UA_NAVEGADOR, Referer: url, ...delHost, 'X-XVS-Playback': guard ?? '' },
