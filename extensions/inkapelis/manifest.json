@@ -1,0 +1,14 @@
+{
+  "name": "InkaPelis",
+  "package": "io.prismhub.inkapelis",
+  "version": "1.0.0",
+  "author": "PrismHub",
+  "type": "movie",
+  "contentKind": "accion-real",
+  "icon": "",
+  "description": "Películas y series desde InkaPelis — catálogo, búsqueda, géneros y listas del sitio, con sus reproductores en la app",
+  "lang": "es",
+  "webSite": "https://inkapelis.cyou",
+  "license": "MIT",
+  "latestLabel": "lo-mas-reciente"
+}

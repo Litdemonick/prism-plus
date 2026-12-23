@@ -320,6 +320,23 @@
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/marmota.js",
       "sha256": "fd03eafda9ee14e06edc4260aed47c2eacfcb0246db63bd3bc1287cfc10044a0",
       "signature": "ohYazc4oqThr8/SlWlMmp73XA7o6S+Y26sgGyrmaQSfkeM5h7uSafEvWbaH5sIbSdNHrHCZi0Yjc2uj0pO5gBQ=="
+    },
+    {
+      "name": "InkaPelis",
+      "package": "io.prismhub.inkapelis",
+      "version": "1.0.0",
+      "author": "PrismHub",
+      "type": "bangumi",
+      "contentKind": "accion-real",
+      "icon": "",
+      "description": "Películas y series desde InkaPelis — catálogo, búsqueda, géneros y listas del sitio, con sus reproductores en la app",
+      "lang": "es",
+      "webSite": "https://inkapelis.cyou",
+      "license": "MIT",
+      "latestLabel": "lo-mas-reciente",
+      "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/inkapelis.js",
+      "sha256": "d6ca9f1efb09ac26beb434ff8fd358c2ffc5f398b0418970d4a03d421593c1a1",
+      "signature": "2IConpaVpBWvCtaOpC2s2h5QkxO/usdOOdy16mtkXoPmtcrQXhtdcDrnhhWwN5wB0bUIPxgZf5yPt/DIQ3ZjCw=="
     }
   ]
 }
