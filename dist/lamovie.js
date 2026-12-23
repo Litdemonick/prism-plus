@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LaMovie
-// @version      1.5.5
+// @version      1.5.6
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -34,10 +34,6 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 
 // extensions/lamovie/servidores/comun.ts
 var UA_NAVEGADOR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-var UA_DEL_REPRODUCTOR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
-var CABECERAS_DEL_REPRODUCTOR = {
-  "User-Agent": UA_DEL_REPRODUCTOR
-};
 async function pedir(url, referer, headers) {
   var _a;
   try {
@@ -309,72 +305,11 @@ async function resolver(pedida, referer) {
   };
 }
 
-// extensions/lamovie/servidores/voe/index.ts
-function rot13(s) {
-  return s.replace(/[a-zA-Z]/g, (c) => {
-    const base = c <= "Z" ? 65 : 97;
-    return String.fromCharCode((c.charCodeAt(0) - base + 13) % 26 + base);
-  });
-}
-function descifrar(crudo) {
-  try {
-    let r = rot13(crudo);
-    for (const p of ["@$", "^^", "#&", "~@", "%?", "*~", "!!", "`"]) r = r.split(p).join("");
-    const paso3 = b64aTexto(r);
-    let corrido = "";
-    for (let i = 0; i < paso3.length; i++) corrido += String.fromCharCode(paso3.charCodeAt(i) - 3);
-    return b64aTexto(corrido.split("").reverse().join(""));
-  } catch (e) {
-    return null;
-  }
-}
-async function resolver2(url, referer) {
-  let html = await pedir(url, referer, CABECERAS_DEL_REPRODUCTOR);
-  if (!html) return null;
-  const redir = /window\.location(?:\.href)?\s*=\s*['"](https?:\/\/[^'"]+)['"]/.exec(html);
-  if (redir) {
-    const espejo = await pedir(redir[1], "https://voe.sx/", CABECERAS_DEL_REPRODUCTOR);
-    if (espejo) html = espejo;
-  }
-  const salida = (u) => ({
-    url: u.replace(/\\\//g, "/"),
-    headers: CABECERAS_DEL_REPRODUCTOR
-  });
-  const bloque = /<script[^>]*type=["']application\/json["'][^>]*>\s*\[\s*"([^"]+)"\s*\]\s*<\/script>/.exec(html);
-  if (bloque) {
-    const claro = descifrar(bloque[1]);
-    if (claro) {
-      const mp4 = /"direct_access_url"\s*:\s*"([^"]+\.mp4[^"]*)"/.exec(claro);
-      if (mp4) return salida(mp4[1]);
-      const src = /"source"\s*:\s*"([^"]+\.m3u8[^"]*)"/.exec(claro);
-      if (src) return salida(src[1]);
-      const m3u8 = /(https?:[^"'\s\\]+\.m3u8[^"'\s\\]*)/.exec(claro.replace(/\\\//g, "/"));
-      if (m3u8) return salida(m3u8[1]);
-    }
-  }
-  let m = /\bhls["']?\s*:\s*["']([^"']+)["']/.exec(html);
-  if (m) return salida(m[1]);
-  const enBase64 = /\batob\s*\(\s*['"]([A-Za-z0-9+/=]{20,})['"]\s*\)/.exec(html);
-  if (enBase64) {
-    try {
-      const dec = b64aTexto(enBase64[1]);
-      const hls = /['"]hls['"]\s*:\s*['"]([^'"]+)['"]/.exec(dec);
-      if (hls) return salida(hls[1]);
-    } catch (e) {
-    }
-  }
-  m = /(https?:\/\/[^"'\s<>]+\.m3u8[^"'\s<>]*)/.exec(html);
-  if (m) return salida(m[0]);
-  return null;
-}
-
 // extensions/lamovie/servidores/index.ts
 var SERVIDORES = [
-  { boton: "Vimeos", hosts: ["vimeos"], resolver },
-  // MP4 directo: más lento que Vimeos para arrancar (medido 2026-10-04: 11,6 s
-  // desde el principio, 14,3 s en el minuto 40) pero reproduce, y en la mitad
-  // de los títulos es el único que anda. Mismo resolvedor que JKAnime.
-  { boton: "VOE", hosts: ["voe.sx", "voe."], resolver: resolver2 }
+  { boton: "Vimeos", hosts: ["vimeos"], resolver }
+  // VOE salió el 2026-12-23: medido en 45 episodios de 18 obras, Vimeos está
+  // en todos los que tienen servidor y VOE en 2, siempre junto a Vimeos.
 ];
 function servidorDe(url) {
   const u = url.toLowerCase();
@@ -385,7 +320,7 @@ function servidorDe(url) {
   }
   return null;
 }
-async function resolver3(url, referer) {
+async function resolver2(url, referer) {
   const s = servidorDe(url);
   if (!s) return null;
   try {
@@ -832,8 +767,8 @@ function _idioma(lang) {
   if (sub) return `${sub[1]} (sub. ${sub[2].toLowerCase()})`;
   return l.replace(/\s*-\s*/g, " + ");
 }
-async function _listaLlega(url, headers, plazoMs = 4e3) {
-  if (url.split("?")[0].indexOf(".m3u8") === -1) return true;
+async function _leerLista(url, headers, plazoMs = 4e3) {
+  if (url.split("?")[0].indexOf(".m3u8") === -1) return { llega: true, texto: null };
   const pedido = sendMessage("request", JSON.stringify([url, { method: "get", headers: headers || {} }])).then((raw) => {
     let t = raw || "";
     try {
@@ -841,27 +776,77 @@ async function _listaLlega(url, headers, plazoMs = 4e3) {
       if (typeof j === "string") t = j;
     } catch (e) {
     }
-    return t.indexOf("#EXTM3U") !== -1;
-  }).catch(() => false);
-  const plazo = new Promise((ok) => setTimeout(() => ok(true), plazoMs));
+    const llega = t.indexOf("#EXTM3U") !== -1;
+    return { llega, texto: llega ? t : null };
+  }).catch(() => ({ llega: false, texto: null }));
+  const plazo = new Promise(
+    (ok) => setTimeout(() => ok({ llega: true, texto: null }), plazoMs)
+  );
   return Promise.race([pedido, plazo]);
 }
 async function _resolver(embed, lang) {
   var _a, _b, _c;
-  const resuelto = await resolver3(embed, `${BASE}/`);
+  const resuelto = await resolver2(embed, `${BASE}/`);
   if (!resuelto) return null;
-  if (!await _listaLlega(resuelto.url, resuelto.headers)) {
+  const { llega, texto } = await _leerLista(resuelto.url, resuelto.headers);
+  if (!llega) {
     console.log(`[lamovie] ${(_b = (_a = servidorDe(embed)) == null ? void 0 : _a.boton) != null ? _b : "servidor"} no entrega el v\xEDdeo (error del servidor): no se ofrece`);
     return null;
   }
   const boton = ((_c = servidorDe(embed)) == null ? void 0 : _c.boton) || "Servidor";
   const idioma = _idioma(lang);
   return {
-    url: resuelto.url,
-    headers: resuelto.headers,
-    quality: idioma ? `${boton} \xB7 ${idioma}` : boton,
-    nativo: true
+    stream: {
+      url: resuelto.url,
+      headers: resuelto.headers,
+      quality: idioma ? `${boton} \xB7 ${idioma}` : boton,
+      nativo: true
+    },
+    lista: texto
   };
+}
+function _huella(lista) {
+  if (!lista || lista.indexOf("#EXT-X-STREAM-INF") === -1) return null;
+  const audios = [...lista.matchAll(/^#EXT-X-MEDIA:.*TYPE=AUDIO.*$/gm)].map((m) => {
+    var _a, _b;
+    return (_b = (_a = /NAME="([^"]*)"/.exec(m[0])) == null ? void 0 : _a[1]) != null ? _b : "";
+  }).sort().join("|");
+  const calidades = [...lista.matchAll(/^#EXT-X-STREAM-INF:(.*)$/gm)].map((m) => {
+    var _a, _b, _c, _d;
+    return {
+      res: (_b = (_a = /RESOLUTION=(\d+x\d+)/.exec(m[1])) == null ? void 0 : _a[1]) != null ? _b : "",
+      caudal: parseInt((_d = (_c = /[:,]BANDWIDTH=(\d+)/.exec(`:${m[1]}`)) == null ? void 0 : _c[1]) != null ? _d : "0", 10)
+    };
+  }).sort((a, b) => a.caudal - b.caudal);
+  return calidades.length ? { audios, calidades } : null;
+}
+function _mismoArchivo(a, b) {
+  if (a.audios !== b.audios || a.calidades.length !== b.calidades.length) return false;
+  return a.calidades.every((c, i) => {
+    const o = b.calidades[i];
+    if (c.res !== o.res || !c.caudal || !o.caudal) return false;
+    return Math.abs(c.caudal - o.caudal) / Math.max(c.caudal, o.caudal) < 0.01;
+  });
+}
+function _nodoPreferido(url) {
+  return !/^https?:\/\/[^/]*\.vimeos\.zip\//i.test(url);
+}
+function _sinDuplicados(resueltos) {
+  const quedan = [];
+  for (const r of resueltos) {
+    const huella = _huella(r.lista);
+    const igual = huella ? quedan.find((q) => q.huella && _mismoArchivo(q.huella, huella)) : void 0;
+    if (!igual) {
+      quedan.push({ r, huella });
+      continue;
+    }
+    const mejor = !_nodoPreferido(igual.r.stream.url) && _nodoPreferido(r.stream.url);
+    console.log(
+      `[lamovie] \xAB${r.stream.quality}\xBB es el mismo v\xEDdeo que \xAB${igual.r.stream.quality}\xBB: queda ${mejor ? "el nuevo" : "el primero"}`
+    );
+    if (mejor) igual.r = r;
+  }
+  return quedan.map((q) => q.r.stream);
 }
 function volverAResolver(url) {
   return embedDeResuelta(url) !== null;
@@ -869,7 +854,7 @@ function volverAResolver(url) {
 async function watch(url) {
   if (servidorDe(url)) {
     const s = await _resolver(url);
-    return s ? { streams: [s] } : { streams: [], reason: "servidores_no_disponibles" };
+    return s ? { streams: [s.stream] } : { streams: [], reason: "servidores_no_disponibles" };
   }
   const ref = _referenciaDe(url);
   const todos = await _embedsDe(ref);
@@ -888,7 +873,7 @@ async function watch(url) {
   };
   propios.sort((a, b) => orden(a.url) - orden(b.url));
   const resueltos = await Promise.all(propios.map((e) => _resolver(e.url, e.lang).catch(() => null)));
-  const streams = resueltos.filter((x) => !!x);
+  const streams = _sinDuplicados(resueltos.filter((x) => !!x));
   if (!streams.length) return { streams: [], reason: "servidores_no_disponibles" };
   return { streams };
 }

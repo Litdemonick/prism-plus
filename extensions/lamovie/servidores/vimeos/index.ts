@@ -150,7 +150,7 @@ export async function resolver(
   if (!master) return null;
 
   // Una dirección de `/hls2/pg/` sin credencial no se puede pedir: mejor null
-  // para que VOE tenga su oportunidad.
+  // que ofrecer un botón que da 403.
   if (!guard && master.includes('/hls2/pg/')) return null;
   if (guard && host && !grantValido(master, host)) {
     return buscarDireccion(res.body, conCredencial);

@@ -662,9 +662,16 @@ function _idioma(lang: string | undefined): string {
  *
  * Solo para listas (un MP4 se bajaría entero). Si tarda más de [plazoMs] no
  * se lo saca: lento no es roto, y la app avisa cuando un servidor va lento.
+ *
+ * Devuelve también el texto de la lista, si llegó a tiempo: con él se
+ * reconocen los duplicados (ver `_mismoArchivo`) sin pedirla otra vez.
  */
-async function _listaLlega(url: string, headers?: Record<string, string>, plazoMs = 4000): Promise<boolean> {
-  if (url.split('?')[0].indexOf('.m3u8') === -1) return true;
+async function _leerLista(
+  url: string,
+  headers?: Record<string, string>,
+  plazoMs = 4000,
+): Promise<{ llega: boolean; texto: string | null }> {
+  if (url.split('?')[0].indexOf('.m3u8') === -1) return { llega: true, texto: null };
   const pedido = sendMessage('request', JSON.stringify([url, { method: 'get', headers: headers || {} }]))
     .then((raw) => {
       let t = raw || '';
@@ -674,28 +681,113 @@ async function _listaLlega(url: string, headers?: Record<string, string>, plazoM
       } catch {
         // ya era el texto
       }
-      return t.indexOf('#EXTM3U') !== -1;
+      const llega = t.indexOf('#EXTM3U') !== -1;
+      return { llega, texto: llega ? t : null };
     })
-    .catch(() => false);
-  const plazo = new Promise<boolean>((ok) => setTimeout(() => ok(true), plazoMs));
+    .catch(() => ({ llega: false, texto: null }));
+  const plazo = new Promise<{ llega: boolean; texto: string | null }>((ok) =>
+    setTimeout(() => ok({ llega: true, texto: null }), plazoMs),
+  );
   return Promise.race([pedido, plazo]);
 }
 
-async function _resolver(embed: string, lang?: string): Promise<PrismStream | null> {
+/** Un servidor resuelto, con la lista que entregó (si se pudo leer). */
+interface Resuelto {
+  stream: PrismStream;
+  lista: string | null;
+}
+
+async function _resolver(embed: string, lang?: string): Promise<Resuelto | null> {
   const resuelto = await resolverServidor(embed, `${BASE}/`);
   if (!resuelto) return null;
-  if (!(await _listaLlega(resuelto.url, resuelto.headers))) {
+  const { llega, texto } = await _leerLista(resuelto.url, resuelto.headers);
+  if (!llega) {
     console.log(`[lamovie] ${servidorDe(embed)?.boton ?? 'servidor'} no entrega el vídeo (error del servidor): no se ofrece`);
     return null;
   }
   const boton = servidorDe(embed)?.boton || 'Servidor';
   const idioma = _idioma(lang);
   return {
-    url: resuelto.url,
-    headers: resuelto.headers,
-    quality: idioma ? `${boton} · ${idioma}` : boton,
-    nativo: true,
+    stream: {
+      url: resuelto.url,
+      headers: resuelto.headers,
+      quality: idioma ? `${boton} · ${idioma}` : boton,
+      nativo: true,
+    },
+    lista: texto,
   };
+}
+
+// ─── Duplicados ─────────────────────────────────────────────────────────────
+//
+// El sitio sube a veces el MISMO vídeo dos veces, con códigos distintos y
+// etiquetas de idioma distintas. Medido el 2026-12-22 con Ray Gunn: «latino +
+// ingles + portugues» y «latino + inglés» tenían la misma duración al
+// milisegundo (7171,093 s, 718 pedacitos), los mismos tres audios y los mismos
+// caudales con 3-5 bits/s de diferencia. En la app eran dos botones iguales.
+//
+// Se reconocen por lo que declara la lista maestra: mismos audios, mismas
+// calidades y caudales a menos de un 1 %. Solo se comparan servidores del
+// mismo episodio, así que dos vídeos distintos no llegan a cruzarse.
+
+interface Huella {
+  audios: string;
+  calidades: Array<{ res: string; caudal: number }>;
+}
+
+function _huella(lista: string | null): Huella | null {
+  if (!lista || lista.indexOf('#EXT-X-STREAM-INF') === -1) return null;
+  const audios = [...lista.matchAll(/^#EXT-X-MEDIA:.*TYPE=AUDIO.*$/gm)]
+    .map((m) => /NAME="([^"]*)"/.exec(m[0])?.[1] ?? '')
+    .sort()
+    .join('|');
+  const calidades = [...lista.matchAll(/^#EXT-X-STREAM-INF:(.*)$/gm)]
+    .map((m) => ({
+      res: /RESOLUTION=(\d+x\d+)/.exec(m[1])?.[1] ?? '',
+      caudal: parseInt(/[:,]BANDWIDTH=(\d+)/.exec(`:${m[1]}`)?.[1] ?? '0', 10),
+    }))
+    .sort((a, b) => a.caudal - b.caudal);
+  return calidades.length ? { audios, calidades } : null;
+}
+
+function _mismoArchivo(a: Huella, b: Huella): boolean {
+  if (a.audios !== b.audios || a.calidades.length !== b.calidades.length) return false;
+  return a.calidades.every((c, i) => {
+    const o = b.calidades[i];
+    if (c.res !== o.res || !c.caudal || !o.caudal) return false;
+    return Math.abs(c.caudal - o.caudal) / Math.max(c.caudal, o.caudal) < 0.01;
+  });
+}
+
+/**
+ * Entre dos copias del mismo vídeo, la que conviene ofrecer: la de un nodo
+ * `*.vimeos.net`. Los `*.vimeos.zip` le contestan otra lista a quien pide con
+ * `Range` (mpv lo hace siempre) y en una app sin el arreglo no reproducen.
+ */
+function _nodoPreferido(url: string): boolean {
+  return !/^https?:\/\/[^/]*\.vimeos\.zip\//i.test(url);
+}
+
+/** Saca las copias repetidas, dejando la mejor de cada una en su lugar. */
+function _sinDuplicados(resueltos: Resuelto[]): PrismStream[] {
+  const quedan: Array<{ r: Resuelto; huella: Huella | null }> = [];
+  for (const r of resueltos) {
+    const huella = _huella(r.lista);
+    const igual = huella
+      ? quedan.find((q) => q.huella && _mismoArchivo(q.huella, huella))
+      : undefined;
+    if (!igual) {
+      quedan.push({ r, huella });
+      continue;
+    }
+    const mejor = !_nodoPreferido(igual.r.stream.url) && _nodoPreferido(r.stream.url);
+    console.log(
+      `[lamovie] «${r.stream.quality}» es el mismo vídeo que «${igual.r.stream.quality}»: ` +
+        `queda ${mejor ? 'el nuevo' : 'el primero'}`,
+    );
+    if (mejor) igual.r = r;
+  }
+  return quedan.map((q) => q.r.stream);
 }
 
 /**
@@ -712,7 +804,7 @@ export async function watch(url: string): Promise<PrismWatch> {
   // Llega la dirección de un embed suelto (cambio de servidor desde la app).
   if (servidorDe(url)) {
     const s = await _resolver(url);
-    return s ? { streams: [s] } : { streams: [], reason: 'servidores_no_disponibles' };
+    return s ? { streams: [s.stream] } : { streams: [], reason: 'servidores_no_disponibles' };
   }
 
   const ref = _referenciaDe(url);
@@ -728,15 +820,15 @@ export async function watch(url: string): Promise<PrismWatch> {
   if (!propios.length) {
     return { streams: [], reason: todos.length ? 'servidores_no_disponibles' : 'sin_servidores' };
   }
-  // El más rápido primero, que es el que la app abre sola: el orden de
-  // `SERVIDORES` (Vimeos ~2,6 s, VOE ~11,6 s), no el del sitio.
+  // En el orden de `SERVIDORES`, no en el del sitio: el primero es el que la
+  // app abre sola.
   const orden = (u: string) => {
     const s = servidorDe(u);
     return s ? SERVIDORES.indexOf(s) : 99;
   };
   propios.sort((a, b) => orden(a.url) - orden(b.url));
   const resueltos = await Promise.all(propios.map((e) => _resolver(e.url, e.lang).catch(() => null)));
-  const streams = resueltos.filter((x): x is PrismStream => !!x);
+  const streams = _sinDuplicados(resueltos.filter((x): x is Resuelto => !!x));
   if (!streams.length) return { streams: [], reason: 'servidores_no_disponibles' };
   return { streams };
 }
