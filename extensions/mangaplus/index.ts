@@ -5,8 +5,8 @@ import type {
   PrismMangaWatch,
 } from '../../sdk/types';
 import {
-  CABECERAS, catalogo, etiquetas, ficha, ranking, recientes, visor, WEB,
-  type Grupo, type Obra,
+  CABECERAS, catalogo, etiquetas, ficha, idiomaDeLaInterfaz, ranking,
+  recientes, visor, WEB, type Ficha, type Grupo, type Obra,
 } from './api';
 
 // ─── MANGA Plus (Shueisha) ──────────────────────────────────────────────────
@@ -18,6 +18,9 @@ import {
 //   · En muchas series solo deja leer los primeros y los últimos capítulos
 //     («Sólo quedarán visibles los últimos 3 capítulos»). Los del medio no
 //     están para nadie; la ficha lo dice con el mismo texto del sitio.
+//   · Cada obra existe una vez POR IDIOMA, con su propio id (One Piece está
+//     en 8). Afuera sale una sola tarjeta por obra, en el idioma de la app;
+//     adentro, la ficha trae un grupo de capítulos por idioma para elegir.
 //   · Las páginas vienen cifradas: cada una trae su clave. Se le pasa a
 //     PrismHub con la marca `#prismxor=` (ver `watch`).
 
@@ -38,9 +41,31 @@ const IDIOMAS: Record<string, { nombre: string; numero: number }> = {
 };
 const IDIOMA_POR_DEFECTO = 'esp';
 
+/** El idioma elegido en el filtro, o `''` para «Todos». */
 function idiomaDe(filtro?: Record<string, string[]>): string {
   const i = filtro?.['idioma']?.[0];
-  return i && IDIOMAS[i] ? i : IDIOMA_POR_DEFECTO;
+  return i && IDIOMAS[i] ? i : '';
+}
+
+/**
+ * El idioma de quien usa la app: el de la interfaz de PrismHub (inglés o
+ * español). Una app que todavía no lo dice se queda en español.
+ */
+async function idiomaPreferido(): Promise<string> {
+  return (await idiomaDeLaInterfaz()).startsWith('en') ? 'eng' : IDIOMA_POR_DEFECTO;
+}
+
+/**
+ * De las versiones de una obra, la que se muestra afuera: la del idioma
+ * preferido; si no está, la inglesa (el sitio publica todo primero en
+ * inglés); si no, la española; si no, la que haya.
+ */
+function elegir<T>(versiones: T[], idiomaDeCadaUna: (v: T) => number, preferido: string): T | undefined {
+  for (const codigo of [preferido, 'eng', 'esp']) {
+    const v = versiones.find((x) => idiomaDeCadaUna(x) === IDIOMAS[codigo].numero);
+    if (v) return v;
+  }
+  return versiones[0];
 }
 
 /** Una obra como tarjeta. La dirección es su id. */
@@ -62,7 +87,8 @@ function enIdioma(versiones: Obra[], idioma: string): Obra | undefined {
 // ─── Lo último ───────────────────────────────────────────────────────────────
 
 /**
- * «Reciente» de la web: lo que salió hoy y los días anteriores, en español.
+ * «Reciente» de la web: lo que salió hoy y los días anteriores, una tarjeta
+ * por obra en el idioma de la app.
  *
  * El sitio la da en una sola lista, sin páginas. De la segunda en adelante
  * se sigue por el catálogo en español, de lo más leído a lo menos, sin
@@ -70,13 +96,14 @@ function enIdioma(versiones: Obra[], idioma: string): Obra | undefined {
  * portada): así la zona no se corta en seco al bajar.
  */
 export async function latest(page: number): Promise<PrismItem[]> {
-  const lista = await recientesGuardados();
+  const preferido = await idiomaPreferido();
+  const lista = await recientesGuardados(preferido);
   if (page <= 1) return lista;
   const yaSalieron = new Set(lista.map((i) => i.url));
   const resto: Obra[] = [];
   for (const tipo of ['serializing', 'completed']) {
-    for (const g of await catalogoGuardado(tipo, IDIOMA_POR_DEFECTO)) {
-      const o = enIdioma(g.obras, IDIOMA_POR_DEFECTO);
+    for (const g of await catalogoGuardado(tipo, preferido)) {
+      const o = elegir(g.obras, (x) => x.idioma, preferido);
       if (o && !yaSalieron.has(String(o.id))) {
         yaSalieron.add(String(o.id));
         resto.push(o);
@@ -90,19 +117,25 @@ export async function latest(page: number): Promise<PrismItem[]> {
 
 // La primera página se vuelve a mirar al pedir las siguientes (para no
 // repetir): se guarda unos minutos para no pedirla de nuevo cada vez.
-let _recientes: { cuando: number; items: PrismItem[] } | null = null;
-async function recientesGuardados(): Promise<PrismItem[]> {
-  if (_recientes && Date.now() - _recientes.cuando < 10 * 60 * 1000) {
+let _recientes: { cuando: number; idioma: string; items: PrismItem[] } | null = null;
+async function recientesGuardados(preferido: string): Promise<PrismItem[]> {
+  if (
+    _recientes &&
+    _recientes.idioma === preferido &&
+    Date.now() - _recientes.cuando < 10 * 60 * 1000
+  ) {
     return _recientes.items;
   }
   const vistos = new Set<number>();
   const items: PrismItem[] = [];
-  for (const r of await recientes(IDIOMA_POR_DEFECTO)) {
-    if (vistos.has(r.obra.id)) continue;
+  for (const versiones of await recientes(preferido)) {
+    // Una sola versión por obra (ver `elegir`).
+    const r = elegir(versiones, (v) => v.obra.idioma, preferido);
+    if (!r || vistos.has(r.obra.id)) continue;
     vistos.add(r.obra.id);
     items.push(tarjeta(r.obra, r.capitulo));
   }
-  _recientes = { cuando: Date.now(), items };
+  _recientes = { cuando: Date.now(), idioma: preferido, items };
   return items;
 }
 
@@ -148,7 +181,10 @@ export async function search(
   page: number,
   filter?: Record<string, string[]>,
 ): Promise<PrismItem[]> {
+  // Con un idioma elegido, solo las obras que están en ese idioma. Con
+  // «Todos», cada obra una vez, en el idioma de la app si lo tiene.
   const idioma = idiomaDe(filter);
+  const preferido = await idiomaPreferido();
   const estado = filter?.['estado']?.[0] ?? '';
   const genero = filter?.['genero']?.[0] ?? '';
   const orden = filter?.['orden']?.[0] || 'popular';
@@ -160,8 +196,8 @@ export async function search(
   const obras: Obra[] = [];
   const buscado = normal(keyword);
   for (const tipo of tipos) {
-    for (const g of await catalogoGuardado(tipo, idioma)) {
-      const o = enIdioma(g.obras, idioma);
+    for (const g of await catalogoGuardado(tipo, idioma || preferido)) {
+      const o = idioma ? enIdioma(g.obras, idioma) : elegir(g.obras, (x) => x.idioma, preferido);
       if (!o || vistos.has(o.id)) continue;
       if (genero && !g.etiquetas.includes(genero)) continue;
       if (buscado) {
@@ -180,7 +216,7 @@ export async function search(
 }
 
 function opcionesDeIdioma(): Record<string, string> {
-  const salida: Record<string, string> = {};
+  const salida: Record<string, string> = { '': 'Todos' };
   for (const [k, v] of Object.entries(IDIOMAS)) salida[k] = v.nombre;
   return salida;
 }
@@ -198,7 +234,7 @@ export async function createFilter(): Promise<Record<string, unknown>> {
     idioma: {
       title: 'Idioma',
       options: opcionesDeIdioma(),
-      default: IDIOMA_POR_DEFECTO,
+      default: '',
       min: 1,
       max: 1,
     },
@@ -222,7 +258,7 @@ export async function createTopFilter(): Promise<Record<string, unknown>> {
     idioma: {
       title: 'Idioma',
       options: opcionesDeIdioma(),
-      default: IDIOMA_POR_DEFECTO,
+      default: '',
       min: 1,
       max: 1,
     },
@@ -236,11 +272,12 @@ export async function top(
 ): Promise<PrismItem[]> {
   if ((page ?? 1) > 1) return [];
   const idioma = idiomaDe(filter);
+  const preferido = await idiomaPreferido();
   const pedido = filter?.['tipo']?.[0];
   const tipo = pedido && RANKINGS[pedido] ? pedido : 'hottest';
   const salida: PrismItem[] = [];
-  for (const versiones of await ranking(tipo, idioma)) {
-    const o = enIdioma(versiones, idioma);
+  for (const versiones of await ranking(tipo, idioma || preferido)) {
+    const o = idioma ? enIdioma(versiones, idioma) : elegir(versiones, (x) => x.idioma, preferido);
     if (o) salida.push(tarjeta(o));
   }
   return salida;
@@ -253,11 +290,9 @@ function fechaIso(segundos: number): string | undefined {
   return new Date(segundos * 1000).toISOString().slice(0, 10);
 }
 
-export async function detail(url: string): Promise<PrismDetail> {
-  const id = url.trim();
-  const f = await ficha(id);
-
-  const episodios: PrismEpisode[] = f.capitulos.map((c) => {
+/** Los capítulos de una versión, como episodios. */
+function episodiosDe(f: Ficha): PrismEpisode[] {
+  return f.capitulos.map((c) => {
     // `#001` → 1. Los extras (`ex`) no tienen número.
     const n = /^#?(\d+(?:\.\d+)?)$/.exec(c.numero.trim());
     return {
@@ -268,29 +303,89 @@ export async function detail(url: string): Promise<PrismDetail> {
       airDate: fechaIso(c.fecha),
     };
   });
+}
+
+function nombreDelIdioma(numero: number): string {
+  return Object.values(IDIOMAS).find((i) => i.numero === numero)?.nombre ?? 'Otro idioma';
+}
+
+/**
+ * La ficha, con un grupo de capítulos por idioma.
+ *
+ * El sitio dice en qué idiomas está la obra (`versiones`) y cada uno tiene su
+ * propia ficha: se piden juntas, de a pocas, y la que falle se saltea. El
+ * grupo del idioma de la app va primero, así que es el que se abre; los demás
+ * quedan en el selector de la ficha. El título, la portada y la sinopsis son
+ * los de ese idioma también.
+ */
+export async function detail(url: string): Promise<PrismDetail> {
+  const id = Number(url.trim());
+  const preferido = await idiomaPreferido();
+  const propia = await ficha(String(id));
+
+  const versiones = propia.versiones.length
+    ? propia.versiones
+    : [{ id, idioma: propia.obra?.idioma ?? 0 }];
+  // El orden de los grupos: preferido, inglés, español, y el resto como los
+  // numera el sitio.
+  const peso = (n: number) => {
+    const i = [preferido, 'eng', 'esp'].findIndex((c) => IDIOMAS[c].numero === n);
+    return i < 0 ? 10 + n : i;
+  };
+  versiones.sort((a, b) => peso(a.idioma) - peso(b.idioma));
+
+  const fichas = new Map<number, Ficha>([[id, propia]]);
+  const faltan = versiones.filter((v) => !fichas.has(v.id));
+  const A_LA_VEZ = 4;
+  for (let i = 0; i < faltan.length; i += A_LA_VEZ) {
+    await Promise.all(
+      faltan.slice(i, i + A_LA_VEZ).map(async (v) => {
+        try {
+          fichas.set(v.id, await ficha(String(v.id)));
+        } catch {
+          // Esa versión no contestó: queda fuera, las demás siguen.
+        }
+      }),
+    );
+  }
+
+  const grupos = versiones
+    .map((v) => ({ v, f: fichas.get(v.id) }))
+    .filter((g): g is { v: { id: number; idioma: number }; f: Ficha } =>
+      !!g.f && g.f.capitulos.length > 0);
+  const principal = grupos[0]?.f ?? propia;
 
   // El aviso del propio sitio va primero: explica por qué faltan capítulos.
   const partes: string[] = [];
-  if (f.conHueco && f.aviso) partes.push(f.aviso.trim());
-  if (f.sinopsis) partes.push(f.sinopsis.trim());
+  if (principal.conHueco && principal.aviso) partes.push(principal.aviso.trim());
+  if (principal.sinopsis) partes.push(principal.sinopsis.trim());
 
   const extra: Record<string, string> = {};
-  if (f.obra?.autor) extra['Autor'] = f.obra.autor;
-  const idioma = Object.values(IDIOMAS).find((i) => i.numero === f.obra?.idioma);
-  if (idioma) extra['Idioma'] = idioma.nombre;
-  const proximo = fechaIso(f.proximo);
+  if (principal.obra?.autor) extra['Autor'] = principal.obra.autor;
+  const idiomas = versiones.map((v) => nombreDelIdioma(v.idioma));
+  if (idiomas.length) extra[idiomas.length > 1 ? 'Idiomas' : 'Idioma'] = idiomas.join(', ');
+  const proximo = fechaIso(principal.proximo);
   // Una fecha muy lejana es la forma del sitio de decir «sin fecha».
-  if (proximo && f.proximo * 1000 - Date.now() < 365 * 24 * 3600 * 1000) {
+  if (proximo && principal.proximo * 1000 - Date.now() < 365 * 24 * 3600 * 1000) {
     extra['Próximo capítulo'] = proximo;
   }
 
-  return {
-    title: f.obra?.nombre || 'Sin título',
-    cover: f.obra?.portada || f.portada || undefined,
+  const base = {
+    title: principal.obra?.nombre || propia.obra?.nombre || 'Sin título',
+    cover: principal.obra?.portada || principal.portada || undefined,
     description: partes.length ? partes.join('\n\n') : undefined,
-    genres: f.etiquetas.length ? f.etiquetas : undefined,
+    genres: principal.etiquetas.length ? principal.etiquetas : undefined,
     extra: Object.keys(extra).length ? extra : undefined,
-    episodes: episodios,
+  };
+  // En un solo idioma, la lista de siempre, sin selector.
+  if (grupos.length <= 1) return { ...base, episodes: episodiosDe(principal) };
+  return {
+    ...base,
+    episodes: [],
+    seasons: grupos.map((g) => ({
+      title: nombreDelIdioma(g.v.idioma),
+      episodes: episodiosDe(g.f),
+    })),
   };
 }
 

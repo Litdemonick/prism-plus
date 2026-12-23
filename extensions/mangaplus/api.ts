@@ -173,18 +173,38 @@ export async function ranking(tipo: string, idioma: string): Promise<Obra[][]> {
  * Lo último que salió, como la sección «Reciente» de la web.
  * SuccessResult 38 webHomeViewV4 → 2 groups → 2 titleGroups →
  * 3 titles (UpdatedTitle: 1 title, 2 chapterId, 3 chapterName, 4 chapterSubTitle).
+ *
+ * Cada titleGroup es UNA obra con sus versiones por idioma (medido: One
+ * Piece llega 8 veces, Dandadan 6), aunque se pida en un solo idioma. Por
+ * eso sale agrupado: quien la usa elige una versión por grupo.
  */
+/**
+ * El idioma de la interfaz de PrismHub (`es` o `en`), con la clave reservada
+ * que la app contesta por `getSetting`. Una app que no la conoce devuelve
+ * vacío (o el banco de pruebas tira error): ahí queda `''`.
+ */
+export async function idiomaDeLaInterfaz(): Promise<string> {
+  try {
+    const r = await sendMessage('getSetting', JSON.stringify(['prism:idioma-de-la-app']));
+    return String(r ?? '').replace(/"/g, '').trim().toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
 export async function recientes(
   idioma: string,
-): Promise<Array<{ obra: Obra; capitulo: string }>> {
+): Promise<Array<Array<{ obra: Obra; capitulo: string }>>> {
   const r = await pedir('/web/web_homeV4', { lang: idioma, clang: idioma });
-  const salida: Array<{ obra: Obra; capitulo: string }> = [];
+  const salida: Array<Array<{ obra: Obra; capitulo: string }>> = [];
   for (const g of mensajes(mensaje(r, 38), 2)) {
     for (const tg of mensajes(g, 2)) {
+      const versiones: Array<{ obra: Obra; capitulo: string }> = [];
       for (const u of mensajes(tg, 3)) {
         const o = obra(mensaje(u, 1));
-        if (o) salida.push({ obra: o, capitulo: texto(u, 3) || texto(tg, 2) });
+        if (o) versiones.push({ obra: o, capitulo: texto(u, 3) || texto(tg, 2) });
       }
+      if (versiones.length) salida.push(versiones);
     }
   }
   return salida;
@@ -216,7 +236,8 @@ function capitulo(m: Mensaje | null): Capitulo | null {
  * 5 nextTimeStamp, 7 viewingPeriodDescription, 24 hasChaptersBetween,
  * 31 tags, 47 chapterContentList (1 chapter), y la forma vieja de la lista:
  * 9 firstChapterList, 10 lastChapterList, 28 chapterListGroup (2 first,
- * 3 mid, 4 last).
+ * 3 mid, 4 last), y 27 titleLanguages: las versiones de la obra en cada
+ * idioma (1 titleId, 2 language; sin 2 es inglés, el 0 del enum).
  */
 export interface Ficha {
   obra: Obra | null;
@@ -227,6 +248,8 @@ export interface Ficha {
   conHueco: boolean;
   etiquetas: string[];
   capitulos: Capitulo[];
+  /** La obra en cada idioma que el sitio la tiene, esta incluida. */
+  versiones: Array<{ id: number; idioma: number }>;
 }
 
 export async function ficha(id: string): Promise<Ficha> {
@@ -258,6 +281,9 @@ export async function ficha(id: string): Promise<Ficha> {
     conHueco: numero(d, 24) === 1,
     etiquetas: mensajes(d, 31).map((t) => texto(t, 1).trim()).filter(Boolean),
     capitulos,
+    versiones: mensajes(d, 27)
+      .map((v) => ({ id: numero(v, 1), idioma: numero(v, 2) }))
+      .filter((v) => v.id > 0),
   };
 }
 

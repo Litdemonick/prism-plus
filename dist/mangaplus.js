@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         MANGA Plus
-// @version      1.0.0
+// @version      1.0.1
 // @author       PrismPlus
 // @lang         multi
 // @license      MIT
@@ -216,15 +216,25 @@ async function ranking(tipo, idioma) {
   const r = await pedir("/title_list/rankingV2", { lang: idioma, type: tipo, clang: idioma });
   return mensajes(mensaje(r, 37), 3).map((g) => mensajes(g, 2).map(obra).filter((o) => o !== null));
 }
+async function idiomaDeLaInterfaz() {
+  try {
+    const r = await sendMessage("getSetting", JSON.stringify(["prism:idioma-de-la-app"]));
+    return String(r != null ? r : "").replace(/"/g, "").trim().toLowerCase();
+  } catch (e) {
+    return "";
+  }
+}
 async function recientes(idioma) {
   const r = await pedir("/web/web_homeV4", { lang: idioma, clang: idioma });
   const salida = [];
   for (const g of mensajes(mensaje(r, 38), 2)) {
     for (const tg of mensajes(g, 2)) {
+      const versiones = [];
       for (const u of mensajes(tg, 3)) {
         const o = obra(mensaje(u, 1));
-        if (o) salida.push({ obra: o, capitulo: texto(u, 3) || texto(tg, 2) });
+        if (o) versiones.push({ obra: o, capitulo: texto(u, 3) || texto(tg, 2) });
       }
+      if (versiones.length) salida.push(versiones);
     }
   }
   return salida;
@@ -267,7 +277,8 @@ async function ficha(id) {
     aviso: texto(d, 7),
     conHueco: numero(d, 24) === 1,
     etiquetas: mensajes(d, 31).map((t) => texto(t, 1).trim()).filter(Boolean),
-    capitulos
+    capitulos,
+    versiones: mensajes(d, 27).map((v) => ({ id: numero(v, 1), idioma: numero(v, 2) })).filter((v) => v.id > 0)
   };
 }
 async function visor(capituloId) {
@@ -306,7 +317,17 @@ var IDIOMA_POR_DEFECTO = "esp";
 function idiomaDe(filtro) {
   var _a;
   const i = (_a = filtro == null ? void 0 : filtro["idioma"]) == null ? void 0 : _a[0];
-  return i && IDIOMAS[i] ? i : IDIOMA_POR_DEFECTO;
+  return i && IDIOMAS[i] ? i : "";
+}
+async function idiomaPreferido() {
+  return (await idiomaDeLaInterfaz()).startsWith("en") ? "eng" : IDIOMA_POR_DEFECTO;
+}
+function elegir(versiones, idiomaDeCadaUna, preferido) {
+  for (const codigo of [preferido, "eng", "esp"]) {
+    const v = versiones.find((x) => idiomaDeCadaUna(x) === IDIOMAS[codigo].numero);
+    if (v) return v;
+  }
+  return versiones[0];
 }
 function tarjeta(o, actualizacion) {
   return {
@@ -321,13 +342,14 @@ function enIdioma(versiones, idioma) {
   return versiones.find((o) => o.idioma === n);
 }
 async function latest(page) {
-  const lista = await recientesGuardados();
+  const preferido = await idiomaPreferido();
+  const lista = await recientesGuardados(preferido);
   if (page <= 1) return lista;
   const yaSalieron = new Set(lista.map((i) => i.url));
   const resto = [];
   for (const tipo of ["serializing", "completed"]) {
-    for (const g of await catalogoGuardado(tipo, IDIOMA_POR_DEFECTO)) {
-      const o = enIdioma(g.obras, IDIOMA_POR_DEFECTO);
+    for (const g of await catalogoGuardado(tipo, preferido)) {
+      const o = elegir(g.obras, (x) => x.idioma, preferido);
       if (o && !yaSalieron.has(String(o.id))) {
         yaSalieron.add(String(o.id));
         resto.push(o);
@@ -339,18 +361,19 @@ async function latest(page) {
   return resto.slice(desde, desde + POR_PAGINA).map((o) => tarjeta(o));
 }
 var _recientes = null;
-async function recientesGuardados() {
-  if (_recientes && Date.now() - _recientes.cuando < 10 * 60 * 1e3) {
+async function recientesGuardados(preferido) {
+  if (_recientes && _recientes.idioma === preferido && Date.now() - _recientes.cuando < 10 * 60 * 1e3) {
     return _recientes.items;
   }
   const vistos = /* @__PURE__ */ new Set();
   const items = [];
-  for (const r of await recientes(IDIOMA_POR_DEFECTO)) {
-    if (vistos.has(r.obra.id)) continue;
+  for (const versiones of await recientes(preferido)) {
+    const r = elegir(versiones, (v) => v.obra.idioma, preferido);
+    if (!r || vistos.has(r.obra.id)) continue;
     vistos.add(r.obra.id);
     items.push(tarjeta(r.obra, r.capitulo));
   }
-  _recientes = { cuando: Date.now(), items };
+  _recientes = { cuando: Date.now(), idioma: preferido, items };
   return items;
 }
 var POR_PAGINA = 30;
@@ -380,6 +403,7 @@ function normal(s) {
 async function search(keyword, page, filter) {
   var _a, _b, _c, _d, _e;
   const idioma = idiomaDe(filter);
+  const preferido = await idiomaPreferido();
   const estado = (_b = (_a = filter == null ? void 0 : filter["estado"]) == null ? void 0 : _a[0]) != null ? _b : "";
   const genero = (_d = (_c = filter == null ? void 0 : filter["genero"]) == null ? void 0 : _c[0]) != null ? _d : "";
   const orden = ((_e = filter == null ? void 0 : filter["orden"]) == null ? void 0 : _e[0]) || "popular";
@@ -388,8 +412,8 @@ async function search(keyword, page, filter) {
   const obras = [];
   const buscado = normal(keyword);
   for (const tipo of tipos) {
-    for (const g of await catalogoGuardado(tipo, idioma)) {
-      const o = enIdioma(g.obras, idioma);
+    for (const g of await catalogoGuardado(tipo, idioma || preferido)) {
+      const o = idioma ? enIdioma(g.obras, idioma) : elegir(g.obras, (x) => x.idioma, preferido);
       if (!o || vistos.has(o.id)) continue;
       if (genero && !g.etiquetas.includes(genero)) continue;
       if (buscado) {
@@ -406,7 +430,7 @@ async function search(keyword, page, filter) {
   return obras.slice(desde, desde + POR_PAGINA).map((o) => tarjeta(o));
 }
 function opcionesDeIdioma() {
-  const salida = {};
+  const salida = { "": "Todos" };
   for (const [k, v] of Object.entries(IDIOMAS)) salida[k] = v.nombre;
   return salida;
 }
@@ -420,7 +444,7 @@ async function createFilter() {
     idioma: {
       title: "Idioma",
       options: opcionesDeIdioma(),
-      default: IDIOMA_POR_DEFECTO,
+      default: "",
       min: 1,
       max: 1
     },
@@ -440,7 +464,7 @@ async function createTopFilter() {
     idioma: {
       title: "Idioma",
       options: opcionesDeIdioma(),
-      default: IDIOMA_POR_DEFECTO,
+      default: "",
       min: 1,
       max: 1
     }
@@ -450,11 +474,12 @@ async function top(filter, page) {
   var _a;
   if ((page != null ? page : 1) > 1) return [];
   const idioma = idiomaDe(filter);
+  const preferido = await idiomaPreferido();
   const pedido = (_a = filter == null ? void 0 : filter["tipo"]) == null ? void 0 : _a[0];
   const tipo = pedido && RANKINGS[pedido] ? pedido : "hottest";
   const salida = [];
-  for (const versiones of await ranking(tipo, idioma)) {
-    const o = enIdioma(versiones, idioma);
+  for (const versiones of await ranking(tipo, idioma || preferido)) {
+    const o = idioma ? enIdioma(versiones, idioma) : elegir(versiones, (x) => x.idioma, preferido);
     if (o) salida.push(tarjeta(o));
   }
   return salida;
@@ -463,11 +488,8 @@ function fechaIso(segundos) {
   if (!segundos) return void 0;
   return new Date(segundos * 1e3).toISOString().slice(0, 10);
 }
-async function detail(url) {
-  var _a, _b, _c;
-  const id = url.trim();
-  const f = await ficha(id);
-  const episodios = f.capitulos.map((c) => {
+function episodiosDe(f) {
+  return f.capitulos.map((c) => {
     const n = /^#?(\d+(?:\.\d+)?)$/.exec(c.numero.trim());
     return {
       title: c.titulo || c.numero,
@@ -477,28 +499,63 @@ async function detail(url) {
       airDate: fechaIso(c.fecha)
     };
   });
+}
+function nombreDelIdioma(numero2) {
+  var _a, _b;
+  return (_b = (_a = Object.values(IDIOMAS).find((i) => i.numero === numero2)) == null ? void 0 : _a.nombre) != null ? _b : "Otro idioma";
+}
+async function detail(url) {
+  var _a, _b, _c, _d, _e, _f, _g, _h;
+  const id = Number(url.trim());
+  const preferido = await idiomaPreferido();
+  const propia = await ficha(String(id));
+  const versiones = propia.versiones.length ? propia.versiones : [{ id, idioma: (_b = (_a = propia.obra) == null ? void 0 : _a.idioma) != null ? _b : 0 }];
+  const peso = (n) => {
+    const i = [preferido, "eng", "esp"].findIndex((c) => IDIOMAS[c].numero === n);
+    return i < 0 ? 10 + n : i;
+  };
+  versiones.sort((a, b) => peso(a.idioma) - peso(b.idioma));
+  const fichas = /* @__PURE__ */ new Map([[id, propia]]);
+  const faltan = versiones.filter((v) => !fichas.has(v.id));
+  const A_LA_VEZ = 4;
+  for (let i = 0; i < faltan.length; i += A_LA_VEZ) {
+    await Promise.all(
+      faltan.slice(i, i + A_LA_VEZ).map(async (v) => {
+        try {
+          fichas.set(v.id, await ficha(String(v.id)));
+        } catch (e) {
+        }
+      })
+    );
+  }
+  const grupos = versiones.map((v) => ({ v, f: fichas.get(v.id) })).filter((g) => !!g.f && g.f.capitulos.length > 0);
+  const principal = (_d = (_c = grupos[0]) == null ? void 0 : _c.f) != null ? _d : propia;
   const partes = [];
-  if (f.conHueco && f.aviso) partes.push(f.aviso.trim());
-  if (f.sinopsis) partes.push(f.sinopsis.trim());
+  if (principal.conHueco && principal.aviso) partes.push(principal.aviso.trim());
+  if (principal.sinopsis) partes.push(principal.sinopsis.trim());
   const extra = {};
-  if ((_a = f.obra) == null ? void 0 : _a.autor) extra["Autor"] = f.obra.autor;
-  const idioma = Object.values(IDIOMAS).find((i) => {
-    var _a2;
-    return i.numero === ((_a2 = f.obra) == null ? void 0 : _a2.idioma);
-  });
-  if (idioma) extra["Idioma"] = idioma.nombre;
-  const proximo = fechaIso(f.proximo);
-  if (proximo && f.proximo * 1e3 - Date.now() < 365 * 24 * 3600 * 1e3) {
+  if ((_e = principal.obra) == null ? void 0 : _e.autor) extra["Autor"] = principal.obra.autor;
+  const idiomas = versiones.map((v) => nombreDelIdioma(v.idioma));
+  if (idiomas.length) extra[idiomas.length > 1 ? "Idiomas" : "Idioma"] = idiomas.join(", ");
+  const proximo = fechaIso(principal.proximo);
+  if (proximo && principal.proximo * 1e3 - Date.now() < 365 * 24 * 3600 * 1e3) {
     extra["Pr\xF3ximo cap\xEDtulo"] = proximo;
   }
-  return {
-    title: ((_b = f.obra) == null ? void 0 : _b.nombre) || "Sin t\xEDtulo",
-    cover: ((_c = f.obra) == null ? void 0 : _c.portada) || f.portada || void 0,
+  const base = {
+    title: ((_f = principal.obra) == null ? void 0 : _f.nombre) || ((_g = propia.obra) == null ? void 0 : _g.nombre) || "Sin t\xEDtulo",
+    cover: ((_h = principal.obra) == null ? void 0 : _h.portada) || principal.portada || void 0,
     description: partes.length ? partes.join("\n\n") : void 0,
-    genres: f.etiquetas.length ? f.etiquetas : void 0,
-    extra: Object.keys(extra).length ? extra : void 0,
-    episodes: episodios
+    genres: principal.etiquetas.length ? principal.etiquetas : void 0,
+    extra: Object.keys(extra).length ? extra : void 0
   };
+  if (grupos.length <= 1) return __spreadProps(__spreadValues({}, base), { episodes: episodiosDe(principal) });
+  return __spreadProps(__spreadValues({}, base), {
+    episodes: [],
+    seasons: grupos.map((g) => ({
+      title: nombreDelIdioma(g.v.idioma),
+      episodes: episodiosDe(g.f)
+    }))
+  });
 }
 async function watch(url) {
   const v = await visor(url.trim());
