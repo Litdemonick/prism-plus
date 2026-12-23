@@ -162,6 +162,13 @@ globalThis.sendMessage = async (channel, data) => {
     throw e;
   }
   storeCookiesFrom(host, res);
+  // Igual que el puente de la app (`_pedirBytes`): solo para la extensión
+  // que lo pide (hoy MANGA Plus, cuya API contesta en protobuf). El cuerpo
+  // va en base64 junto con el código; ninguna otra lo manda.
+  if (opts.comoBytes === true) {
+    const bytes = Buffer.from(await res.arrayBuffer());
+    return JSON.stringify({ status: res.status, base64: bytes.toString('base64') });
+  }
   const body = await res.text();
   if (looksLikeChallenge(res, body)) {
     sawChallenge = true;
