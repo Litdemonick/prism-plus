@@ -1,6 +1,6 @@
 // Compila y prueba UNA sola extensión, sin tocar las demás.
 //
-//   npm run build:una -- ikigai
+//   npm run build:una -- lamovie
 //
 // Es lo de `npm run build`, pero solo para esa: su `dist/`, su entrada de
 // `index.json` (las otras quedan iguales, con sus marcas del health-check) y
@@ -9,7 +9,7 @@ import { spawnSync } from 'child_process';
 
 const nombre = process.argv[2];
 if (!nombre) {
-  console.error('Uso: npm run build:una -- <nombre>   (por ejemplo: ikigai)');
+  console.error('Uso: npm run build:una -- <nombre>   (por ejemplo: lamovie)');
   process.exit(1);
 }
 const correr = (args) =>
