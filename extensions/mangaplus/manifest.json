@@ -1,0 +1,13 @@
+{
+  "name": "MANGA Plus",
+  "package": "io.prismhub.mangaplus",
+  "version": "1.0.0",
+  "author": "PrismPlus",
+  "type": "manga",
+  "icon": "",
+  "description": "El manga oficial y gratis de Shueisha: One Piece, Dandadan, Kagurabachi y más, en español, inglés y otros idiomas. En muchas series el sitio solo deja leer los primeros y los últimos capítulos.",
+  "lang": "multi",
+  "webSite": "https://mangaplus.shueisha.co.jp",
+  "license": "MIT",
+  "latestLabel": "ultimas-actualizaciones"
+}
