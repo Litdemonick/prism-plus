@@ -45,11 +45,17 @@ async function vimeusTiene(clase: Clase, id: number): Promise<boolean> {
 /** Solo los títulos que tienen vídeo, en el mismo orden. */
 export async function conVideo(items: PrismItem[]): Promise<PrismItem[]> {
   const queda: boolean[] = new Array(items.length).fill(false);
-  for (let k = 0; k < items.length; k += A_LA_VEZ) {
-    await Promise.all(items.slice(k, k + A_LA_VEZ).map(async (it, j) => {
-      const ref = referenciaDe(it.url);
-      if (ref.id) queda[k + j] = await vimeusTiene(ref.clase, ref.id);
-    }));
-  }
+  // Una fila de A_LA_VEZ trabajadores: apenas uno termina toma el siguiente.
+  // Antes iban por tandas y cada tanda esperaba a la más lenta; ahora siguen
+  // siendo 4 preguntas a la vez, sin huecos entre tandas.
+  let siguiente = 0;
+  const trabajador = async () => {
+    while (siguiente < items.length) {
+      const i = siguiente++;
+      const ref = referenciaDe(items[i].url);
+      if (ref.id) queda[i] = await vimeusTiene(ref.clase, ref.id);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, items.length) }, trabajador));
   return items.filter((_, i) => queda[i]);
 }

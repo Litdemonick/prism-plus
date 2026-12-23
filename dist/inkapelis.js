@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.5
+// @version      1.0.6
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -403,12 +403,15 @@ async function vimeusTiene(clase, id) {
 }
 async function conVideo(items) {
   const queda = new Array(items.length).fill(false);
-  for (let k = 0; k < items.length; k += A_LA_VEZ) {
-    await Promise.all(items.slice(k, k + A_LA_VEZ).map(async (it, j) => {
-      const ref = referenciaDe(it.url);
-      if (ref.id) queda[k + j] = await vimeusTiene(ref.clase, ref.id);
-    }));
-  }
+  let siguiente = 0;
+  const trabajador = async () => {
+    while (siguiente < items.length) {
+      const i = siguiente++;
+      const ref = referenciaDe(items[i].url);
+      if (ref.id) queda[i] = await vimeusTiene(ref.clase, ref.id);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, items.length) }, trabajador));
   return items.filter((_, i) => queda[i]);
 }
 
@@ -485,7 +488,9 @@ function pedidoDe(clase, f) {
   return f.orden === "populares" ? { ruta: "/discover/tv", params: `sort_by=popularity.desc&${SIN_SERIES}` } : { ruta: "/tv/on_the_air", params: "" };
 }
 var PAGINAS_POR_PAGINA = { movie: 1, tv: 3 };
+var MIN_VOTOS_SERIE = 50;
 async function listar(clase, page, f) {
+  var _a;
   const p = pedidoDe(clase, f);
   const k = PAGINAS_POR_PAGINA[clase];
   const primera = (page - 1) * k + 1;
@@ -504,6 +509,7 @@ async function listar(clase, page, f) {
     for (const i of r.results || []) {
       if (vistos[i.id]) continue;
       vistos[i.id] = true;
+      if (clase === "tv" && ((_a = i.vote_count) != null ? _a : 0) < MIN_VOTOS_SERIE) continue;
       const it = itemDe(i, clase);
       if (it) items.push(it);
     }

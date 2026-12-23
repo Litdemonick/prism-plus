@@ -130,6 +130,20 @@ function pedidoDe(clase: Clase, f: Filtro): { ruta: string; params: string } | n
  */
 const PAGINAS_POR_PAGINA: Record<Clase, number> = { movie: 1, tv: 3 };
 
+/**
+ * En las LISTAS, una serie con menos votos que esto en TMDB no se le pregunta
+ * a Vimeus: casi nunca la tiene, y cada pregunta es lo que hacía lenta la
+ * carga (unas 80 por página para quedarse con 7; reportado «demora cargando»).
+ * Medido el 2026-12-23 con 280 obras: de las series con menos de 50 votos,
+ * 1 de 82 tenía vídeo (programas coreanos, telenovelas, concursos); todas las
+ * que tenían vídeo en «emitiéndose» superaban los 100. Las películas se
+ * preguntan todas (pocas tienen tan pocos votos y una de 45 sí tenía).
+ *
+ * No vale para la búsqueda: quien escribe el nombre de una serie la tiene que
+ * encontrar aunque tenga pocos votos.
+ */
+const MIN_VOTOS_SERIE = 50;
+
 export async function listar(clase: Clase, page: number, f: Filtro): Promise<PrismItem[]> {
   const p = pedidoDe(clase, f);
   const k = PAGINAS_POR_PAGINA[clase];
@@ -152,6 +166,7 @@ export async function listar(clase: Clase, page: number, f: Filtro): Promise<Pri
     for (const i of r.results || []) {
       if (vistos[i.id]) continue;
       vistos[i.id] = true;
+      if (clase === 'tv' && (i.vote_count ?? 0) < MIN_VOTOS_SERIE) continue;
       const it = itemDe(i, clase);
       if (it) items.push(it);
     }
