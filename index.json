@@ -324,7 +324,7 @@
     {
       "name": "InkaPelis",
       "package": "io.prismhub.inkapelis",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "PrismHub",
       "type": "bangumi",
       "contentKind": "accion-real",
@@ -335,8 +335,8 @@
       "license": "MIT",
       "latestLabel": "lo-mas-reciente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/inkapelis.js",
-      "sha256": "db9663bfcd327242b46d5502a0bf6d973b24ef895c8e8a4e072f323b8b662357",
-      "signature": "j3x6VhcXHifySy6z/zrRA6ev3bp6o6fbK8oLmE/62iD6t3ljOgh7NLfTrEEXXANT9pJOTeQjBhZ6lYOiUmzoAQ=="
+      "sha256": "6860659ed26dffa97e5a8f235d24927adf364ff0875d2cf6ab7be614292031a7",
+      "signature": "I38abpSJXZ4CWA+4R5VKu8HWDJ8YUslJLW5ERPYo2C70xiFGcdYlr1k5+GdFbB4oH4XVUP8aHFdJgPHOXmMECQ=="
     }
   ]
 }

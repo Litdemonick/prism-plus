@@ -18,6 +18,7 @@
 // En las series se dejan afuera Noticias y Entrevistas: `tv/popular` mete
 // noticieros diarios (Tagesschau) que ningún reproductor tiene.
 import type { PrismItem } from '../../sdk/types';
+import { conVideo } from './disponibilidad';
 import { itemDe, tmdb, ULTIMA_PAGINA, type Clase, type TmdbPagina } from './tmdb';
 
 interface Genero {
@@ -59,6 +60,8 @@ interface Filtro {
   clase?: Clase;
   orden: Orden;
   genero?: Genero;
+  /** Un pedido fijo (las listas de Top), en vez del que sale del filtro. */
+  pedido?: { ruta: string; params: string };
 }
 
 function leerFiltro(filter?: Record<string, string[]>): Filtro {
@@ -92,6 +95,7 @@ export function filtros(): Record<string, unknown> {
 
 /** El pedido a TMDB de una lista, como lo hace el sitio. */
 function pedidoDe(clase: Clase, f: Filtro): { ruta: string; params: string } | null {
+  if (f.pedido) return f.pedido;
   if (f.genero) {
     const id = clase === 'movie' ? f.genero.peli : f.genero.serie;
     if (!id) return null;
@@ -118,12 +122,41 @@ function pedidoDe(clase: Clase, f: Filtro): { ruta: string; params: string } | n
     : { ruta: '/tv/on_the_air', params: '' };
 }
 
+/**
+ * Cuántas páginas de TMDB junta cada página de la app. En series, de cada 20
+ * de TMDB quedan con vídeo entre 2 y 7 (medido el 2026-12-23): con una sola
+ * página la lista se veía casi vacía y la app podía darla por terminada.
+ * Las de TMDB se piden a la vez, así que tarda lo mismo que una.
+ */
+const PAGINAS_POR_PAGINA: Record<Clase, number> = { movie: 1, tv: 3 };
+
 export async function listar(clase: Clase, page: number, f: Filtro): Promise<PrismItem[]> {
   const p = pedidoDe(clase, f);
-  if (!p || page > ULTIMA_PAGINA) return [];
-  const r = await tmdb<TmdbPagina>(p.ruta, `page=${page}${p.params ? '&' + p.params : ''}`);
-  if (r.total_pages && page > r.total_pages) return [];
-  return (r.results || []).map((i) => itemDe(i, clase)).filter((x): x is PrismItem => !!x);
+  const k = PAGINAS_POR_PAGINA[clase];
+  const primera = (page - 1) * k + 1;
+  if (!p || primera > ULTIMA_PAGINA) return [];
+  const numeros: number[] = [];
+  for (let n = primera; n < primera + k && n <= ULTIMA_PAGINA; n++) numeros.push(n);
+  const paginas = await Promise.all(numeros.map((n) =>
+    tmdb<TmdbPagina>(p.ruta, `page=${n}${p.params ? '&' + p.params : ''}`)
+      .catch((e) => {
+        // La primera tiene que llegar; las de más, si fallan, se omiten.
+        if (n === primera) throw e;
+        return { results: [] } as TmdbPagina;
+      })));
+  const total = paginas[0].total_pages;
+  if (total && primera > total) return [];
+  const vistos: Record<number, boolean> = {};
+  const items: PrismItem[] = [];
+  for (const r of paginas) {
+    for (const i of r.results || []) {
+      if (vistos[i.id]) continue;
+      vistos[i.id] = true;
+      const it = itemDe(i, clase);
+      if (it) items.push(it);
+    }
+  }
+  return conVideo(items);
 }
 
 /** Películas y series de a una, sin repetir, para que se vea de todo. */
@@ -184,11 +217,9 @@ export function filtrosTop(): Record<string, unknown> {
 }
 
 export async function listaTop(filter?: Record<string, string[]>, page = 1): Promise<PrismItem[]> {
-  if (page > ULTIMA_PAGINA) return [];
   const t = TOPS[filter?.lista?.[0] || 'tendencia'] || TOPS.tendencia;
-  const r = await tmdb<TmdbPagina>(t.ruta, `page=${page}${t.params ? '&' + t.params : ''}`);
-  if (r.total_pages && page > r.total_pages) return [];
-  return (r.results || []).map((i) => itemDe(i, t.clase)).filter((x): x is PrismItem => !!x);
+  // Igual que una lista del catálogo, con su mismo pedido.
+  return listar(t.clase, page, { orden: 'populares', pedido: { ruta: t.ruta, params: t.params } });
 }
 
 // ─── Búsqueda ───────────────────────────────────────────────────────────────
@@ -210,5 +241,5 @@ export async function buscar(
     const nombre = f.genero.nombre;
     items = items.filter((i) => (i.tags || []).some((t) => t.indexOf(nombre) >= 0));
   }
-  return items;
+  return conVideo(items);
 }

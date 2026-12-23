@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.1
+// @version      1.0.2
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -31,386 +31,6 @@ var __spreadValues = (a, b) => {
   return a;
 };
 var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
-
-// extensions/inkapelis/tmdb.ts
-var BASE = "https://inkapelis.cyou";
-var API = "https://api.themoviedb.org/3";
-var CLAVE = "4cd74458f1b7aa577506fb26d94189b5";
-var IMG = "https://image.tmdb.org/t/p";
-var IDIOMA = "es-ES";
-var ULTIMA_PAGINA = 500;
-async function tmdb(ruta, params = "") {
-  const url = `${API}${ruta}?api_key=${CLAVE}&language=${IDIOMA}${params ? "&" + params : ""}`;
-  const raw = await sendMessage("request", JSON.stringify([url, { method: "get", headers: {} }]));
-  const t = (raw || "").trim();
-  if (t.charAt(0) !== "{") throw new Error("TMDB no devolvi\xF3 datos");
-  const j = JSON.parse(t);
-  if (j && j.success === false) throw new Error(j.status_message || "TMDB no encontr\xF3 eso");
-  return j;
-}
-function imagen(path, tam) {
-  return path ? `${IMG}/${tam}${path}` : void 0;
-}
-function slugDe(t) {
-  let s = String(t || "item").toLowerCase();
-  s = s.replace(/[áàäâ]/g, "a").replace(/[éèëê]/g, "e").replace(/[íìïî]/g, "i").replace(/[óòöô]/g, "o").replace(/[úùüû]/g, "u").replace(/ñ/g, "n").replace(/[ýÿ]/g, "y");
-  return s.replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "").substring(0, 60) || "item";
-}
-function fichaUrl(clase, titulo, id) {
-  return `${BASE}/${clase === "tv" ? "series" : "pelicula"}/${slugDe(titulo)}?id=${id}`;
-}
-function verPeliculaUrl(titulo, id) {
-  return `${BASE}/ver/${slugDe(titulo)}?id=${id}`;
-}
-function verEpisodioUrl(titulo, id, s, e) {
-  return `${BASE}/ver/series/${slugDe(titulo)}?id=${id}&s=${s}&e=${e}`;
-}
-function referenciaDe(url) {
-  const clase = /\/(series|tv)\//.test(url) ? "tv" : "movie";
-  const id = /[?&]id=(\d+)/.exec(url);
-  const s = /[?&]s=(\d+)/.exec(url);
-  const e = /[?&]e=(\d+)/.exec(url);
-  const slug = /\/(?:pelicula|series|ver(?:\/series)?)\/([^/?#]+)/.exec(url);
-  const vieja = /\/(?:pelicula|tv)\/(?:[\w%-]+-)?(\d+)\/?(?:[?#]|$)/.exec(url);
-  return {
-    clase,
-    id: id ? parseInt(id[1], 10) : vieja ? parseInt(vieja[1], 10) : void 0,
-    slug: slug ? decodeURIComponent(slug[1]) : void 0,
-    temporada: s ? parseInt(s[1], 10) : void 0,
-    episodio: e ? parseInt(e[1], 10) : void 0
-  };
-}
-async function idDe(ref) {
-  if (ref.id) return ref.id;
-  if (!ref.slug) throw new Error("No se pudo leer qu\xE9 t\xEDtulo es");
-  const r = await tmdb(`/search/${ref.clase}`, `query=${encodeURIComponent(ref.slug.replace(/-/g, " "))}`);
-  const lista = r.results || [];
-  const exacto = lista.find((i) => slugDe(i.title || i.name || "") === ref.slug);
-  const elegido = exacto || lista[0];
-  if (!elegido) throw new Error("No se encontr\xF3 ese t\xEDtulo");
-  return elegido.id;
-}
-var NOMBRE_GENERO = {
-  28: "Acci\xF3n",
-  12: "Aventura",
-  16: "Animaci\xF3n",
-  35: "Comedia",
-  80: "Crimen",
-  99: "Documental",
-  18: "Drama",
-  10751: "Familiar",
-  14: "Fantas\xEDa",
-  36: "Historia",
-  27: "Terror",
-  10402: "M\xFAsica",
-  9648: "Misterio",
-  10749: "Romance",
-  878: "Ciencia Ficci\xF3n",
-  10770: "Pel\xEDcula de TV",
-  53: "Suspense",
-  10752: "Guerra",
-  37: "Western",
-  10759: "Acci\xF3n y Aventura",
-  10762: "Infantil",
-  10763: "Noticias",
-  10764: "Reality",
-  10765: "Ciencia Ficci\xF3n y Fantas\xEDa",
-  10766: "Telenovela",
-  10767: "Entrevistas",
-  10768: "Guerra y Pol\xEDtica"
-};
-function generosDe(ids) {
-  const nombres = (ids || []).map((g) => NOMBRE_GENERO[g]).filter((x) => !!x);
-  return nombres.length ? nombres : void 0;
-}
-function anioDe(fecha) {
-  const y = fecha ? parseInt(fecha.slice(0, 4), 10) : NaN;
-  return Number.isFinite(y) ? y : void 0;
-}
-function puntaje(v) {
-  return v && v > 0 ? Math.round(v * 10) / 10 : void 0;
-}
-function tipoDe(clase, i) {
-  if (clase === "movie") return "movie";
-  return (i.genre_ids || []).indexOf(16) >= 0 && i.original_language === "ja" ? "anime" : "series";
-}
-function itemDe(i, claseFija) {
-  const clase = claseFija || (i.media_type === "movie" ? "movie" : i.media_type === "tv" ? "tv" : null);
-  if (!clase || !i.poster_path) return null;
-  const titulo = (clase === "tv" ? i.name : i.title) || i.title || i.name;
-  if (!titulo) return null;
-  return {
-    title: titulo,
-    url: fichaUrl(clase, titulo, i.id),
-    cover: imagen(i.poster_path, "w342"),
-    description: i.overview || void 0,
-    tags: generosDe(i.genre_ids),
-    year: anioDe(clase === "tv" ? i.first_air_date : i.release_date),
-    rating: puntaje(i.vote_average),
-    type: tipoDe(clase, i),
-    adult: i.adult ? true : void 0
-  };
-}
-
-// extensions/inkapelis/catalogo.ts
-var GENEROS = [
-  { slug: "accion", nombre: "Acci\xF3n", peli: 28, serie: 10759 },
-  { slug: "aventura", nombre: "Aventura", peli: 12, serie: 10759 },
-  { slug: "animacion", nombre: "Animaci\xF3n", peli: 16, serie: 16 },
-  { slug: "comedia", nombre: "Comedia", peli: 35, serie: 35 },
-  { slug: "crimen", nombre: "Crimen", peli: 80, serie: 80 },
-  { slug: "drama", nombre: "Drama", peli: 18, serie: 18 },
-  { slug: "familiar", nombre: "Familiar", peli: 10751, serie: 10751 },
-  { slug: "fantasia", nombre: "Fantas\xEDa", peli: 14, serie: 10765 },
-  { slug: "historia", nombre: "Historia", peli: 36 },
-  { slug: "terror", nombre: "Terror", peli: 27 },
-  { slug: "musica", nombre: "M\xFAsica", peli: 10402 },
-  { slug: "misterio", nombre: "Misterio", peli: 9648, serie: 9648 },
-  { slug: "romance", nombre: "Romance", peli: 10749 },
-  { slug: "ciencia-ficcion", nombre: "Ciencia Ficci\xF3n", peli: 878, serie: 10765 },
-  { slug: "pelicula-tv", nombre: "Pel\xEDcula de TV", peli: 10770 },
-  { slug: "suspense", nombre: "Suspense", peli: 53 },
-  { slug: "guerra", nombre: "Guerra", peli: 10752, serie: 10768 },
-  { slug: "western", nombre: "Western", peli: 37, serie: 37 }
-];
-var SIN_SERIES = "without_genres=10763,10767";
-function leerFiltro(filter) {
-  var _a, _b, _c;
-  const tipo = (_a = filter == null ? void 0 : filter.tipo) == null ? void 0 : _a[0];
-  const orden = (_b = filter == null ? void 0 : filter.orden) == null ? void 0 : _b[0];
-  const genero = (_c = filter == null ? void 0 : filter.genero) == null ? void 0 : _c[0];
-  return {
-    clase: tipo === "movie" || tipo === "tv" ? tipo : void 0,
-    orden: orden === "populares" || orden === "valoradas" ? orden : "recientes",
-    genero: GENEROS.find((g) => g.slug === genero)
-  };
-}
-function filtros() {
-  const generos = { "": "Todos" };
-  for (const g of GENEROS) generos[g.slug] = g.nombre;
-  return {
-    tipo: {
-      title: "Tipo",
-      options: { "": "Todos", movie: "Pel\xEDculas", tv: "Series" },
-      default: "",
-      min: 1,
-      max: 1
-    },
-    orden: {
-      title: "Orden",
-      options: { recientes: "\xDAltimas", populares: "Populares", valoradas: "Mejor valoradas" },
-      default: "recientes",
-      min: 1,
-      max: 1
-    },
-    genero: { title: "G\xE9nero", options: generos, default: "", min: 1, max: 1 }
-  };
-}
-function pedidoDe(clase, f) {
-  if (f.genero) {
-    const id = clase === "movie" ? f.genero.peli : f.genero.serie;
-    if (!id) return null;
-    const orden = f.orden === "valoradas" ? "vote_average.desc&vote_count.gte=300" : f.orden === "recientes" ? (clase === "movie" ? "primary_release_date.desc" : "first_air_date.desc") + "&vote_count.gte=20" : "popularity.desc";
-    return {
-      ruta: `/discover/${clase}`,
-      params: `with_genres=${id}&sort_by=${orden}${clase === "tv" ? "&" + SIN_SERIES : ""}`
-    };
-  }
-  if (clase === "movie") {
-    const ruta = f.orden === "populares" ? "/movie/popular" : f.orden === "valoradas" ? "/movie/top_rated" : "/movie/now_playing";
-    return { ruta, params: "" };
-  }
-  if (f.orden === "valoradas") return { ruta: "/tv/top_rated", params: "" };
-  return f.orden === "populares" ? { ruta: "/discover/tv", params: `sort_by=popularity.desc&${SIN_SERIES}` } : { ruta: "/tv/on_the_air", params: "" };
-}
-async function listar(clase, page, f) {
-  const p = pedidoDe(clase, f);
-  if (!p || page > ULTIMA_PAGINA) return [];
-  const r = await tmdb(p.ruta, `page=${page}${p.params ? "&" + p.params : ""}`);
-  if (r.total_pages && page > r.total_pages) return [];
-  return (r.results || []).map((i) => itemDe(i, clase)).filter((x) => !!x);
-}
-function intercalar(listas) {
-  const mezcla = [];
-  const vistos = {};
-  const largo = Math.max(0, ...listas.map((l) => l.length));
-  for (let i = 0; i < largo; i++) {
-    for (const l of listas) {
-      const it = l[i];
-      if (it && !vistos[it.url]) {
-        vistos[it.url] = true;
-        mezcla.push(it);
-      }
-    }
-  }
-  return mezcla;
-}
-async function catalogo(page, filter) {
-  const f = leerFiltro(filter);
-  if (f.clase) return listar(f.clase, page, f);
-  const clases = ["movie", "tv"];
-  const listas = await Promise.all(
-    clases.map(
-      (c) => listar(c, page, f).catch((e) => {
-        console.log(`[inkapelis] no se pudo listar ${c}: ${e}`);
-        return [];
-      })
-    )
-  );
-  return intercalar(listas);
-}
-var TOPS = {
-  tendencia: { ruta: "/trending/movie/week", params: "", clase: "movie" },
-  populares: { ruta: "/movie/popular", params: "", clase: "movie" },
-  imdb: { ruta: "/movie/top_rated", params: "", clase: "movie" },
-  series: { ruta: "/discover/tv", params: `sort_by=popularity.desc&${SIN_SERIES}`, clase: "tv" }
-};
-function filtrosTop() {
-  return {
-    lista: {
-      title: "Lista",
-      options: {
-        tendencia: "Pel\xEDculas en tendencia",
-        populares: "Pel\xEDculas populares",
-        imdb: "Top IMDb",
-        series: "Series populares"
-      },
-      default: "tendencia",
-      min: 1,
-      max: 1
-    }
-  };
-}
-async function listaTop(filter, page = 1) {
-  var _a;
-  if (page > ULTIMA_PAGINA) return [];
-  const t = TOPS[((_a = filter == null ? void 0 : filter.lista) == null ? void 0 : _a[0]) || "tendencia"] || TOPS.tendencia;
-  const r = await tmdb(t.ruta, `page=${page}${t.params ? "&" + t.params : ""}`);
-  if (r.total_pages && page > r.total_pages) return [];
-  return (r.results || []).map((i) => itemDe(i, t.clase)).filter((x) => !!x);
-}
-async function buscar(texto, page, filter) {
-  if (page > ULTIMA_PAGINA) return [];
-  const f = leerFiltro(filter);
-  const q = `query=${encodeURIComponent(texto)}&page=${page}&include_adult=false`;
-  const r = f.clase ? await tmdb(`/search/${f.clase}`, q) : await tmdb("/search/multi", q);
-  if (r.total_pages && page > r.total_pages) return [];
-  let items = (r.results || []).map((i) => itemDe(i, f.clase)).filter((x) => !!x);
-  if (f.genero) {
-    const nombre = f.genero.nombre;
-    items = items.filter((i) => (i.tags || []).some((t) => t.indexOf(nombre) >= 0));
-  }
-  return items;
-}
-
-// extensions/inkapelis/ficha.ts
-var POR_PEDIDO = 20;
-function hoy() {
-  return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-}
-function estadoDe(s) {
-  if (s === "Returning Series") return "ongoing";
-  if (s === "Ended" || s === "Canceled") return "completed";
-  if (s === "In Production" || s === "Planned" || s === "Post Production" || s === "Rumored") return "upcoming";
-  if (s === "Released") return "completed";
-  return void 0;
-}
-async function fichaPelicula(id) {
-  const p = await tmdb(`/movie/${id}`);
-  const extra = {};
-  if (p.original_title && p.original_title !== p.title) extra["T\xEDtulo original"] = p.original_title;
-  if (p.runtime) extra["Duraci\xF3n"] = `${Math.floor(p.runtime / 60)}h ${p.runtime % 60}m`;
-  const paises = (p.production_countries || []).map((c) => c.name);
-  if (paises.length) extra["Pa\xEDs"] = paises.join(", ");
-  return {
-    title: p.title,
-    cover: imagen(p.poster_path, "w500"),
-    description: p.overview || void 0,
-    episodes: [{
-      title: p.title,
-      url: verPeliculaUrl(p.title, p.id),
-      duration: p.runtime ? p.runtime * 60 : void 0,
-      airDate: p.release_date || void 0
-    }],
-    genres: (p.genres || []).map((g) => g.name),
-    status: estadoDe(p.status),
-    year: anioDe(p.release_date),
-    rating: puntaje(p.vote_average),
-    extra,
-    type: "bangumi",
-    adult: p.adult ? true : void 0
-  };
-}
-async function serieConTemporadas(id, numeros) {
-  const tramo = numeros.map((n) => `season/${n}`).join(",");
-  return tmdb(`/tv/${id}`, tramo ? `append_to_response=${encodeURIComponent(tramo)}` : "");
-}
-function episodiosDe(serie, t, limite) {
-  return (t.episodes || []).filter((e) => !e.air_date || e.air_date <= limite).sort((a, b) => a.episode_number - b.episode_number).map((e) => ({
-    title: `Episodio ${e.episode_number}`,
-    url: verEpisodioUrl(serie.name, serie.id, t.season_number, e.episode_number),
-    thumbnail: imagen(e.still_path, "w300"),
-    duration: e.runtime ? e.runtime * 60 : void 0,
-    airDate: e.air_date || void 0,
-    number: e.episode_number
-  }));
-}
-async function fichaSerie(id) {
-  var _a;
-  const primeras = Array.from({ length: POR_PEDIDO }, (_, i) => i);
-  const serie = await serieConTemporadas(id, primeras);
-  const numeros = (serie.seasons || []).map((s) => s.season_number);
-  const resto = numeros.filter((n) => primeras.indexOf(n) < 0);
-  const tramos = [];
-  for (let i = 0; i < resto.length; i += POR_PEDIDO) tramos.push(resto.slice(i, i + POR_PEDIDO));
-  const extras = await Promise.all(
-    tramos.map((t) => serieConTemporadas(id, t).catch((e) => {
-      console.log(`[inkapelis] temporadas ${t[0]}\u2013${t[t.length - 1]} sin cargar: ${e}`);
-      return {};
-    }))
-  );
-  const limite = hoy();
-  const porNumero = (n) => {
-    const clave = `season/${n}`;
-    const t = serie[clave] || extras.map((x) => x[clave]).find((x) => !!x);
-    return t && t.episodes ? t : void 0;
-  };
-  const orden = numeros.slice().sort((a, b) => a === 0 ? 1 : b === 0 ? -1 : a - b);
-  const seasons = [];
-  for (const n of orden) {
-    const t = porNumero(n);
-    if (!t) continue;
-    const episodes = episodiosDe(serie, t, limite);
-    if (!episodes.length) continue;
-    seasons.push({
-      title: n === 0 ? "Especiales" : `Temporada ${n}`,
-      episodes,
-      year: anioDe(t.air_date || void 0),
-      cover: imagen(t.poster_path, "w342")
-    });
-  }
-  const extra = {};
-  if (serie.original_name && serie.original_name !== serie.name) extra["T\xEDtulo original"] = serie.original_name;
-  if ((_a = serie.origin_country) == null ? void 0 : _a.length) extra["Pa\xEDs"] = serie.origin_country.join(", ");
-  return {
-    title: serie.name,
-    cover: imagen(serie.poster_path, "w500"),
-    description: serie.overview || void 0,
-    episodes: [],
-    seasons,
-    genres: (serie.genres || []).map((g) => g.name),
-    status: estadoDe(serie.status),
-    year: anioDe(serie.first_air_date),
-    rating: puntaje(serie.vote_average),
-    extra,
-    type: "bangumi",
-    adult: serie.adult ? true : void 0
-  };
-}
-async function ficha(ref) {
-  const id = await idDe(ref);
-  return ref.clase === "tv" ? fichaSerie(id) : fichaPelicula(id);
-}
 
 // extensions/inkapelis/servidores/comun.ts
 var UA_NAVEGADOR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -612,6 +232,517 @@ ${u}`;
   return out;
 }
 
+// extensions/inkapelis/servidores/vimeus.ts
+var CLAVE = "7yyCcYQdez9G3IH3w-hlRiCILnXaTMdlGI9KIg1ueIo";
+var COLA = `view_key=${CLAVE}&minimal&font=v2&overlay=v2&splash=v2&autoplay=1`;
+function direccionDe(id, temporada, episodio) {
+  return temporada && episodio ? `https://vimeus.net/e/serie?tmdb=${id}&se=${temporada}&ep=${episodio}&${COLA}` : `https://vimeus.net/e/movie?tmdb=${id}&${COLA}`;
+}
+function idiomaDe(lang) {
+  const primero = (lang || "").split("-")[0].trim().toLowerCase();
+  if (primero.indexOf("lat") === 0) return "Latino";
+  if (primero.indexOf("cast") === 0 || primero.indexOf("esp") === 0) return "Castellano";
+  if (primero.indexOf("sub") === 0) return "Subtitulado";
+  if (primero.indexOf("ing") === 0 || primero.indexOf("eng") === 0) return "Ingl\xE9s";
+  return primero ? primero.charAt(0).toUpperCase() + primero.slice(1) : "Latino";
+}
+async function enlacesDe(id, temporada, episodio) {
+  const html = await pedir(direccionDe(id, temporada, episodio), "https://inkapelis.cyou/");
+  if (!html) return [];
+  const m = /<script[^>]*id="data"[^>]*>([\s\S]*?)<\/script>/.exec(html);
+  if (!m) return [];
+  let datos;
+  try {
+    datos = JSON.parse(m[1].trim());
+  } catch (e) {
+    return [];
+  }
+  return (datos.embeds || []).filter((e) => !!e.url).map((e) => ({ url: e.url, idioma: idiomaDe(e.lang) }));
+}
+
+// extensions/inkapelis/tmdb.ts
+var BASE = "https://inkapelis.cyou";
+var API = "https://api.themoviedb.org/3";
+var CLAVE2 = "4cd74458f1b7aa577506fb26d94189b5";
+var IMG = "https://image.tmdb.org/t/p";
+var IDIOMA = "es-ES";
+var ULTIMA_PAGINA = 500;
+async function tmdb(ruta, params = "") {
+  const url = `${API}${ruta}?api_key=${CLAVE2}&language=${IDIOMA}${params ? "&" + params : ""}`;
+  const raw = await sendMessage("request", JSON.stringify([url, { method: "get", headers: {} }]));
+  const t = (raw || "").trim();
+  if (t.charAt(0) !== "{") throw new Error("TMDB no devolvi\xF3 datos");
+  const j = JSON.parse(t);
+  if (j && j.success === false) throw new Error(j.status_message || "TMDB no encontr\xF3 eso");
+  return j;
+}
+function imagen(path, tam) {
+  return path ? `${IMG}/${tam}${path}` : void 0;
+}
+function slugDe(t) {
+  let s = String(t || "item").toLowerCase();
+  s = s.replace(/[áàäâ]/g, "a").replace(/[éèëê]/g, "e").replace(/[íìïî]/g, "i").replace(/[óòöô]/g, "o").replace(/[úùüû]/g, "u").replace(/ñ/g, "n").replace(/[ýÿ]/g, "y");
+  return s.replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "").substring(0, 60) || "item";
+}
+function fichaUrl(clase, titulo, id) {
+  return `${BASE}/${clase === "tv" ? "series" : "pelicula"}/${slugDe(titulo)}?id=${id}`;
+}
+function verPeliculaUrl(titulo, id) {
+  return `${BASE}/ver/${slugDe(titulo)}?id=${id}`;
+}
+function verEpisodioUrl(titulo, id, s, e) {
+  return `${BASE}/ver/series/${slugDe(titulo)}?id=${id}&s=${s}&e=${e}`;
+}
+function referenciaDe(url) {
+  const clase = /\/(series|tv)\//.test(url) ? "tv" : "movie";
+  const id = /[?&]id=(\d+)/.exec(url);
+  const s = /[?&]s=(\d+)/.exec(url);
+  const e = /[?&]e=(\d+)/.exec(url);
+  const slug = /\/(?:pelicula|series|ver(?:\/series)?)\/([^/?#]+)/.exec(url);
+  const vieja = /\/(?:pelicula|tv)\/(?:[\w%-]+-)?(\d+)\/?(?:[?#]|$)/.exec(url);
+  return {
+    clase,
+    id: id ? parseInt(id[1], 10) : vieja ? parseInt(vieja[1], 10) : void 0,
+    slug: slug ? decodeURIComponent(slug[1]) : void 0,
+    temporada: s ? parseInt(s[1], 10) : void 0,
+    episodio: e ? parseInt(e[1], 10) : void 0
+  };
+}
+async function idDe(ref) {
+  if (ref.id) return ref.id;
+  if (!ref.slug) throw new Error("No se pudo leer qu\xE9 t\xEDtulo es");
+  const r = await tmdb(`/search/${ref.clase}`, `query=${encodeURIComponent(ref.slug.replace(/-/g, " "))}`);
+  const lista = r.results || [];
+  const exacto = lista.find((i) => slugDe(i.title || i.name || "") === ref.slug);
+  const elegido = exacto || lista[0];
+  if (!elegido) throw new Error("No se encontr\xF3 ese t\xEDtulo");
+  return elegido.id;
+}
+var NOMBRE_GENERO = {
+  28: "Acci\xF3n",
+  12: "Aventura",
+  16: "Animaci\xF3n",
+  35: "Comedia",
+  80: "Crimen",
+  99: "Documental",
+  18: "Drama",
+  10751: "Familiar",
+  14: "Fantas\xEDa",
+  36: "Historia",
+  27: "Terror",
+  10402: "M\xFAsica",
+  9648: "Misterio",
+  10749: "Romance",
+  878: "Ciencia Ficci\xF3n",
+  10770: "Pel\xEDcula de TV",
+  53: "Suspense",
+  10752: "Guerra",
+  37: "Western",
+  10759: "Acci\xF3n y Aventura",
+  10762: "Infantil",
+  10763: "Noticias",
+  10764: "Reality",
+  10765: "Ciencia Ficci\xF3n y Fantas\xEDa",
+  10766: "Telenovela",
+  10767: "Entrevistas",
+  10768: "Guerra y Pol\xEDtica"
+};
+function generosDe(ids) {
+  const nombres = (ids || []).map((g) => NOMBRE_GENERO[g]).filter((x) => !!x);
+  return nombres.length ? nombres : void 0;
+}
+function anioDe(fecha) {
+  const y = fecha ? parseInt(fecha.slice(0, 4), 10) : NaN;
+  return Number.isFinite(y) ? y : void 0;
+}
+function puntaje(v) {
+  return v && v > 0 ? Math.round(v * 10) / 10 : void 0;
+}
+function tipoDe(clase, i) {
+  if (clase === "movie") return "movie";
+  return (i.genre_ids || []).indexOf(16) >= 0 && i.original_language === "ja" ? "anime" : "series";
+}
+function itemDe(i, claseFija) {
+  const clase = claseFija || (i.media_type === "movie" ? "movie" : i.media_type === "tv" ? "tv" : null);
+  if (!clase || !i.poster_path) return null;
+  const titulo = (clase === "tv" ? i.name : i.title) || i.title || i.name;
+  if (!titulo) return null;
+  return {
+    title: titulo,
+    url: fichaUrl(clase, titulo, i.id),
+    cover: imagen(i.poster_path, "w342"),
+    description: i.overview || void 0,
+    tags: generosDe(i.genre_ids),
+    year: anioDe(clase === "tv" ? i.first_air_date : i.release_date),
+    rating: puntaje(i.vote_average),
+    type: tipoDe(clase, i),
+    adult: i.adult ? true : void 0
+  };
+}
+
+// extensions/inkapelis/disponibilidad.ts
+var VIDA_MS = 6 * 60 * 60 * 1e3;
+var A_LA_VEZ = 4;
+var TOPE_VIMEUS = 2e3;
+var listas = {};
+var pidiendo = {};
+async function bajarLista(clase) {
+  try {
+    const raw = await sendMessage("request", JSON.stringify([
+      `https://vixsrc.to/api/list/${clase}/`,
+      { method: "get", headers: { Referer: "https://vixsrc.to/" } }
+    ]));
+    const nums = [];
+    const re = /"tmdb_id":(\d+)/g;
+    let m;
+    while (m = re.exec(raw || "")) nums.push(parseInt(m[1], 10));
+    if (nums.length < 100) return null;
+    const ids = Int32Array.from(nums).sort();
+    return { ids, vence: Date.now() + VIDA_MS };
+  } catch (e) {
+    console.log(`[inkapelis] no se pudo bajar la lista de VixSrc (${clase}): ${e}`);
+    return null;
+  }
+}
+async function listaDe(clase) {
+  const l = listas[clase];
+  if (l && l.vence > Date.now()) return l;
+  if (!pidiendo[clase]) {
+    pidiendo[clase] = bajarLista(clase).then((nueva) => {
+      var _a;
+      delete pidiendo[clase];
+      if (nueva) listas[clase] = nueva;
+      return (_a = nueva != null ? nueva : listas[clase]) != null ? _a : null;
+    });
+  }
+  return pidiendo[clase];
+}
+function contiene(ids, id) {
+  let lo = 0;
+  let hi = ids.length - 1;
+  while (lo <= hi) {
+    const mid = lo + hi >> 1;
+    if (ids[mid] === id) return true;
+    if (ids[mid] < id) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return false;
+}
+var enVimeus = /* @__PURE__ */ new Map();
+async function vimeusTiene(clase, id) {
+  const clave = `${clase}:${id}`;
+  const guardado = enVimeus.get(clave);
+  if (guardado && guardado.vence > Date.now()) return guardado.tiene;
+  const tiene = (await enlacesDe(id, clase === "tv" ? 1 : void 0, clase === "tv" ? 1 : void 0).catch(() => [])).length > 0;
+  if (enVimeus.size >= TOPE_VIMEUS) {
+    const ahora = Date.now();
+    for (const [k, v] of enVimeus) if (v.vence <= ahora) enVimeus.delete(k);
+    if (enVimeus.size >= TOPE_VIMEUS) {
+      const viejo = enVimeus.keys().next().value;
+      if (viejo !== void 0) enVimeus.delete(viejo);
+    }
+  }
+  enVimeus.set(clave, { tiene, vence: Date.now() + VIDA_MS });
+  return tiene;
+}
+async function conVideo(items) {
+  if (!items.length) return items;
+  const [pelis, series] = await Promise.all([listaDe("movie"), listaDe("tv")]);
+  const queda = new Array(items.length).fill(false);
+  const preguntar = [];
+  items.forEach((it, i) => {
+    const ref = referenciaDe(it.url);
+    const lista = ref.clase === "tv" ? series : pelis;
+    if (!ref.id) return;
+    if (lista && contiene(lista.ids, ref.id)) queda[i] = true;
+    else preguntar.push(i);
+  });
+  for (let k = 0; k < preguntar.length; k += A_LA_VEZ) {
+    await Promise.all(preguntar.slice(k, k + A_LA_VEZ).map(async (i) => {
+      const ref = referenciaDe(items[i].url);
+      if (ref.id) queda[i] = await vimeusTiene(ref.clase, ref.id);
+    }));
+  }
+  return items.filter((_, i) => queda[i]);
+}
+
+// extensions/inkapelis/catalogo.ts
+var GENEROS = [
+  { slug: "accion", nombre: "Acci\xF3n", peli: 28, serie: 10759 },
+  { slug: "aventura", nombre: "Aventura", peli: 12, serie: 10759 },
+  { slug: "animacion", nombre: "Animaci\xF3n", peli: 16, serie: 16 },
+  { slug: "comedia", nombre: "Comedia", peli: 35, serie: 35 },
+  { slug: "crimen", nombre: "Crimen", peli: 80, serie: 80 },
+  { slug: "drama", nombre: "Drama", peli: 18, serie: 18 },
+  { slug: "familiar", nombre: "Familiar", peli: 10751, serie: 10751 },
+  { slug: "fantasia", nombre: "Fantas\xEDa", peli: 14, serie: 10765 },
+  { slug: "historia", nombre: "Historia", peli: 36 },
+  { slug: "terror", nombre: "Terror", peli: 27 },
+  { slug: "musica", nombre: "M\xFAsica", peli: 10402 },
+  { slug: "misterio", nombre: "Misterio", peli: 9648, serie: 9648 },
+  { slug: "romance", nombre: "Romance", peli: 10749 },
+  { slug: "ciencia-ficcion", nombre: "Ciencia Ficci\xF3n", peli: 878, serie: 10765 },
+  { slug: "pelicula-tv", nombre: "Pel\xEDcula de TV", peli: 10770 },
+  { slug: "suspense", nombre: "Suspense", peli: 53 },
+  { slug: "guerra", nombre: "Guerra", peli: 10752, serie: 10768 },
+  { slug: "western", nombre: "Western", peli: 37, serie: 37 }
+];
+var SIN_SERIES = "without_genres=10763,10767";
+function leerFiltro(filter) {
+  var _a, _b, _c;
+  const tipo = (_a = filter == null ? void 0 : filter.tipo) == null ? void 0 : _a[0];
+  const orden = (_b = filter == null ? void 0 : filter.orden) == null ? void 0 : _b[0];
+  const genero = (_c = filter == null ? void 0 : filter.genero) == null ? void 0 : _c[0];
+  return {
+    clase: tipo === "movie" || tipo === "tv" ? tipo : void 0,
+    orden: orden === "populares" || orden === "valoradas" ? orden : "recientes",
+    genero: GENEROS.find((g) => g.slug === genero)
+  };
+}
+function filtros() {
+  const generos = { "": "Todos" };
+  for (const g of GENEROS) generos[g.slug] = g.nombre;
+  return {
+    tipo: {
+      title: "Tipo",
+      options: { "": "Todos", movie: "Pel\xEDculas", tv: "Series" },
+      default: "",
+      min: 1,
+      max: 1
+    },
+    orden: {
+      title: "Orden",
+      options: { recientes: "\xDAltimas", populares: "Populares", valoradas: "Mejor valoradas" },
+      default: "recientes",
+      min: 1,
+      max: 1
+    },
+    genero: { title: "G\xE9nero", options: generos, default: "", min: 1, max: 1 }
+  };
+}
+function pedidoDe(clase, f) {
+  if (f.pedido) return f.pedido;
+  if (f.genero) {
+    const id = clase === "movie" ? f.genero.peli : f.genero.serie;
+    if (!id) return null;
+    const orden = f.orden === "valoradas" ? "vote_average.desc&vote_count.gte=300" : f.orden === "recientes" ? (clase === "movie" ? "primary_release_date.desc" : "first_air_date.desc") + "&vote_count.gte=20" : "popularity.desc";
+    return {
+      ruta: `/discover/${clase}`,
+      params: `with_genres=${id}&sort_by=${orden}${clase === "tv" ? "&" + SIN_SERIES : ""}`
+    };
+  }
+  if (clase === "movie") {
+    const ruta = f.orden === "populares" ? "/movie/popular" : f.orden === "valoradas" ? "/movie/top_rated" : "/movie/now_playing";
+    return { ruta, params: "" };
+  }
+  if (f.orden === "valoradas") return { ruta: "/tv/top_rated", params: "" };
+  return f.orden === "populares" ? { ruta: "/discover/tv", params: `sort_by=popularity.desc&${SIN_SERIES}` } : { ruta: "/tv/on_the_air", params: "" };
+}
+var PAGINAS_POR_PAGINA = { movie: 1, tv: 3 };
+async function listar(clase, page, f) {
+  const p = pedidoDe(clase, f);
+  const k = PAGINAS_POR_PAGINA[clase];
+  const primera = (page - 1) * k + 1;
+  if (!p || primera > ULTIMA_PAGINA) return [];
+  const numeros = [];
+  for (let n = primera; n < primera + k && n <= ULTIMA_PAGINA; n++) numeros.push(n);
+  const paginas = await Promise.all(numeros.map((n) => tmdb(p.ruta, `page=${n}${p.params ? "&" + p.params : ""}`).catch((e) => {
+    if (n === primera) throw e;
+    return { results: [] };
+  })));
+  const total = paginas[0].total_pages;
+  if (total && primera > total) return [];
+  const vistos = {};
+  const items = [];
+  for (const r of paginas) {
+    for (const i of r.results || []) {
+      if (vistos[i.id]) continue;
+      vistos[i.id] = true;
+      const it = itemDe(i, clase);
+      if (it) items.push(it);
+    }
+  }
+  return conVideo(items);
+}
+function intercalar(listas2) {
+  const mezcla = [];
+  const vistos = {};
+  const largo = Math.max(0, ...listas2.map((l) => l.length));
+  for (let i = 0; i < largo; i++) {
+    for (const l of listas2) {
+      const it = l[i];
+      if (it && !vistos[it.url]) {
+        vistos[it.url] = true;
+        mezcla.push(it);
+      }
+    }
+  }
+  return mezcla;
+}
+async function catalogo(page, filter) {
+  const f = leerFiltro(filter);
+  if (f.clase) return listar(f.clase, page, f);
+  const clases = ["movie", "tv"];
+  const listas2 = await Promise.all(
+    clases.map(
+      (c) => listar(c, page, f).catch((e) => {
+        console.log(`[inkapelis] no se pudo listar ${c}: ${e}`);
+        return [];
+      })
+    )
+  );
+  return intercalar(listas2);
+}
+var TOPS = {
+  tendencia: { ruta: "/trending/movie/week", params: "", clase: "movie" },
+  populares: { ruta: "/movie/popular", params: "", clase: "movie" },
+  imdb: { ruta: "/movie/top_rated", params: "", clase: "movie" },
+  series: { ruta: "/discover/tv", params: `sort_by=popularity.desc&${SIN_SERIES}`, clase: "tv" }
+};
+function filtrosTop() {
+  return {
+    lista: {
+      title: "Lista",
+      options: {
+        tendencia: "Pel\xEDculas en tendencia",
+        populares: "Pel\xEDculas populares",
+        imdb: "Top IMDb",
+        series: "Series populares"
+      },
+      default: "tendencia",
+      min: 1,
+      max: 1
+    }
+  };
+}
+async function listaTop(filter, page = 1) {
+  var _a;
+  const t = TOPS[((_a = filter == null ? void 0 : filter.lista) == null ? void 0 : _a[0]) || "tendencia"] || TOPS.tendencia;
+  return listar(t.clase, page, { orden: "populares", pedido: { ruta: t.ruta, params: t.params } });
+}
+async function buscar(texto, page, filter) {
+  if (page > ULTIMA_PAGINA) return [];
+  const f = leerFiltro(filter);
+  const q = `query=${encodeURIComponent(texto)}&page=${page}&include_adult=false`;
+  const r = f.clase ? await tmdb(`/search/${f.clase}`, q) : await tmdb("/search/multi", q);
+  if (r.total_pages && page > r.total_pages) return [];
+  let items = (r.results || []).map((i) => itemDe(i, f.clase)).filter((x) => !!x);
+  if (f.genero) {
+    const nombre = f.genero.nombre;
+    items = items.filter((i) => (i.tags || []).some((t) => t.indexOf(nombre) >= 0));
+  }
+  return conVideo(items);
+}
+
+// extensions/inkapelis/ficha.ts
+var POR_PEDIDO = 20;
+function hoy() {
+  return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+}
+function estadoDe(s) {
+  if (s === "Returning Series") return "ongoing";
+  if (s === "Ended" || s === "Canceled") return "completed";
+  if (s === "In Production" || s === "Planned" || s === "Post Production" || s === "Rumored") return "upcoming";
+  if (s === "Released") return "completed";
+  return void 0;
+}
+async function fichaPelicula(id) {
+  const p = await tmdb(`/movie/${id}`);
+  const extra = {};
+  if (p.original_title && p.original_title !== p.title) extra["T\xEDtulo original"] = p.original_title;
+  if (p.runtime) extra["Duraci\xF3n"] = `${Math.floor(p.runtime / 60)}h ${p.runtime % 60}m`;
+  const paises = (p.production_countries || []).map((c) => c.name);
+  if (paises.length) extra["Pa\xEDs"] = paises.join(", ");
+  return {
+    title: p.title,
+    cover: imagen(p.poster_path, "w500"),
+    description: p.overview || void 0,
+    episodes: [{
+      title: p.title,
+      url: verPeliculaUrl(p.title, p.id),
+      duration: p.runtime ? p.runtime * 60 : void 0,
+      airDate: p.release_date || void 0
+    }],
+    genres: (p.genres || []).map((g) => g.name),
+    status: estadoDe(p.status),
+    year: anioDe(p.release_date),
+    rating: puntaje(p.vote_average),
+    extra,
+    type: "bangumi",
+    adult: p.adult ? true : void 0
+  };
+}
+async function serieConTemporadas(id, numeros) {
+  const tramo = numeros.map((n) => `season/${n}`).join(",");
+  return tmdb(`/tv/${id}`, tramo ? `append_to_response=${encodeURIComponent(tramo)}` : "");
+}
+function episodiosDe(serie, t, limite) {
+  return (t.episodes || []).filter((e) => !e.air_date || e.air_date <= limite).sort((a, b) => a.episode_number - b.episode_number).map((e) => ({
+    title: `Episodio ${e.episode_number}`,
+    url: verEpisodioUrl(serie.name, serie.id, t.season_number, e.episode_number),
+    thumbnail: imagen(e.still_path, "w300"),
+    duration: e.runtime ? e.runtime * 60 : void 0,
+    airDate: e.air_date || void 0,
+    number: e.episode_number
+  }));
+}
+async function fichaSerie(id) {
+  var _a;
+  const primeras = Array.from({ length: POR_PEDIDO }, (_, i) => i);
+  const serie = await serieConTemporadas(id, primeras);
+  const numeros = (serie.seasons || []).map((s) => s.season_number);
+  const resto = numeros.filter((n) => primeras.indexOf(n) < 0);
+  const tramos = [];
+  for (let i = 0; i < resto.length; i += POR_PEDIDO) tramos.push(resto.slice(i, i + POR_PEDIDO));
+  const extras = await Promise.all(
+    tramos.map((t) => serieConTemporadas(id, t).catch((e) => {
+      console.log(`[inkapelis] temporadas ${t[0]}\u2013${t[t.length - 1]} sin cargar: ${e}`);
+      return {};
+    }))
+  );
+  const limite = hoy();
+  const porNumero = (n) => {
+    const clave = `season/${n}`;
+    const t = serie[clave] || extras.map((x) => x[clave]).find((x) => !!x);
+    return t && t.episodes ? t : void 0;
+  };
+  const orden = numeros.slice().sort((a, b) => a === 0 ? 1 : b === 0 ? -1 : a - b);
+  const seasons = [];
+  for (const n of orden) {
+    const t = porNumero(n);
+    if (!t) continue;
+    const episodes = episodiosDe(serie, t, limite);
+    if (!episodes.length) continue;
+    seasons.push({
+      title: n === 0 ? "Especiales" : `Temporada ${n}`,
+      episodes,
+      year: anioDe(t.air_date || void 0),
+      cover: imagen(t.poster_path, "w342")
+    });
+  }
+  const extra = {};
+  if (serie.original_name && serie.original_name !== serie.name) extra["T\xEDtulo original"] = serie.original_name;
+  if ((_a = serie.origin_country) == null ? void 0 : _a.length) extra["Pa\xEDs"] = serie.origin_country.join(", ");
+  return {
+    title: serie.name,
+    cover: imagen(serie.poster_path, "w500"),
+    description: serie.overview || void 0,
+    episodes: [],
+    seasons,
+    genres: (serie.genres || []).map((g) => g.name),
+    status: estadoDe(serie.status),
+    year: anioDe(serie.first_air_date),
+    rating: puntaje(serie.vote_average),
+    extra,
+    type: "bangumi",
+    adult: serie.adult ? true : void 0
+  };
+}
+async function ficha(ref) {
+  const id = await idDe(ref);
+  return ref.clase === "tv" ? fichaSerie(id) : fichaPelicula(id);
+}
+
 // extensions/inkapelis/servidores/vimeos/index.ts
 var VIDA_DEL_GUARD_MS = 10 * 60 * 1e3;
 var guards = /* @__PURE__ */ new Map();
@@ -706,7 +837,7 @@ async function resolver(pedida, referer) {
 // extensions/inkapelis/servidores/vixsrc.ts
 var HOST = "https://vixsrc.to";
 var CABECERAS = { Referer: `${HOST}/`, Origin: HOST };
-function direccionDe(id, temporada, episodio) {
+function direccionDe2(id, temporada, episodio) {
   return temporada && episodio ? `${HOST}/tv/${id}/${temporada}/${episodio}?lang=es` : `${HOST}/movie/${id}?lang=es`;
 }
 var NOMBRES = {
@@ -745,7 +876,7 @@ function audiosDe(lista) {
   }
   return out;
 }
-function idiomaDe(audios) {
+function idiomaDe2(audios) {
   const es = audios.find((a) => a === "Latino" || a === "Espa\xF1ol");
   if (es) return es;
   return audios.length ? audios.join("/") : "Original";
@@ -774,7 +905,7 @@ async function resolver2(url, _referer) {
   const lista = `${base}${base.indexOf("?") >= 0 ? "&" : "?"}token=${token}&expires=${expira}${fhd}&lang=es`;
   const m3u = await pedir(lista, `${HOST}/`, { Origin: HOST });
   if (!m3u || m3u.indexOf("#EXTM3U") < 0) return null;
-  return { url: lista, headers: CABECERAS, idioma: idiomaDe(audiosDe(m3u)) };
+  return { url: lista, headers: CABECERAS, idioma: idiomaDe2(audiosDe(m3u)) };
 }
 
 // extensions/inkapelis/servidores/index.ts
@@ -800,34 +931,6 @@ async function resolver3(url, referer) {
     console.log(`[inkapelis/${s.boton}] no se pudo resolver: ${e}`);
     return null;
   }
-}
-
-// extensions/inkapelis/servidores/vimeus.ts
-var CLAVE2 = "7yyCcYQdez9G3IH3w-hlRiCILnXaTMdlGI9KIg1ueIo";
-var COLA = `view_key=${CLAVE2}&minimal&font=v2&overlay=v2&splash=v2&autoplay=1`;
-function direccionDe2(id, temporada, episodio) {
-  return temporada && episodio ? `https://vimeus.net/e/serie?tmdb=${id}&se=${temporada}&ep=${episodio}&${COLA}` : `https://vimeus.net/e/movie?tmdb=${id}&${COLA}`;
-}
-function idiomaDe2(lang) {
-  const primero = (lang || "").split("-")[0].trim().toLowerCase();
-  if (primero.indexOf("lat") === 0) return "Latino";
-  if (primero.indexOf("cast") === 0 || primero.indexOf("esp") === 0) return "Castellano";
-  if (primero.indexOf("sub") === 0) return "Subtitulado";
-  if (primero.indexOf("ing") === 0 || primero.indexOf("eng") === 0) return "Ingl\xE9s";
-  return primero ? primero.charAt(0).toUpperCase() + primero.slice(1) : "Latino";
-}
-async function enlacesDe(id, temporada, episodio) {
-  const html = await pedir(direccionDe2(id, temporada, episodio), "https://inkapelis.cyou/");
-  if (!html) return [];
-  const m = /<script[^>]*id="data"[^>]*>([\s\S]*?)<\/script>/.exec(html);
-  if (!m) return [];
-  let datos;
-  try {
-    datos = JSON.parse(m[1].trim());
-  } catch (e) {
-    return [];
-  }
-  return (datos.embeds || []).filter((e) => !!e.url).map((e) => ({ url: e.url, idioma: idiomaDe2(e.lang) }));
 }
 
 // extensions/inkapelis/reproduccion.ts
@@ -858,19 +961,19 @@ async function reproducir(url) {
     return { streams: [], reason: "sin_servidores" };
   }
   const id = await idDe(ref);
-  const listas = await Promise.all([
+  const listas2 = await Promise.all([
     enlacesDe(id, ref.temporada, ref.episodio).catch(() => []),
     // VixSrc no tiene lista: hay uno por título, o ninguno (lo dice al resolver).
-    Promise.resolve([{ url: direccionDe(id, ref.temporada, ref.episodio), idioma: "Original" }])
+    Promise.resolve([{ url: direccionDe2(id, ref.temporada, ref.episodio), idioma: "Original" }])
   ]);
   const vistos = {};
   const enlaces = [];
-  for (const e of [].concat(...listas)) {
+  for (const e of [].concat(...listas2)) {
     if (vistos[e.url] || !servidorDe(e.url)) continue;
     vistos[e.url] = true;
     enlaces.push(e);
   }
-  const total = listas.reduce((a, l) => a + l.length, 0);
+  const total = listas2.reduce((a, l) => a + l.length, 0);
   console.log(`[inkapelis] TMDB ${id}${ref.temporada ? ` ${ref.temporada}x${ref.episodio}` : ""}: ${total} enlaces, ${enlaces.length} propios`);
   if (!enlaces.length) {
     return { streams: [], reason: total ? "servidores_no_disponibles" : "sin_servidores" };
