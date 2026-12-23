@@ -9,8 +9,6 @@ declare function sendMessage(channel: string, data: string): Promise<string>;
 export interface ServidorResuelto {
   url: string;
   headers?: Record<string, string>;
-  /** El audio real, cuando el servidor lo dice (pisa el de la lista). */
-  idioma?: string;
 }
 
 // ─── Pedidos ─────────────────────────────────────────────────────────────────
@@ -100,16 +98,12 @@ function comoRespuesta(crudo: string): Respuesta {
  *
  * Las cookies no se tocan acá: la app guarda por extensión las que dejó el GET
  * anterior y las reenvía sola.
- *
- * Con `json`, se manda ese objeto en vez de `cuerpo` (y quien llame pone el
- * `Content-Type: application/json`): así lo pide PlayLatinSRC.
  */
 export async function enviar(
   url: string,
   referer: string,
   cuerpo: string,
   headers?: Record<string, string>,
-  json?: object,
 ): Promise<Respuesta | null> {
   const host = hostDe(url);
   try {
@@ -127,7 +121,7 @@ export async function enviar(
             Referer: referer,
             ...headers,
           },
-          data: json ?? cuerpo,
+          data: cuerpo,
           devolverCabeceras: true,
         },
       ]),

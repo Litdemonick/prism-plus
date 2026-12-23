@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.4
+// @version      1.0.5
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -68,7 +68,7 @@ function comoRespuesta(crudo) {
   }
   return { body: crudo, headers: {} };
 }
-async function enviar(url, referer, cuerpo, headers, json) {
+async function enviar(url, referer, cuerpo, headers) {
   var _a;
   const host = hostDe(url);
   try {
@@ -85,7 +85,7 @@ async function enviar(url, referer, cuerpo, headers, json) {
           }, host ? { Origin: `https://${host}` } : {}), {
             Referer: referer
           }), headers),
-          data: json != null ? json : cuerpo,
+          data: cuerpo,
           devolverCabeceras: true
         }
       ])
@@ -384,50 +384,6 @@ function itemDe(i, claseFija) {
 var VIDA_MS = 6 * 60 * 60 * 1e3;
 var A_LA_VEZ = 4;
 var TOPE_VIMEUS = 2e3;
-var listas = {};
-var pidiendo = {};
-async function bajarLista(clase) {
-  try {
-    const raw = await sendMessage("request", JSON.stringify([
-      `https://vixsrc.to/api/list/${clase}/`,
-      { method: "get", headers: { Referer: "https://vixsrc.to/" } }
-    ]));
-    const nums = [];
-    const re = /"tmdb_id":(\d+)/g;
-    let m;
-    while (m = re.exec(raw || "")) nums.push(parseInt(m[1], 10));
-    if (nums.length < 100) return null;
-    const ids = Int32Array.from(nums).sort();
-    return { ids, vence: Date.now() + VIDA_MS };
-  } catch (e) {
-    console.log(`[inkapelis] no se pudo bajar la lista de VixSrc (${clase}): ${e}`);
-    return null;
-  }
-}
-async function listaDe(clase) {
-  const l = listas[clase];
-  if (l && l.vence > Date.now()) return l;
-  if (!pidiendo[clase]) {
-    pidiendo[clase] = bajarLista(clase).then((nueva) => {
-      var _a;
-      delete pidiendo[clase];
-      if (nueva) listas[clase] = nueva;
-      return (_a = nueva != null ? nueva : listas[clase]) != null ? _a : null;
-    });
-  }
-  return pidiendo[clase];
-}
-function contiene(ids, id) {
-  let lo = 0;
-  let hi = ids.length - 1;
-  while (lo <= hi) {
-    const mid = lo + hi >> 1;
-    if (ids[mid] === id) return true;
-    if (ids[mid] < id) lo = mid + 1;
-    else hi = mid - 1;
-  }
-  return false;
-}
 var enVimeus = /* @__PURE__ */ new Map();
 async function vimeusTiene(clase, id) {
   const clave = `${clase}:${id}`;
@@ -446,21 +402,11 @@ async function vimeusTiene(clase, id) {
   return tiene;
 }
 async function conVideo(items) {
-  if (!items.length) return items;
-  const [pelis, series] = await Promise.all([listaDe("movie"), listaDe("tv")]);
   const queda = new Array(items.length).fill(false);
-  const preguntar = [];
-  items.forEach((it, i) => {
-    const ref = referenciaDe(it.url);
-    const lista = ref.clase === "tv" ? series : pelis;
-    if (!ref.id) return;
-    if (lista && contiene(lista.ids, ref.id)) queda[i] = true;
-    else preguntar.push(i);
-  });
-  for (let k = 0; k < preguntar.length; k += A_LA_VEZ) {
-    await Promise.all(preguntar.slice(k, k + A_LA_VEZ).map(async (i) => {
-      const ref = referenciaDe(items[i].url);
-      if (ref.id) queda[i] = await vimeusTiene(ref.clase, ref.id);
+  for (let k = 0; k < items.length; k += A_LA_VEZ) {
+    await Promise.all(items.slice(k, k + A_LA_VEZ).map(async (it, j) => {
+      const ref = referenciaDe(it.url);
+      if (ref.id) queda[k + j] = await vimeusTiene(ref.clase, ref.id);
     }));
   }
   return items.filter((_, i) => queda[i]);
@@ -564,12 +510,12 @@ async function listar(clase, page, f) {
   }
   return conVideo(items);
 }
-function intercalar(listas2) {
+function intercalar(listas) {
   const mezcla = [];
   const vistos = {};
-  const largo = Math.max(0, ...listas2.map((l) => l.length));
+  const largo = Math.max(0, ...listas.map((l) => l.length));
   for (let i = 0; i < largo; i++) {
-    for (const l of listas2) {
+    for (const l of listas) {
       const it = l[i];
       if (it && !vistos[it.url]) {
         vistos[it.url] = true;
@@ -583,7 +529,7 @@ async function catalogo(page, filter) {
   const f = leerFiltro(filter);
   if (f.clase) return listar(f.clase, page, f);
   const clases = ["movie", "tv"];
-  const listas2 = await Promise.all(
+  const listas = await Promise.all(
     clases.map(
       (c) => listar(c, page, f).catch((e) => {
         console.log(`[inkapelis] no se pudo listar ${c}: ${e}`);
@@ -591,7 +537,7 @@ async function catalogo(page, filter) {
       })
     )
   );
-  return intercalar(listas2);
+  return intercalar(listas);
 }
 var TOPS = {
   tendencia: { ruta: "/trending/movie/week", params: "", clase: "movie" },
@@ -743,27 +689,6 @@ async function ficha(ref) {
   return ref.clase === "tv" ? fichaSerie(id) : fichaPelicula(id);
 }
 
-// extensions/inkapelis/servidores/dropload.ts
-async function resolver(url, referer) {
-  const html = await pedir(url, referer);
-  if (!html) return null;
-  const host = hostDe(url);
-  return buscarDireccion(html, host ? { Referer: `https://${host}/` } : void 0);
-}
-
-// extensions/inkapelis/servidores/mixdrop.ts
-async function resolver2(url, referer) {
-  var _a;
-  const html = await pedir(url, referer);
-  if (!html) return null;
-  const destino = (_a = /MDCore\.wurl\s*=\s*["']([^"']+)["']/.exec(desempaquetarTodo(html))) == null ? void 0 : _a[1];
-  if (!destino) return null;
-  return {
-    url: destino.indexOf("http") === 0 ? destino : `https:${destino}`,
-    headers: { "User-Agent": UA_NAVEGADOR, Referer: "https://mixdrop.top/" }
-  };
-}
-
 // extensions/inkapelis/servidores/vimeos/index.ts
 var VIDA_DEL_GUARD_MS = 10 * 60 * 1e3;
 var guards = /* @__PURE__ */ new Map();
@@ -817,7 +742,7 @@ function anotarEmbed(master, embed) {
   }
   embedDeArchivo.set(fr, embed);
 }
-async function resolver3(pedida, referer) {
+async function resolver(pedida, referer) {
   var _a, _b, _c, _d, _e;
   const url = (_a = embedDeResuelta(pedida)) != null ? _a : pedida;
   const host = hostDe(url);
@@ -855,88 +780,9 @@ async function resolver3(pedida, referer) {
   };
 }
 
-// extensions/inkapelis/servidores/vixsrc.ts
-var HOST = "https://vixsrc.to";
-var CABECERAS = { Referer: `${HOST}/`, Origin: HOST };
-function direccionDe2(id, temporada, episodio) {
-  return temporada && episodio ? `${HOST}/tv/${id}/${temporada}/${episodio}?lang=es` : `${HOST}/movie/${id}?lang=es`;
-}
-var NOMBRES = {
-  spa: "Espa\xF1ol",
-  es: "Espa\xF1ol",
-  lat: "Latino",
-  eng: "Ingl\xE9s",
-  en: "Ingl\xE9s",
-  ita: "Italiano",
-  it: "Italiano",
-  jpn: "Japon\xE9s",
-  ja: "Japon\xE9s",
-  kor: "Coreano",
-  ko: "Coreano",
-  fre: "Franc\xE9s",
-  fra: "Franc\xE9s",
-  fr: "Franc\xE9s",
-  ger: "Alem\xE1n",
-  deu: "Alem\xE1n",
-  de: "Alem\xE1n",
-  por: "Portugu\xE9s",
-  pt: "Portugu\xE9s",
-  chi: "Chino",
-  zho: "Chino",
-  zh: "Chino",
-  hin: "Hindi",
-  hi: "Hindi"
-};
-function audiosDe(lista) {
-  const out = [];
-  const re = /#EXT-X-MEDIA:TYPE=AUDIO[^\n]*LANGUAGE="([^"]+)"/g;
-  let m;
-  while (m = re.exec(lista)) {
-    const n = NOMBRES[m[1].toLowerCase()] || m[1];
-    if (out.indexOf(n) < 0) out.push(n);
-  }
-  return out;
-}
-function idiomaDe2(audios) {
-  const es = audios.find((a) => a === "Latino" || a === "Espa\xF1ol");
-  if (es) return es;
-  return audios.length ? audios.join("/") : "Original";
-}
-async function resolver4(url, _referer) {
-  var _a, _b, _c;
-  if (url.indexOf("/playlist/") >= 0) return { url, headers: CABECERAS };
-  const m = /vixsrc\.to\/(movie\/\d+|tv\/\d+\/\d+\/\d+)/.exec(url);
-  if (!m) return null;
-  const api = await pedir(`${HOST}/api/${m[1]}?lang=es`, url);
-  let src;
-  try {
-    src = api ? JSON.parse(api).src : void 0;
-  } catch (e) {
-    src = void 0;
-  }
-  if (!src) return null;
-  const html = await pedir(`${HOST}${src}`, url);
-  if (!html) return null;
-  const tramo = html.slice(html.indexOf("window.masterPlaylist"));
-  const token = (_a = /'token':\s*'([^']+)'/.exec(tramo)) == null ? void 0 : _a[1];
-  const expira = (_b = /'expires':\s*'(\d+)'/.exec(tramo)) == null ? void 0 : _b[1];
-  const base = (_c = /url:\s*'([^']+)'/.exec(tramo)) == null ? void 0 : _c[1];
-  if (!token || !expira || !base) return null;
-  const fhd = /window\.canPlayFHD\s*=\s*true/.test(html) ? "&h=1" : "";
-  const lista = `${base}${base.indexOf("?") >= 0 ? "&" : "?"}token=${token}&expires=${expira}${fhd}&lang=es`;
-  const m3u = await pedir(lista, `${HOST}/`, { Origin: HOST });
-  if (!m3u || m3u.indexOf("#EXTM3U") < 0) return null;
-  return { url: lista, headers: CABECERAS, idioma: idiomaDe2(audiosDe(m3u)) };
-}
-
 // extensions/inkapelis/servidores/index.ts
 var SERVIDORES = [
-  { boton: "Vimeos", hosts: ["vimeos"], resolver: resolver3 },
-  { boton: "Dropload", hosts: ["dr0pstream", "dropload"], resolver },
-  { boton: "MixDrop", hosts: ["mxdrop", "mixdrop"], resolver: resolver2 },
-  { boton: "SuperVideo", hosts: ["superplayer", "supervideo"], resolver },
-  // Último: casi siempre italiano/inglés, y a veces tarda en dar el vídeo.
-  { boton: "VixSrc", hosts: ["vixsrc"], resolver: resolver4 }
+  { boton: "Vimeos", hosts: ["vimeos"], resolver }
 ];
 function servidorDe(url) {
   const u = url.toLowerCase();
@@ -947,7 +793,7 @@ function servidorDe(url) {
   }
   return null;
 }
-async function resolver5(url, referer) {
+async function resolver2(url, referer) {
   const s = servidorDe(url);
   if (!s) return null;
   try {
@@ -958,131 +804,53 @@ async function resolver5(url, referer) {
   }
 }
 
-// extensions/inkapelis/servidores/playlatinsrc.ts
-var BASE2 = "https://playlatinsrc.co";
-function idiomaDe3(version) {
-  const v = (version || "").toLowerCase();
-  if (v.indexOf("lat") === 0) return "Latino";
-  if (v.indexOf("cast") === 0 || v.indexOf("esp") === 0) return "Castellano";
-  if (v.indexOf("sub") === 0) return "Subtitulado";
-  return v ? v.charAt(0).toUpperCase() + v.slice(1) : "Latino";
-}
-async function enlacesDe2(id) {
-  var _a;
-  const pagina = `${BASE2}/movie/${id}`;
-  const html = await pedir(pagina, "https://inkapelis.cyou/");
-  if (!html) return [];
-  const cuerpo = (_a = /body:\s*JSON\.stringify\(\s*\{([^}]*)\}\s*\)/.exec(html)) == null ? void 0 : _a[1];
-  if (!cuerpo) return [];
-  const campo = (k) => {
-    var _a2;
-    return (_a2 = new RegExp(`${k}\\s*:\\s*["']([^"']+)["']`).exec(cuerpo)) == null ? void 0 : _a2[1];
-  };
-  const tipo = campo("type");
-  const tt = campo("id");
-  const token = campo("token");
-  if (!tipo || !tt || !token) return [];
-  const r = await enviar(`${BASE2}/api/embed-links`, pagina, "", {
-    "Content-Type": "application/json"
-  }, { type: tipo, id: tt, token });
-  if (!r) return [];
-  let datos;
-  try {
-    datos = JSON.parse(r.body);
-  } catch (e) {
-    return [];
-  }
-  return (datos.sources || []).filter((s) => !!s.url).map((s) => ({ url: s.url, idioma: idiomaDe3(s.version) }));
-}
-
 // extensions/inkapelis/reproduccion.ts
 var ORDEN_IDIOMA = ["Latino", "Castellano", "Subtitulado"];
 function ordenIdioma(i) {
   const n = ORDEN_IDIOMA.indexOf(i);
   return n < 0 ? ORDEN_IDIOMA.length : n;
 }
-function ordenServidor(url) {
-  const s = servidorDe(url);
-  return s ? SERVIDORES.indexOf(s) : SERVIDORES.length;
-}
-var embedDeArchivo2 = /* @__PURE__ */ new Map();
-var TOPE_DE_ARCHIVOS = 300;
-function archivoDe(url) {
-  return url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
-}
-function anotarArchivo(resuelta, embed) {
-  const clave = archivoDe(resuelta);
-  embedDeArchivo2.delete(clave);
-  embedDeArchivo2.set(clave, embed);
-  if (embedDeArchivo2.size > TOPE_DE_ARCHIVOS) {
-    const vieja = embedDeArchivo2.keys().next().value;
-    if (vieja !== void 0) embedDeArchivo2.delete(vieja);
-  }
-}
-function embedPropio(url) {
-  const anotado = embedDeArchivo2.get(archivoDe(url));
-  if (anotado) return anotado;
-  const drop = /dropcdn\.[a-z]+\/hls2\/[^/]+\/[^/]+\/([a-z0-9]{8,})_[a-z]\//i.exec(url);
-  if (drop) return `https://dr0pstream.com/e/${drop[1]}`;
-  const mix = /mxcontent\.[a-z]+\/v2\/([a-z0-9]{8,})\.mp4/i.exec(url);
-  if (mix) return `https://mxdrop.to/e/${mix[1]}`;
-  return null;
-}
 function volverAResolver(url) {
-  return embedDeResuelta(url) !== null || embedPropio(url) !== null;
+  return embedDeResuelta(url) !== null;
 }
 async function uno(url, referer) {
-  const r = await resolver5(url, referer);
-  return r ? { stream: { url: r.url, headers: r.headers, nativo: true }, idioma: r.idioma } : null;
+  const r = await resolver2(url, referer);
+  return r ? { url: r.url, headers: r.headers, nativo: true } : null;
 }
 async function reproducir(url) {
-  const embed = embedDeResuelta(url) || embedPropio(url) || (servidorDe(url) ? url : null);
+  const embed = embedDeResuelta(url) || (servidorDe(url) ? url : null);
   if (embed) {
     const s = await uno(embed, "https://inkapelis.cyou/");
-    return s ? { streams: [s.stream] } : { streams: [], reason: "servidores_no_disponibles" };
+    return s ? { streams: [s] } : { streams: [], reason: "servidores_no_disponibles" };
   }
   const ref = referenciaDe(url);
   if (ref.clase === "tv" && !(ref.temporada && ref.episodio)) {
     return { streams: [], reason: "sin_servidores" };
   }
   const id = await idDe(ref);
-  const listas2 = await Promise.all([
-    enlacesDe(id, ref.temporada, ref.episodio).catch(() => []),
-    // VixSrc no tiene lista: hay uno por título, o ninguno (lo dice al resolver).
-    Promise.resolve([{ url: direccionDe2(id, ref.temporada, ref.episodio), idioma: "Original" }]),
-    // PlayLatinSRC, solo con películas (con series da otro título).
-    ref.clase === "tv" ? Promise.resolve([]) : enlacesDe2(id).catch(() => [])
-  ]);
+  const lista = await enlacesDe(id, ref.temporada, ref.episodio).catch(() => []);
   const vistos = {};
   const enlaces = [];
-  for (const e of [].concat(...listas2)) {
+  for (const e of lista) {
     if (vistos[e.url] || !servidorDe(e.url)) continue;
     vistos[e.url] = true;
     enlaces.push(e);
   }
-  const total = listas2.reduce((a, l) => a + l.length, 0);
-  console.log(`[inkapelis] TMDB ${id}${ref.temporada ? ` ${ref.temporada}x${ref.episodio}` : ""}: ${total} enlaces, ${enlaces.length} propios`);
+  console.log(`[inkapelis] TMDB ${id}${ref.temporada ? ` ${ref.temporada}x${ref.episodio}` : ""}: ${lista.length} enlaces, ${enlaces.length} propios`);
   if (!enlaces.length) {
-    return { streams: [], reason: total ? "servidores_no_disponibles" : "sin_servidores" };
+    return { streams: [], reason: lista.length ? "servidores_no_disponibles" : "sin_servidores" };
   }
-  enlaces.sort((a, b) => ordenIdioma(a.idioma) - ordenIdioma(b.idioma) || ordenServidor(a.url) - ordenServidor(b.url));
+  enlaces.sort((a, b) => ordenIdioma(a.idioma) - ordenIdioma(b.idioma));
   const resueltos = await Promise.all(
     enlaces.map((e) => uno(e.url, "https://inkapelis.cyou/").catch(() => null))
   );
   const usados = {};
   const streams = [];
-  const archivos = {};
   resueltos.forEach((r, i) => {
-    var _a, _b;
     if (!r) return;
-    const e = enlaces[i];
-    if (servidorDe(e.url) !== servidorDe(r.stream.url)) anotarArchivo(r.stream.url, e.url);
-    const archivo = archivoDe(r.stream.url);
-    if (archivos[archivo]) return;
-    archivos[archivo] = true;
-    const base = `${(_b = (_a = servidorDe(e.url)) == null ? void 0 : _a.boton) != null ? _b : "Servidor"} \xB7 ${r.idioma || e.idioma}`;
+    const base = `Vimeos \xB7 ${enlaces[i].idioma}`;
     usados[base] = (usados[base] || 0) + 1;
-    streams.push(__spreadProps(__spreadValues({}, r.stream), { quality: usados[base] > 1 ? `${base} ${usados[base]}` : base }));
+    streams.push(__spreadProps(__spreadValues({}, r), { quality: usados[base] > 1 ? `${base} ${usados[base]}` : base }));
   });
   if (!streams.length) return { streams: [], reason: "servidores_no_disponibles" };
   return { streams };

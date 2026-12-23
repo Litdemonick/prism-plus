@@ -1,30 +1,23 @@
 // ─── InkaPelis · servidores ─────────────────────────────────────────────────
 //
 // El sitio ofrece seis reproductores (su `/js/config.js`), todos por número de
-// TMDB. Acá solo entran los que reproducen en la app, medidos bajando vídeo de
-// verdad. Estado al 2026-12-23:
+// TMDB. Desde la 1.0.5 queda UNO solo: Vimeos (la lista la da Vimeus), que es
+// el que anda entero en la app —en línea, al cambiar de calidad y de minuto, y
+// en descargas—. Decisión del 2026-12-23, tras probarlos todos en la app:
 //
-//   Vimeus (vimeus.net)        ⚡ lista de enlaces a vimeos.net — hecho
-//   VixSrc (vixsrc.to)         ⚡ hecho; audio italiano/inglés, va último
-//   PlayLatinSRC               ⚡ solo películas: lista de enlaces a
-//                                Dropload, SuperVideo y MixDrop (hechos) y
-//                                DoodStream (✗: corta la conexión en el
-//                                saludo TLS, ni la página se puede pedir)
-//   VsEmbed / VidSrc.sh        ✗ no: las direcciones vienen cifradas con
-//                                ChaCha20 y una clave que cambia cada 5 min,
-//                                que se descifra con un WebAssembly que también
-//                                rota (`vsdec.js`). El motor de la app no corre
-//                                WebAssembly y es una protección hecha a
-//                                propósito: no se esquiva.
-//   CineSrc (cinesrc.st)       ✗ no: antes del vídeo exige una cadena de retos
-//                                (`/api/c/bootstrap` → `issue` → `stage2`) con
-//                                un `challenge` que calcula su `donut.js`. Es una
-//                                verificación anti-robots: no se esquiva.
+//   Vimeus → Vimeos          ⚡ se queda
+//   VixSrc                   fuera (1.0.0–1.0.4): audio casi siempre italiano
+//                              o inglés, a veces 20–30 s para arrancar.
+//   PlayLatinSRC → Dropload, fuera (1.0.3–1.0.4): solo películas, y la firma
+//     SuperVideo, MixDrop      va atada al navegador y al idioma con que se
+//                              pidió la página (403 con cualquier otro).
+//   DoodStream               nunca: corta la conexión en el saludo TLS.
+//   VsEmbed / VidSrc.sh      nunca: direcciones cifradas con ChaCha20 y una
+//                              clave que se calcula con un WebAssembly que
+//                              rota cada 5 min. Protección a propósito.
+//   CineSrc                  nunca: reto anti-robots (`donut.js`).
 import { type ServidorResuelto } from './comun';
-import * as dropload from './dropload';
-import * as mixdrop from './mixdrop';
 import * as vimeos from './vimeos';
-import * as vixsrc from './vixsrc';
 
 export { type ServidorResuelto } from './comun';
 
@@ -39,11 +32,6 @@ export interface Servidor {
 /** En orden: el primero es el que la app abre sola. */
 export const SERVIDORES: Servidor[] = [
   { boton: 'Vimeos', hosts: ['vimeos'], resolver: vimeos.resolver },
-  { boton: 'Dropload', hosts: ['dr0pstream', 'dropload'], resolver: dropload.resolver },
-  { boton: 'MixDrop', hosts: ['mxdrop', 'mixdrop'], resolver: mixdrop.resolver },
-  { boton: 'SuperVideo', hosts: ['superplayer', 'supervideo'], resolver: dropload.resolver },
-  // Último: casi siempre italiano/inglés, y a veces tarda en dar el vídeo.
-  { boton: 'VixSrc', hosts: ['vixsrc'], resolver: vixsrc.resolver },
 ];
 
 /** El servidor al que pertenece una dirección, si se lo reconoce. */
