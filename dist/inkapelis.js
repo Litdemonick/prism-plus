@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.3
+// @version      1.0.4
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -1005,15 +1005,38 @@ function ordenServidor(url) {
   const s = servidorDe(url);
   return s ? SERVIDORES.indexOf(s) : SERVIDORES.length;
 }
+var embedDeArchivo2 = /* @__PURE__ */ new Map();
+var TOPE_DE_ARCHIVOS = 300;
+function archivoDe(url) {
+  return url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
+}
+function anotarArchivo(resuelta, embed) {
+  const clave = archivoDe(resuelta);
+  embedDeArchivo2.delete(clave);
+  embedDeArchivo2.set(clave, embed);
+  if (embedDeArchivo2.size > TOPE_DE_ARCHIVOS) {
+    const vieja = embedDeArchivo2.keys().next().value;
+    if (vieja !== void 0) embedDeArchivo2.delete(vieja);
+  }
+}
+function embedPropio(url) {
+  const anotado = embedDeArchivo2.get(archivoDe(url));
+  if (anotado) return anotado;
+  const drop = /dropcdn\.[a-z]+\/hls2\/[^/]+\/[^/]+\/([a-z0-9]{8,})_[a-z]\//i.exec(url);
+  if (drop) return `https://dr0pstream.com/e/${drop[1]}`;
+  const mix = /mxcontent\.[a-z]+\/v2\/([a-z0-9]{8,})\.mp4/i.exec(url);
+  if (mix) return `https://mxdrop.to/e/${mix[1]}`;
+  return null;
+}
 function volverAResolver(url) {
-  return embedDeResuelta(url) !== null;
+  return embedDeResuelta(url) !== null || embedPropio(url) !== null;
 }
 async function uno(url, referer) {
   const r = await resolver5(url, referer);
   return r ? { stream: { url: r.url, headers: r.headers, nativo: true }, idioma: r.idioma } : null;
 }
 async function reproducir(url) {
-  const embed = embedDeResuelta(url) || (servidorDe(url) ? url : null);
+  const embed = embedDeResuelta(url) || embedPropio(url) || (servidorDe(url) ? url : null);
   if (embed) {
     const s = await uno(embed, "https://inkapelis.cyou/");
     return s ? { streams: [s.stream] } : { streams: [], reason: "servidores_no_disponibles" };
@@ -1052,10 +1075,11 @@ async function reproducir(url) {
   resueltos.forEach((r, i) => {
     var _a, _b;
     if (!r) return;
-    const archivo = r.stream.url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
+    const e = enlaces[i];
+    if (servidorDe(e.url) !== servidorDe(r.stream.url)) anotarArchivo(r.stream.url, e.url);
+    const archivo = archivoDe(r.stream.url);
     if (archivos[archivo]) return;
     archivos[archivo] = true;
-    const e = enlaces[i];
     const base = `${(_b = (_a = servidorDe(e.url)) == null ? void 0 : _a.boton) != null ? _b : "Servidor"} \xB7 ${r.idioma || e.idioma}`;
     usados[base] = (usados[base] || 0) + 1;
     streams.push(__spreadProps(__spreadValues({}, r.stream), { quality: usados[base] > 1 ? `${base} ${usados[base]}` : base }));

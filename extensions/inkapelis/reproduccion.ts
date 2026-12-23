@@ -24,12 +24,57 @@ function ordenServidor(url: string): number {
   return s ? SERVIDORES.indexOf(s) : SERVIDORES.length;
 }
 
+// ─── Direcciones resueltas que hay que volver a resolver ────────────────────
+//
+// La app recibe los servidores alternativos SOLO con su dirección y su
+// Referer (`X-Servers` / `X-Server-Referers` del empaquetado): el User-Agent
+// con que se resolvieron se pierde. Dropload, SuperVideo y MixDrop atan la
+// firma a ese User-Agent (medido el 2026-12-23: el mismo 200, otro 403), así
+// que al elegirlos en el selector o al descargarlos daban 403 en la app aunque
+// anduvieran perfecto acá. Igual que Vimeos: la app pide de nuevo esa
+// dirección, se reconoce de qué reproductor salió y se resuelve otra vez, con
+// sus cabeceras completas.
+
+/** Ruta del archivo (sin nodo ni firma) → la página del reproductor. */
+const embedDeArchivo = new Map<string, string>();
+const TOPE_DE_ARCHIVOS = 300;
+
+function archivoDe(url: string): string {
+  return url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
+}
+
+function anotarArchivo(resuelta: string, embed: string): void {
+  const clave = archivoDe(resuelta);
+  embedDeArchivo.delete(clave);
+  embedDeArchivo.set(clave, embed);
+  if (embedDeArchivo.size > TOPE_DE_ARCHIVOS) {
+    const vieja = embedDeArchivo.keys().next().value;
+    if (vieja !== undefined) embedDeArchivo.delete(vieja);
+  }
+}
+
+/**
+ * La página del reproductor de una dirección ya resuelta de Dropload, SuperVideo
+ * o MixDrop. Si se perdió lo anotado (la app reinició el motor), se rearma con
+ * el código del archivo, que en Dropload y MixDrop es el mismo del reproductor.
+ */
+function embedPropio(url: string): string | null {
+  const anotado = embedDeArchivo.get(archivoDe(url));
+  if (anotado) return anotado;
+  const drop = /dropcdn\.[a-z]+\/hls2\/[^/]+\/[^/]+\/([a-z0-9]{8,})_[a-z]\//i.exec(url);
+  if (drop) return `https://dr0pstream.com/e/${drop[1]}`;
+  const mix = /mxcontent\.[a-z]+\/v2\/([a-z0-9]{8,})\.mp4/i.exec(url);
+  if (mix) return `https://mxdrop.to/e/${mix[1]}`;
+  return null;
+}
+
 /**
  * Una dirección ya resuelta que hay que volver a resolver: la de Vimeos lleva
- * una credencial que no viaja con ella y vence (ver `vimeos/`).
+ * una credencial que no viaja con ella y vence (ver `vimeos/`); las de
+ * Dropload, SuperVideo y MixDrop, un User-Agent que tampoco viaja.
  */
 export function volverAResolver(url: string): boolean {
-  return embedDeResuelta(url) !== null;
+  return embedDeResuelta(url) !== null || embedPropio(url) !== null;
 }
 
 interface Resuelto { stream: PrismStream; idioma?: string }
@@ -43,7 +88,7 @@ async function uno(url: string, referer: string): Promise<Resuelto | null> {
 
 export async function reproducir(url: string): Promise<PrismWatch> {
   // Cambio de servidor desde la app: llega el embed, o la dirección resuelta.
-  const embed = embedDeResuelta(url) || (servidorDe(url) ? url : null);
+  const embed = embedDeResuelta(url) || embedPropio(url) || (servidorDe(url) ? url : null);
   if (embed) {
     const s = await uno(embed, 'https://inkapelis.cyou/');
     return s ? { streams: [s.stream] } : { streams: [], reason: 'servidores_no_disponibles' };
@@ -89,10 +134,11 @@ export async function reproducir(url: string): Promise<PrismWatch> {
   const archivos: Record<string, boolean> = {};
   resueltos.forEach((r, i) => {
     if (!r) return;
-    const archivo = r.stream.url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
+    const e = enlaces[i];
+    if (servidorDe(e.url) !== servidorDe(r.stream.url)) anotarArchivo(r.stream.url, e.url);
+    const archivo = archivoDe(r.stream.url);
     if (archivos[archivo]) return;
     archivos[archivo] = true;
-    const e = enlaces[i];
     const base = `${servidorDe(e.url)?.boton ?? 'Servidor'} · ${r.idioma || e.idioma}`;
     usados[base] = (usados[base] || 0) + 1;
     streams.push({ ...r.stream, quality: usados[base] > 1 ? `${base} ${usados[base]}` : base });
