@@ -31,17 +31,37 @@ const UA_DEL_REPRODUCTOR =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
 
-export async function resolver(url: string, referer: string): Promise<ServidorResuelto | null> {
+/**
+ * `mixdrop.top/e/…` redirige a `mxdrop.st/e/…`, y en ese salto la app NO
+ * conserva el identificador que mandamos: el cliente de red pone el suyo
+ * («Dart/3.x (dart:io)»), la dirección queda atada a ese y el reproductor
+ * recibe 403 (medido 2026-12-24: página pedida con el salto → 403; pedida
+ * directo en `mxdrop.st` → 206). Se pide directo el destino, sin salto.
+ */
+const SIN_SALTO = 'https://mxdrop.st/';
+
+function sinSalto(url: string): string {
+  return url.replace(/^https?:\/\/(?:www\.)?mixdrop\.[a-z]+\//i, SIN_SALTO);
+}
+
+/** La dirección del vídeo, si la página la trae. */
+async function direccionDesde(url: string, referer: string): Promise<string | null> {
   const html = await pedir(url, referer, { 'User-Agent': UA_DEL_REPRODUCTOR });
   if (!html) return null;
-
   const desempaquetado = desempaquetarTodo(html);
   const wurl = /MDCore\.wurl\s*=\s*["']([^"']+)["']/.exec(desempaquetado);
-  let destino = wurl?.[1];
-  if (!destino) {
-    const mp4 = /(\/\/[^"'\s]+\.mp4[^"'\s]*)/.exec(desempaquetado);
-    destino = mp4?.[1];
-  }
+  if (wurl?.[1]) return wurl[1];
+  const mp4 = /(\/\/[^"'\s]+\.mp4[^"'\s]*)/.exec(desempaquetado);
+  return mp4?.[1] ?? null;
+}
+
+export async function resolver(url: string, referer: string): Promise<ServidorResuelto | null> {
+  // Si algún día cambian el destino y el directo no responde, se vuelve a
+  // pedir como antes: no queda peor que sin este arreglo.
+  const directo = sinSalto(url);
+  const destino =
+    (directo !== url ? await direccionDesde(directo, referer) : null) ??
+    (await direccionDesde(url, referer));
   if (!destino) return null;
 
   const completa = destino.indexOf('http') === 0 ? destino : `https:${destino}`;

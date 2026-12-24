@@ -323,7 +323,7 @@
     {
       "name": "LatAnime",
       "package": "io.prismhub.latanime",
-      "version": "1.1.8",
+      "version": "1.1.9",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -334,8 +334,8 @@
       "license": "MIT",
       "latestLabel": "anadidos-recientemente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/latanime.js",
-      "sha256": "30b4d5282fa3e1c9dd3fcb295e3922ab393bc9585e5ea5183daed9c970dd25f7",
-      "signature": "VVb/zh9uHx4GvWUMk8ISZPEqxaKCGL5Ido/GyaWjW4ZFvkQYGhAnQiAl8Ptvrwity3EUtGvl2FW7HineOGQqCQ=="
+      "sha256": "a82308cb39b848e7b00c18360b2f443546034cc845df9fdcac16c05a905a3743",
+      "signature": "xvOfxTUa3hNEe7m4ZnclUHeoirefGpyssdqeMVKKKo8oA6jUFO9uHaAp6tESv3JgIplXlUTOB/mX8ikt1Wh5AA=="
     },
     {
       "name": "MonosChinos",
