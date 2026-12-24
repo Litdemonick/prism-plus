@@ -84,6 +84,8 @@ export interface Servidor {
   /** Si reproduce en el reproductor de la app (rayo) o en el navegador (mundo). */
   nativo: boolean;
   resolver: (url: string, referer: string) => Promise<ServidorResuelto | null>;
+  /** `true` solo si el servidor confirma que el vídeo ya no está. */
+  borrado: (url: string, referer: string) => Promise<boolean>;
 }
 
 /**
@@ -106,6 +108,7 @@ export const SERVIDORES: Servidor[] = [
     botones: 119,
     nativo: true,
     resolver: savefiles.resolver,
+    borrado: savefiles.borrado,
   },
   {
     boton: 'Mixdrop',
@@ -113,6 +116,7 @@ export const SERVIDORES: Servidor[] = [
     botones: 119,
     nativo: true,
     resolver: mixdrop.resolver,
+    borrado: mixdrop.borrado,
   },
   {
     boton: 'Voe',
@@ -120,6 +124,7 @@ export const SERVIDORES: Servidor[] = [
     botones: 118,
     nativo: true,
     resolver: voe.resolver,
+    borrado: voe.borrado,
   },
   {
     boton: 'Byse',
@@ -127,6 +132,7 @@ export const SERVIDORES: Servidor[] = [
     botones: 96,
     nativo: true,
     resolver: byse.resolver,
+    borrado: byse.borrado,
   },
   {
     boton: 'Mp4upload',
@@ -134,6 +140,7 @@ export const SERVIDORES: Servidor[] = [
     botones: 101,
     nativo: true,
     resolver: mp4upload.resolver,
+    borrado: mp4upload.borrado,
   },
   {
     boton: 'Uqload',
@@ -141,8 +148,35 @@ export const SERVIDORES: Servidor[] = [
     botones: 2,
     nativo: true,
     resolver: uqload.resolver,
+    borrado: uqload.borrado,
   },
 ];
+
+/**
+ * Las direcciones cuyo vídeo el propio servidor dice que ya no existe.
+ *
+ * Medido el 2026-12-24 con todos los servidores en cada episodio: casi todos
+ * los botones que no abrían eran vídeos BORRADOS (Voe 404, Mp4upload
+ * «Removed», Mixdrop «can't find», Uqload y Savefiles «no longer available»).
+ * El sitio los sigue listando, así que se pregunta a todos a la vez con tope
+ * de 2,5 s y se saca solo el que lo confirma: ante la duda (no contestó a
+ * tiempo, otro error) se ofrece. Todo botón que queda tiene que abrir.
+ */
+export async function borrados(urls: string[], referer: string): Promise<Set<string>> {
+  const fuera = new Set<string>();
+  await Promise.all(
+    urls.map(async (u) => {
+      const ficha = fichaDe(u);
+      if (!ficha) return;
+      const dice = await Promise.race([
+        ficha.borrado(u, referer).catch(() => false),
+        new Promise<boolean>((ok) => setTimeout(() => ok(false), 2500)),
+      ]);
+      if (dice) fuera.add(u);
+    }),
+  );
+  return fuera;
+}
 
 /** La ficha del servidor al que apunta esta dirección, o null si no es ninguno. */
 export function fichaDe(url: string): Servidor | null {

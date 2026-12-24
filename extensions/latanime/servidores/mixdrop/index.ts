@@ -36,3 +36,13 @@ export async function resolver(url: string, referer: string): Promise<ServidorRe
   const completa = destino.indexOf('http') === 0 ? destino : `https:${destino}`;
   return { url: completa, headers: { Referer: 'https://mixdrop.top/' } };
 }
+
+/**
+ * ¿El vídeo fue borrado? La página dice «We can't find the video/file you are
+ * looking for» (medido 2026-12-24). Ojo: «Removed» suelto NO sirve de marca,
+ * porque el código de la página trae `listenerRemoved` aunque el vídeo esté.
+ */
+export async function borrado(url: string, referer: string): Promise<boolean> {
+  const html = await pedir(url, referer);
+  return typeof html === 'string' && /We can.t find the (?:video|file)/i.test(html);
+}

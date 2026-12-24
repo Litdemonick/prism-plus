@@ -39,3 +39,15 @@ export async function resolver(url: string, referer: string): Promise<ServidorRe
   if (!html) return null;
   return buscarDireccion(html, hdrs);
 }
+
+/**
+ * ¿El vídeo fue borrado? Dice «File is no longer available…» o «File was
+ * locked by administrator» / «File was deleted» (medido 2026-12-24).
+ */
+export async function borrado(url: string, referer: string): Promise<boolean> {
+  const html = await pedir(url, referer);
+  return (
+    typeof html === 'string' &&
+    /File is no longer available|File was (?:locked|deleted)/i.test(html)
+  );
+}

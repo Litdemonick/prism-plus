@@ -1,7 +1,7 @@
 import { DESKTOP_UA } from '../../sdk/http';
 import { decodeEntities, stripTags } from '../../sdk/html';
 import { b64decode } from '../../sdk/embeds';
-import { fichaDe, resolverServidor } from './servidores';
+import { borrados, fichaDe, resolverServidor } from './servidores';
 import type { PrismDetail, PrismItem, PrismWatch, PrismStream, PrismEpisode } from '../../sdk/types';
 
 declare function sendMessage(channel: string, data: string): Promise<string>;
@@ -46,7 +46,9 @@ function _fullUrl(url: string): string {
 function _parseCatalog(html: string): PrismItem[] {
   const items: PrismItem[] = [];
   const re =
-    /<a href="(https:\/\/latanime\.org\/anime\/[^"]+)">([\s\S]*?)<h3[^>]*>([^<]+)<\/h3>/g;
+    // h2 o h3: el directorio pasó a <h2> y la búsqueda sigue en <h3>
+    // (medido, 2026-12-23). Se aceptan los dos para no depender de cuál.
+    /<a href="(https:\/\/latanime\.org\/anime\/[^"]+)">([\s\S]*?)<h[23][^>]*>([^<]+)<\/h[23]>/g;
   for (const m of html.matchAll(re)) {
     const bloque = m[2];
     const portada =
@@ -76,7 +78,8 @@ function _parseRecientes(html: string): PrismItem[] {
   if (i < 0) return [];
   const items: PrismItem[] = [];
   const re =
-    /<a href="([^"]*\/ver\/[^"]+)">[\s\S]{0,600}?data-src="([^"]+)"[\s\S]{0,800}?<h2[^>]*>([^<]+)<\/h2>/g;
+    // h2 o h3: las tarjetas de la portada pasaron a <h3> (2026-12-23).
+    /<a href="([^"]*\/ver\/[^"]+)">[\s\S]{0,600}?data-src="([^"]+)"[\s\S]{0,800}?<h[23][^>]*>([^<]+)<\/h[23]>/g;
   for (const m of html.slice(i).matchAll(re)) {
     const crudo = decodeEntities(m[3].trim());
     // «Episodio 15 - Nombre». Si no viniera con ese formato se deja tal cual:
@@ -364,8 +367,12 @@ export async function detail(url: string): Promise<PrismDetail> {
   }
   const html = await _get(_fullUrl(url));
 
+  // El nombre de la serie está en el <h1> (desde 2026-12; antes era el
+  // primer <h2>, que ahora es «Sinopsis»). Se cae al <h2> por si vuelve.
   const title = decodeEntities(
-    /<h2[^>]*>([^<]+)<\/h2>/i.exec(html)?.[1]?.trim() ?? '',
+    (/<h1[^>]*>([^<]+)<\/h1>/i.exec(html)?.[1] ??
+      /<h2[^>]*>([^<]+)<\/h2>/i.exec(html)?.[1] ??
+      '').trim(),
   );
   // La portada de la ficha sí va en `src` (no es diferida como las del
   // catálogo), dentro del bloque `serieimgficha`.
@@ -480,8 +487,35 @@ export async function watch(url: string): Promise<PrismWatch> {
     streams.push({ url: embed, quality: _nombreBonito(etiqueta), nativo: true });
   }
 
-  return { streams };
+  // Vídeos borrados que el sitio sigue listando: se sacan (ver `borrados`).
+  const fuera = await borrados(
+    streams.map((s) => s.url),
+    `${BASE}/`,
+  );
+  for (const u of fuera) console.log(`[la] vídeo borrado en el servidor, no se ofrece: ${u.slice(0, 50)}`);
+
+  const lugar = (u: string) => {
+    const i = _ORDEN.indexOf(fichaDe(u)?.boton ?? '');
+    return i < 0 ? _ORDEN.length : i;
+  };
+  return {
+    streams: streams.filter((s) => !fuera.has(s.url)).sort((a, b) => lugar(a.url) - lugar(b.url)),
+  };
 }
+
+/**
+ * Orden de los botones: el primero es con el que arranca la app. Medido el
+ * 2026-12-24, todos los servidores en cada episodio y ya sin los borrados:
+ *
+ *   Voe        9/9    1,7 s  HLS 1080p
+ *   Savefiles  9/9    0,7 s  HLS 1080p
+ *   Mixdrop    9/9    1,0 s  mp4
+ *   Mp4upload 13/13   1,0 s  mp4
+ *   Uqload     1/1    2,2 s  HLS 720p
+ *
+ * Los HLS primero, por la calidad; lo que no está en la lista, al final.
+ */
+const _ORDEN = ['Voe', 'Savefiles', 'Mixdrop', 'Mp4upload', 'Byse', 'Uqload'];
 
 /** Nombre de servidor a partir del host, para cuando la etiqueta viene vacía. */
 function _nombreDe(u: string): string {

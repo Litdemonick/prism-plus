@@ -1,0 +1,14 @@
+{
+  "name": "MonosChinos",
+  "package": "io.prismhub.monoschinos",
+  "version": "1.0.0",
+  "author": "PrismPlus",
+  "type": "anime",
+  "contentKind": "anime",
+  "icon": "",
+  "description": "Anime sub español con los últimos capítulos del día, catálogo con filtros por género, año, letra y tipo, y servidores que reproducen directo en la app.",
+  "lang": "es",
+  "webSite": "https://monoschinos.st",
+  "license": "MIT",
+  "latestLabel": "ultimos-episodios"
+}

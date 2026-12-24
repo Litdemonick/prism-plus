@@ -65,6 +65,42 @@ interface CryptoJSWordArray {
   concat(otro: CryptoJSWordArray): CryptoJSWordArray;
 }
 
+/**
+ * ¿Byse ya tiene el vídeo listo para reproducir?
+ *
+ * Medido el 2026-10-04: lo recién subido a AnimeAV1 (y lo mismo en AnimeFLV, medido 2026-10-05: 9 de 12) sale con el botón de Byse,
+ * pero su API contesta `processing: { encoding: { state: "pending" } }` —el
+ * vídeo espera turno para codificarse (puesto 4493 en la cola)— y sin
+ * `playback`. Ese botón no abre nunca, así que no se ofrece. En lo que ya tiene
+ * horas o días, 22 de 22 andan.
+ *
+ * Devuelve false SOLO cuando la API dice claramente que todavía codifica; ante
+ * cualquier duda (no contestó, contestó otra cosa) true, y se ofrece: mejor un
+ * botón de más que perder uno que anda.
+ */
+export async function estaListo(url: string, referer: string): Promise<boolean> {
+  const host = hostDe(url);
+  const codigo = codigoDe(url);
+  if (!host || !codigo) return true;
+  try {
+    const crudo = await pedir(`https://${host}/api/videos/${codigo}`, referer || `https://${host}/`);
+    if (!crudo) return true;
+    const meta = JSON.parse(crudo) as {
+      error?: string;
+      playback?: unknown;
+      processing?: { encoding?: { state?: string } };
+    };
+    // Borrado: la API lo dice de frente (medido 2026-12-24). No es una duda,
+    // así que el botón no se ofrece.
+    if (meta.error === 'resource not found') return false;
+    if (meta.playback) return true;
+    const estado = meta.processing?.encoding?.state;
+    return !(estado && estado !== 'done' && estado !== 'ready');
+  } catch {
+    return true;
+  }
+}
+
 export async function resolver(url: string, referer: string): Promise<ServidorResuelto | null> {
   const host = hostDe(url) || 'bysekoze.com';
   const codigo = codigoDe(url);
@@ -134,4 +170,9 @@ export async function resolver(url: string, referer: string): Promise<ServidorRe
     console.log(`[la] byse: no se pudo descifrar: ${(e as Error)?.message ?? e}`);
     return null;
   }
+}
+
+/** Borrado o sin terminar de codificar: el botón no abriría. Ver `estaListo`. */
+export async function borrado(url: string, referer: string): Promise<boolean> {
+  return !(await estaListo(url, referer));
 }

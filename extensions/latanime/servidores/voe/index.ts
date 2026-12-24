@@ -109,3 +109,13 @@ export async function resolver(url: string, referer: string): Promise<ServidorRe
 
   return null;
 }
+
+/**
+ * ¿El vídeo fue borrado? Voe contesta la página con «<title>404 - Not found»
+ * (medido 2026-12-24 en AnimeFLV, LatAnime y AnimeAV1: todos los Voe que no
+ * abrían decían eso). Solo `true` si lo dice; ante la duda, `false`.
+ */
+export async function borrado(url: string, referer: string): Promise<boolean> {
+  const html = await pedir(url, referer);
+  return typeof html === 'string' && /<title>\s*404\b/i.test(html);
+}

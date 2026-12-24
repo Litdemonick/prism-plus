@@ -677,7 +677,7 @@ npm run build   # validate + typecheck + esbuild + test
 
 > 🧪 **Verificadas una por una.** Cada extensión se prueba contra el sitio real antes de publicarse; nada se publica sin probar.
 
-**20 extensiones en el catálogo.** La lista completa y siempre al día es [`index.json`](index.json); estas son las de contenido general:
+**22 extensiones en el catálogo.** La lista completa y siempre al día es [`index.json`](index.json); estas son las de contenido general:
 
 | Extensión | Idioma | Sitio de origen | Zona en PrismHub |
 |-----------|--------|-----------------|------------------|
@@ -688,10 +688,12 @@ npm run build   # validate + typecheck + esbuild + test
 | **InkaPelis** | ES | inkapelis.cyou | Películas y series |
 | **JKAnime** | ES | jkanime.net | Anime |
 | **LaMovie** | ES | lamovie.org | Películas y series |
+| **LatAnime** | ES | latanime.org | Anime |
 | **MANGA Plus** | Varios | mangaplus.shueisha.co.jp | Mangas |
 | **MangaDex** | Varios | mangadex.org | Mangas |
 | **ManhwaWeb** | ES | manhwaweb.com | Mangas |
 | **Marmota Comics** | ES | marmota.me | Cómics |
+| **MonosChinos** | ES | monoschinos.st | Anime |
 | **Olympus** | ES | olympusxyz.com | Mangas |
 | **ShadeManga** | ES | shademanga.com | Mangas y anime |
 | **TuDeporte** | ES | tudeporte.lat | En vivo |

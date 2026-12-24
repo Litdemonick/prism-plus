@@ -39,3 +39,21 @@ export async function resolver(url: string, referer: string): Promise<ServidorRe
   console.log('[la] savefiles: el POST a /dl no trajo ninguna fuente');
   return null;
 }
+
+/**
+ * ¿El vídeo fue borrado? El mismo POST que usa `resolver` contesta «File is no
+ * longer available as it expired or has been deleted» (medido 2026-12-24: los
+ * nueve Savefiles que no abrían decían eso). La página del embed NO sirve para
+ * mirarlo: tiene un desafío de Cloudflare.
+ */
+export async function borrado(url: string, referer: string): Promise<boolean> {
+  const host = hostDe(url) || 'savefiles.com';
+  const codigo = codigoDe(url);
+  if (!codigo) return false;
+  const html = await postForm(
+    `https://${host}/dl`,
+    { op: 'embed', file_code: codigo, auto: '1', referer: referer || '' },
+    referer || `https://${host}/`,
+  );
+  return typeof html === 'string' && /File is no longer available/i.test(html);
+}
