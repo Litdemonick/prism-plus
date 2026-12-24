@@ -150,11 +150,40 @@ export async function search(
     // La búsqueda del sitio no pagina (la página 2 redirige): todo en la 1.
     if (page > 1) return [];
     const html = await _get(`${BASE}/?s=${encodeURIComponent(q)}`);
-    return _parseTarjetasDeAnime(html);
+    const tal = _parseTarjetasDeAnime(html);
+    if (tal.length) return tal;
+    return _porPalabras(q);
   }
   if (genero) return _porGenero(genero, page);
   const html = await _get(page <= 1 ? `${BASE}/anime/` : `${BASE}/anime/page/${page}/`);
   return _parseTarjetasDeAnime(html);
+}
+
+/** Para comparar títulos: sin apóstrofos, mayúsculas ni signos. */
+function _comparable(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/['\u2019`\u00b4]/g, '')
+    .replace(/[^a-z0-9\u00e0-\u00ff]+/g, ' ')
+    .trim();
+}
+
+/**
+ * El buscador del sitio busca la FRASE tal cual, signos incluidos (medido
+ * 2026-12-24): «Demons' Crest» aparece con «Demons' Crest», «Crest» o
+ * «Demons», pero no con «Demon's Crest» ni con «demons crest». Si la frase no
+ * trajo nada, se busca la palabra más larga y se dejan las obras cuyo título
+ * tiene todas las palabras, sin mirar apóstrofos ni mayúsculas.
+ */
+async function _porPalabras(q: string): Promise<PrismItem[]> {
+  const palabras = _comparable(q).split(' ').filter((w) => w.length >= 3);
+  if (palabras.length < 2) return [];
+  const larga = palabras.reduce((a, b) => (b.length > a.length ? b : a));
+  const html = await _get(`${BASE}/?s=${encodeURIComponent(larga)}`);
+  return _parseTarjetasDeAnime(html).filter((it) => {
+    const t = _comparable(it.title);
+    return palabras.every((w) => t.includes(w));
+  });
 }
 
 /**

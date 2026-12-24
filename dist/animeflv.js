@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         AnimeFLV
-// @version      1.0.4
+// @version      1.0.5
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -552,11 +552,26 @@ async function search(keyword, page, filter) {
   if (q) {
     if (page > 1) return [];
     const html2 = await _get(`${BASE}/?s=${encodeURIComponent(q)}`);
-    return _parseTarjetasDeAnime(html2);
+    const tal = _parseTarjetasDeAnime(html2);
+    if (tal.length) return tal;
+    return _porPalabras(q);
   }
   if (genero) return _porGenero(genero, page);
   const html = await _get(page <= 1 ? `${BASE}/anime/` : `${BASE}/anime/page/${page}/`);
   return _parseTarjetasDeAnime(html);
+}
+function _comparable(s) {
+  return s.toLowerCase().replace(/['\u2019`\u00b4]/g, "").replace(/[^a-z0-9\u00e0-\u00ff]+/g, " ").trim();
+}
+async function _porPalabras(q) {
+  const palabras = _comparable(q).split(" ").filter((w) => w.length >= 3);
+  if (palabras.length < 2) return [];
+  const larga = palabras.reduce((a, b) => b.length > a.length ? b : a);
+  const html = await _get(`${BASE}/?s=${encodeURIComponent(larga)}`);
+  return _parseTarjetasDeAnime(html).filter((it) => {
+    const t = _comparable(it.title);
+    return palabras.every((w) => t.includes(w));
+  });
 }
 var _POR_PAGINA = 24;
 var _seriesDeGenero = {};
