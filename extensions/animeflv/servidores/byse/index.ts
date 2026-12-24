@@ -86,9 +86,13 @@ export async function estaListo(url: string, referer: string): Promise<boolean> 
     const crudo = await pedir(`https://${host}/api/videos/${codigo}`, referer || `https://${host}/`);
     if (!crudo) return true;
     const meta = JSON.parse(crudo) as {
+      error?: string;
       playback?: unknown;
       processing?: { encoding?: { state?: string } };
     };
+    // Borrado: la API lo dice de frente (medido 2026-12-24). No es una duda,
+    // así que el botón no se ofrece.
+    if (meta.error === 'resource not found') return false;
     if (meta.playback) return true;
     const estado = meta.processing?.encoding?.state;
     return !(estado && estado !== 'done' && estado !== 'ready');
@@ -166,4 +170,9 @@ export async function resolver(url: string, referer: string): Promise<ServidorRe
     console.log(`[flv] byse: no se pudo descifrar: ${(e as Error)?.message ?? e}`);
     return null;
   }
+}
+
+/** Borrado o sin terminar de codificar: el botón no abriría. Ver `estaListo`. */
+export async function borrado(url: string, referer: string): Promise<boolean> {
+  return !(await estaListo(url, referer));
 }

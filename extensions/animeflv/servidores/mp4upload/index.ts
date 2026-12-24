@@ -24,11 +24,26 @@ import { pedir, type ServidorResuelto } from '../comun';
 export async function resolver(url: string, referer: string): Promise<ServidorResuelto | null> {
   const html = await pedir(url, referer);
   if (!html) return null;
-  const candidatos = html.match(/https?:[^"'\s]+\.mp4[^"'\s]*/g) ?? [];
+  // El mp4 tiene que ser el ARCHIVO (ruta que termina en .mp4), no cualquier
+  // dirección con «.mp4» adentro: `www.mp4upload.com` lo tiene en el nombre
+  // del sitio. Con el patrón viejo salía el GIF de seguimiento del sitio en
+  // un vídeo vivo y la portada del sitio en uno borrado (medido 2026-12-24:
+  // ningún MP4Upload abría).
+  const candidatos =
+    html.match(/https?:\/\/[^"'\s/]+\/[^"'\s]*\.mp4(?:\?[^"'\s]*)?(?=["'\s]|$)/g) ?? [];
   const real = candidatos.find((u) => !/\.(?:css|js|jpg|png)/.test(u));
   if (!real) {
     console.log('[flv] mp4upload: la página del embed no traía ningún mp4');
     return null;
   }
   return { url: real, headers: { Referer: 'https://www.mp4upload.com/' } };
+}
+
+/**
+ * ¿El vídeo fue borrado? La página dice «This video has left the building.
+ * Removed from mp4upload» (medido 2026-12-24). Solo `true` si lo dice.
+ */
+export async function borrado(url: string, referer: string): Promise<boolean> {
+  const html = await pedir(url, referer);
+  return typeof html === 'string' && /Removed from mp4upload|has left the building/i.test(html);
 }

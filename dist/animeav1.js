@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         AnimeAV1
-// @version      1.0.15
+// @version      1.0.16
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -224,6 +224,7 @@ async function estaListo(url, referer) {
     const crudo = await pedir(`https://${host}/api/videos/${codigo}`, referer || `https://${host}/`);
     if (!crudo) return true;
     const meta = JSON.parse(crudo);
+    if (meta.error === "resource not found") return false;
     if (meta.playback) return true;
     const estado = (_b = (_a = meta.processing) == null ? void 0 : _a.encoding) == null ? void 0 : _b.state;
     return !(estado && estado !== "done" && estado !== "ready");
@@ -284,117 +285,8 @@ async function resolver(url, referer) {
     return null;
   }
 }
-
-// extensions/animeav1/servidores/upnshare/index.ts
-var BASE = "https://animeav1.uns.bio";
-var CLAVE = "kiemtienmua911ca";
-var IV = "1234567890oiuytr";
-function descifrar(hex) {
-  var _a;
-  const limpio = hex.trim();
-  if (!/^[0-9a-f]+$/i.test(limpio) || limpio.length % 32 !== 0) return "";
-  try {
-    return CryptoJS.AES.decrypt(
-      { ciphertext: CryptoJS.enc.Hex.parse(limpio) },
-      CryptoJS.enc.Utf8.parse(CLAVE),
-      { iv: CryptoJS.enc.Utf8.parse(IV), mode: CryptoJS.mode.CBC, padding: CryptoJS.pad.Pkcs7 }
-    ).toString(CryptoJS.enc.Utf8);
-  } catch (e) {
-    console.log(`[av1] upnshare: no se pudo descifrar :: ${(_a = e == null ? void 0 : e.message) != null ? _a : e}`);
-    return "";
-  }
-}
-var CABECERAS = {
-  Referer: `${BASE}/`,
-  "User-Agent": UA_ESCRITORIO
-  // Que los pedacitos los baje la app y no mpv.
-  //
-  // ── Las cuatro combinaciones que se probaron EN VIVO ─────────────────────
-  //
-  //   1. sin declarar nada .......................... se cuelga al saltar
-  //   2. declarada lista ............................ se cuelga al saltar
-  //   3. declarada lista + relay .................... se cuelga al saltar
-  //   4. declarada lista + se puede recorrer ........ SALTA AL FINAL y termina
-  //
-  // La 4 es la que dio el dato bueno: al dejar de reconectar, en vez de
-  // colgarse llega a fin de archivo. O sea que **el pedido que sigue al salto
-  // falla** — antes reconectaba en bucle (colgado) y ahora se rinde. Las dos
-  // caras del mismo problema.
-  //
-  // Y falla solo cuando lo pide mpv: el mismo origen, pedido desde afuera,
-  // entrega el ÚLTIMO pedacito sin haber pedido los anteriores en **32 de 32**
-  // sobre 25 títulos. Por eso ahora los pide la app, y encima con el recorrido
-  // ya habilitado — que es la combinación que faltaba.
-  // No es una cabecera: es la declaración de que esto es una lista de
-  // pedacitos, y con ella la app deja que la lista se pueda RECORRER.
-  //
-  // Su dirección ya termina en `.m3u8`, así que para reconocerla como lista no
-  // hacía falta; se declara por lo otro. Le pasaba lo mismo que al HLS —«el
-  // cuadro apareció y el vídeo no avanzó en 6 s», medido en vivo el
-  // 2026-08-10—, y este **ni siquiera manda una cabecera rara**, que fue lo
-  // que descartó que el problema fueran las cabeceras. El mp4 directo del
-  // mismo episodio anda perfecto: lo que rompía era `reconnect_streamed`,
-  // que le dice a ffmpeg que la fuente no se puede recorrer.
-};
-function esReal(nombre, lista) {
-  var _a, _b, _c, _d;
-  const propia = (_a = /-(f\d+)-/.exec(nombre)) == null ? void 0 : _a[1];
-  const usa = (_d = (_b = /init-(f\d+)-/.exec(lista)) == null ? void 0 : _b[1]) != null ? _d : (_c = /seg-\d+-(f\d+)-/.exec(lista)) == null ? void 0 : _c[1];
-  return !propia || !usa || propia === usa;
-}
-async function sinCalidadesFalsas(master) {
-  var _a, _b;
-  const texto = await pedir(master, `${BASE}/`);
-  if (!texto || texto.indexOf("#EXT-X-STREAM-INF") === -1) return master;
-  const sinQuery = master.split("?")[0];
-  const base = sinQuery.slice(0, sinQuery.lastIndexOf("/") + 1);
-  const lineas = texto.split("\n").map((l) => l.trim());
-  const variantes = [];
-  for (let i = 0; i < lineas.length; i++) {
-    if (lineas[i].indexOf("#EXT-X-STREAM-INF") !== 0) continue;
-    const alto = parseInt((_b = (_a = /RESOLUTION=\d+x(\d+)/.exec(lineas[i])) == null ? void 0 : _a[1]) != null ? _b : "0", 10);
-    const ref = lineas.slice(i + 1).find((l) => l && l[0] !== "#");
-    if (ref) variantes.push({ url: /^https?:/.test(ref) ? ref : base + ref, alto });
-  }
-  if (variantes.length < 2) return master;
-  const plazo = new Promise((ok) => setTimeout(() => ok(null), 4e3));
-  const revisadas = await Promise.race([
-    Promise.all(variantes.map(async (v) => {
-      const lista = await pedir(v.url, `${BASE}/`);
-      return __spreadProps(__spreadValues({}, v), { real: lista ? esReal(v.url, lista) : true });
-    })),
-    plazo
-  ]);
-  if (!revisadas || revisadas.every((v) => v.real)) return master;
-  const mejor = revisadas.filter((v) => v.real).sort((a, b) => b.alto - a.alto)[0];
-  if (!mejor) return master;
-  console.log(`[av1] upnshare: el maestro anuncia ${revisadas.filter((v) => !v.real).map((v) => `${v.alto}p`).join("/")} sin tenerlo, se abre directo en ${mejor.alto}p`);
-  return mejor.url;
-}
-async function resolver2(url, _referer) {
-  var _a, _b, _c, _d, _e;
-  const id = (_a = /#([A-Za-z0-9_-]{3,20})/.exec(url)) == null ? void 0 : _a[1];
-  if (!id) {
-    console.log(`[av1] upnshare: la direcci\xF3n no trae id en el # :: ${url.slice(0, 60)}`);
-    return null;
-  }
-  const hexVideo = await pedir(`${BASE}/api/v1/video?id=${id}`, `${BASE}/`);
-  const claroVideo = hexVideo ? descifrar(hexVideo) : "";
-  const master = (_c = (_b = /"source"\s*:\s*"([^"]+)"/.exec(claroVideo)) == null ? void 0 : _b[1]) == null ? void 0 : _c.replace(/\\\//g, "/");
-  if (master && master.indexOf(".m3u8") !== -1) {
-    return { url: await sinCalidadesFalsas(master), headers: CABECERAS };
-  }
-  console.log("[av1] upnshare: sin lista maestra, se cae al mp4 de una calidad");
-  const hex = await pedir(`${BASE}/api/v1/download?id=${id}`, `${BASE}/`);
-  if (!hex) return null;
-  const claro = descifrar(hex);
-  if (!claro) return null;
-  const mp4 = (_e = (_d = /"mp4"\s*:\s*"([^"]+)"/.exec(claro)) == null ? void 0 : _d[1]) == null ? void 0 : _e.replace(/\\\//g, "/");
-  if (!mp4) {
-    console.log("[av1] upnshare: se descifr\xF3 pero no hab\xEDa mp4 adentro");
-    return null;
-  }
-  return { url: mp4, headers: CABECERAS };
+async function borrado(url, referer) {
+  return !await estaListo(url, referer);
 }
 
 // extensions/animeav1/servidores/voe/index.ts
@@ -407,7 +299,7 @@ function rot13(s) {
 function desescapar(s) {
   return s.replace(/\\\//g, "/");
 }
-function descifrar2(crudo) {
+function descifrar(crudo) {
   try {
     let r = rot13(crudo);
     for (const p of ["@$", "^^", "#&", "~@", "%?", "*~", "!!", "`"]) r = r.split(p).join("");
@@ -419,7 +311,7 @@ function descifrar2(crudo) {
     return null;
   }
 }
-async function resolver3(url, referer) {
+async function resolver2(url, referer) {
   let html = await pedir(url, referer);
   if (!html) return null;
   const redir = /window\.location(?:\.href)?\s*=\s*['"](https?:\/\/[^'"]+)['"]/.exec(html);
@@ -429,7 +321,7 @@ async function resolver3(url, referer) {
   }
   const bloque = /<script[^>]*type=["']application\/json["'][^>]*>\s*\[\s*"([^"]+)"\s*\]\s*<\/script>/.exec(html);
   if (bloque) {
-    const claro = descifrar2(bloque[1]);
+    const claro = descifrar(bloque[1]);
     if (claro) {
       const src = /"source"\s*:\s*"([^"]+\.m3u8[^"]*)"/.exec(claro);
       if (src) return { url: desescapar(src[1]) };
@@ -456,6 +348,10 @@ async function resolver3(url, referer) {
   if (m) return { url: m[0] };
   return null;
 }
+async function borrado2(url, referer) {
+  const html = await pedir(url, referer);
+  return typeof html === "string" && /<title>\s*404\b/i.test(html);
+}
 
 // extensions/animeav1/servidores/index.ts
 var SERVIDORES = [
@@ -464,7 +360,8 @@ var SERVIDORES = [
     hosts: ["voe.sx", "voe."],
     botones: 34,
     nativo: true,
-    resolver: resolver3
+    resolver: resolver2,
+    borrado: borrado2
   },
   // Byse cambia de dominio (bysekoze, byselapuix…): se lo reconoce por el
   // prefijo.
@@ -473,19 +370,28 @@ var SERVIDORES = [
     hosts: ["//byse"],
     botones: 34,
     nativo: true,
-    resolver
-  },
-  {
-    boton: "UPNShare",
-    hosts: ["uns.bio", "upns."],
-    botones: 34,
-    nativo: true,
-    resolver: resolver2
+    resolver,
+    borrado
   }
 ];
 function ordenDe(url) {
   const f = fichaDe(url);
   return f ? SERVIDORES.indexOf(f) : SERVIDORES.length;
+}
+async function borrados(urls, referer) {
+  const fuera = /* @__PURE__ */ new Set();
+  await Promise.all(
+    urls.map(async (u) => {
+      const ficha = fichaDe(u);
+      if (!ficha) return;
+      const dice = await Promise.race([
+        ficha.borrado(u, referer).catch(() => false),
+        new Promise((ok) => setTimeout(() => ok(false), 2500))
+      ]);
+      if (dice) fuera.add(u);
+    })
+  );
+  return fuera;
 }
 function fichaDe(url) {
   var _a;
@@ -500,7 +406,7 @@ async function resolverServidor(url, referer) {
 }
 
 // extensions/animeav1/index.ts
-var BASE2 = "https://animeav1.com";
+var BASE = "https://animeav1.com";
 var CDN = "https://cdn.animeav1.com";
 async function _get(url) {
   const raw = await sendMessage(
@@ -509,7 +415,7 @@ async function _get(url) {
       url,
       {
         method: "get",
-        headers: { Referer: `${BASE2}/`, "User-Agent": UA_ESCRITORIO }
+        headers: { Referer: `${BASE}/`, "User-Agent": UA_ESCRITORIO }
       }
     ])
   );
@@ -534,7 +440,7 @@ function _buildQuery(params) {
 }
 function _fullUrl(url) {
   if (url.indexOf("http") === 0) return url;
-  return `${BASE2}${url.startsWith("/") ? "" : "/"}${url}`;
+  return `${BASE}${url.startsWith("/") ? "" : "/"}${url}`;
 }
 function _unescapeJs(s) {
   return s.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\n/g, "\n").replace(/\\r/g, "").replace(/\\t/g, " ").replace(/\\\//g, "/").replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\\\/g, "\\");
@@ -552,7 +458,7 @@ function _parseCatalog(html, dentro) {
     if (!title) continue;
     const href = (_b = /href="(\/media\/[a-z0-9-]+)"/.exec(chunk)) == null ? void 0 : _b[1];
     if (!href) continue;
-    const url = `${BASE2}${href}`;
+    const url = `${BASE}${href}`;
     if (seen[url]) continue;
     seen[url] = true;
     const cover = (_c = /src="([^"]+)"/.exec(chunk)) == null ? void 0 : _c[1];
@@ -564,7 +470,7 @@ function _parseCatalog(html, dentro) {
   }
   if (items.length > 0) return items;
   for (const m of html.matchAll(_CARD_FALLBACK_RE)) {
-    const url = `${BASE2}${m[1]}`;
+    const url = `${BASE}${m[1]}`;
     if (seen[url]) continue;
     seen[url] = true;
     items.push({ title: decodeEntities(m[2].trim()), url });
@@ -573,10 +479,10 @@ function _parseCatalog(html, dentro) {
 }
 async function latest(page) {
   if (page > 1) {
-    const html = await _get(`${BASE2}/catalogo?page=${page}`);
+    const html = await _get(`${BASE}/catalogo?page=${page}`);
     return _parseCatalog(html);
   }
-  const [portada, catalogo] = await Promise.all([_get(`${BASE2}/`), _get(`${BASE2}/catalogo`)]);
+  const [portada, catalogo] = await Promise.all([_get(`${BASE}/`), _get(`${BASE}/catalogo`)]);
   const vistos = {};
   const items = _parseCatalog(portada, vistos);
   return items.concat(_parseCatalog(catalogo, vistos));
@@ -594,7 +500,7 @@ async function search(keyword, page, filter) {
     maxYear: years ? years.split("-")[1] : void 0,
     page: page > 1 ? String(page) : void 0
   });
-  const html = await _get(`${BASE2}/catalogo${query ? `?${query}` : ""}`);
+  const html = await _get(`${BASE}/catalogo${query ? `?${query}` : ""}`);
   return _parseCatalog(html);
 }
 var _GENRE_OPTIONS = {
@@ -689,7 +595,7 @@ async function detail(url) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z;
   const fullUrl = _fullUrl(url);
   const html = await _get(fullUrl);
-  const slug = fullUrl.replace(`${BASE2}/media/`, "").replace(/\/$/, "");
+  const slug = fullUrl.replace(`${BASE}/media/`, "").replace(/\/$/, "");
   const blobStart = html.indexOf("media:{id:");
   const blob = blobStart >= 0 ? html.slice(blobStart, blobStart + 8e3) : "";
   const id = (_a = /media:\{id:(\d+)/.exec(blob)) == null ? void 0 : _a[1];
@@ -712,7 +618,7 @@ async function detail(url) {
   const nombreEpisodio = (n) => esUnico && n === 0 ? "Ver" : `Episodio ${n}`;
   const episodes = numbers.map((n) => ({
     title: nombreEpisodio(n),
-    url: `${BASE2}/media/${slug}/${n}`,
+    url: `${BASE}/media/${slug}/${n}`,
     number: n,
     // Miniatura propia de cada episodio. Existen y responden: comprobadas 20
     // de 20 sobre diez títulos (el primero y el último episodio de cada uno).
@@ -733,7 +639,7 @@ async function detail(url) {
       seen[m[1]] = true;
       episodes.push({
         title: `Episodio ${m[1]}`,
-        url: `${BASE2}/media/${slug}/${m[1]}`,
+        url: `${BASE}/media/${slug}/${m[1]}`,
         number: Number(m[1])
       });
     }
@@ -779,7 +685,7 @@ async function watch(url) {
   var _a, _b;
   if (url.indexOf("http") === 0 && url.indexOf("animeav1.com") === -1) {
     try {
-      const res = await resolverServidor(url, `${BASE2}/`);
+      const res = await resolverServidor(url, `${BASE}/`);
       if (res && res.url) {
         return {
           streams: [{ url: res.url, quality: "Servidor", headers: res.headers, nativo: true }]
@@ -816,22 +722,11 @@ async function watch(url) {
       });
     }
   }
-  const byseSinTerminar = {};
-  await Promise.all(
-    porIdioma.filter((e) => {
-      var _a2;
-      return ((_a2 = fichaDe(e.url)) == null ? void 0 : _a2.boton) === "Byse";
-    }).map(async (e) => {
-      const listo = await Promise.race([
-        estaListo(e.url, `${BASE2}/`),
-        new Promise((ok) => setTimeout(() => ok(true), 3e3))
-      ]);
-      if (!listo) {
-        byseSinTerminar[e.url] = true;
-        console.log(`[av1] byse todav\xEDa codifica este v\xEDdeo, no se ofrece: ${e.url.slice(0, 50)}`);
-      }
-    })
+  const fuera = await borrados(
+    porIdioma.map((e) => e.url),
+    `${BASE}/`
   );
+  for (const u of fuera) console.log(`[av1] v\xEDdeo borrado o sin terminar, no se ofrece: ${u.slice(0, 50)}`);
   const streams = [];
   const seen = {};
   const idiomas = ["SUB", "DUB"];
@@ -844,7 +739,7 @@ async function watch(url) {
   }
   const variosIdiomas = cuantosIdiomas > 1;
   for (const idioma of idiomas) {
-    const delIdioma = porIdioma.filter((e) => e.idioma === idioma && !byseSinTerminar[e.url]);
+    const delIdioma = porIdioma.filter((e) => e.idioma === idioma && !fuera.has(e.url));
     const conFicha = delIdioma.map((e) => __spreadProps(__spreadValues({}, e), { ficha: fichaDe(e.url) })).sort((a, b) => ordenDe(a.url) - ordenDe(b.url));
     for (const e of conFicha) {
       if (!e.url || seen[e.url]) continue;
@@ -968,7 +863,10 @@ function _epApp(e, primeroName) {
 }
 
 export default class extends Extension {
-  async latest(page) { return latest(page); }
+  // El segundo argumento son las opciones de la app (hoy: `{adultos: true}`
+  // con el modo para adultos de la sesión encendido). Una extensión que no las usa
+  // las ignora; sin pasarlas, ninguna podía enterarse.
+  async latest(page, opciones) { return latest(page, opciones); }
   async search(kw, page, filter) { return search(kw, page, filter); }
   async createFilter(filter) { return (typeof createFilter === 'function') ? createFilter(filter) : {}; }
   async top(filter, page) { return (typeof top === 'function') ? top(filter, page) : []; }
@@ -1061,8 +959,16 @@ export default class extends Extension {
   async watch(url) {
     // Fast-path 1: URL ya resuelta (stream directo .m3u8 o .mp4).
     // El wrapper del build script la devuelve sin llamar a la extensión.
+    //
+    // Salvo que la extensión diga que ESA dirección hay que volver a
+    // resolverla (`volverAResolver`, opcional: si no la define, nada cambia).
+    // Es el caso de un CDN que pide una credencial que no viaja con la
+    // dirección y que además vence: devuelta tal cual, con cabeceras vacías,
+    // da 403. Medido con Vimeos en LaMovie (2026-12-22).
+    var _reresolver = typeof volverAResolver === 'function' &&
+        volverAResolver(url) === true;
     if (typeof url === 'string' && url.indexOf('http') === 0 &&
-        _isDirectMediaUrl(url)) {
+        _isDirectMediaUrl(url) && !_reresolver) {
       return { type: _mediaType(url), url: url, headers: {} };
     }
 

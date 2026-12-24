@@ -1,6 +1,6 @@
 import { DESKTOP_UA } from '../../sdk/http';
 import { decodeEntities, stripTags } from '../../sdk/html';
-import { byseEstaListo, fichaDe, resolverServidor } from './servidores';
+import { borrados, fichaDe, resolverServidor } from './servidores';
 import type {
   PrismDetail,
   PrismEpisode,
@@ -369,24 +369,13 @@ export async function watch(url: string): Promise<PrismWatch> {
     if (def) botones.push({ nombre: 'Servidor', url: _desdeBase64(def).trim(), idioma: 'SUB' });
   }
 
-  // Byse con lo recién subido todavía está codificando y no abre (medido
-  // 2026-10-05: 9 de 12 en lo reciente). Se le pregunta a la vez a todos, con
-  // tope de 3 s, y ante la duda se ofrece. Ver servidores/byse/estaListo.
-  const byseSinTerminar: Record<string, boolean> = {};
-  await Promise.all(
-    botones
-      .filter((b) => fichaDe(b.url)?.boton === 'Byse')
-      .map(async (b) => {
-        const listo = await Promise.race([
-          byseEstaListo(b.url, `${BASE}/`),
-          new Promise<boolean>((ok) => setTimeout(() => ok(true), 3000)),
-        ]);
-        if (!listo) {
-          byseSinTerminar[b.url] = true;
-          console.log(`[flv] byse todavía codifica este vídeo, no se ofrece: ${b.url.slice(0, 50)}`);
-        }
-      }),
+  // Vídeos borrados (o que Byse todavía codifica) que el sitio sigue
+  // listando: se sacan. Ver `borrados` en servidores/.
+  const fuera = await borrados(
+    botones.map((b) => b.url),
+    `${BASE}/`,
   );
+  for (const u of fuera) console.log(`[flv] vídeo borrado o sin terminar, no se ofrece: ${u.slice(0, 50)}`);
 
   const idiomas = [...new Set(botones.map((b) => b.idioma))];
   const variosIdiomas = idiomas.length > 1;
@@ -404,7 +393,7 @@ export async function watch(url: string): Promise<PrismWatch> {
       return f ? f.orden : 99;
     };
     const delIdioma = botones
-      .filter((b) => b.idioma === idioma && !byseSinTerminar[b.url])
+      .filter((b) => b.idioma === idioma && !fuera.has(b.url))
       .sort((a, b) => orden(a.url) - orden(b.url));
     for (const b of delIdioma) {
       if (vistos[b.url]) continue;

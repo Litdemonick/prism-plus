@@ -43,11 +43,9 @@
 
 import { type ServidorResuelto } from './comun';
 import * as byse from './byse';
-import * as upnshare from './upnshare';
 import * as voe from './voe';
 
 export { type ServidorResuelto, UA_ESCRITORIO } from './comun';
-export { estaListo as byseEstaListo } from './byse';
 
 export interface Servidor {
   /** El botón como lo muestra el sitio. */
@@ -59,6 +57,8 @@ export interface Servidor {
   /** Si reproduce en el reproductor de la app (rayo) o en el navegador (mundo). */
   nativo: boolean;
   resolver: (url: string, referer: string) => Promise<ServidorResuelto | null>;
+  /** `true` solo si el servidor confirma que el vídeo ya no está. */
+  borrado: (url: string, referer: string) => Promise<boolean>;
 }
 
 /**
@@ -74,6 +74,9 @@ export interface Servidor {
  * las mediciones y 0 de 2 en vivo en PC. Un botón que a veces no abre no se
  * ofrece; Byse y UPNShare ya cubren el 1080p.
  */
+// UPNShare salió del código el 2026-12-24: su API vieja (/api/v1/video y
+// /download) da 404 y ahora deriva a otro reproductor (turboembed) que
+// entrega el vídeo con código ofuscado. Era un botón que nunca abría.
 export const SERVIDORES: Servidor[] = [
   {
     boton: 'Voe',
@@ -81,6 +84,7 @@ export const SERVIDORES: Servidor[] = [
     botones: 34,
     nativo: true,
     resolver: voe.resolver,
+    borrado: voe.borrado,
   },
   // Byse cambia de dominio (bysekoze, byselapuix…): se lo reconoce por el
   // prefijo.
@@ -90,13 +94,7 @@ export const SERVIDORES: Servidor[] = [
     botones: 34,
     nativo: true,
     resolver: byse.resolver,
-  },
-  {
-    boton: 'UPNShare',
-    hosts: ['uns.bio', 'upns.'],
-    botones: 34,
-    nativo: true,
-    resolver: upnshare.resolver,
+    borrado: byse.borrado,
   },
 ];
 
@@ -104,6 +102,31 @@ export const SERVIDORES: Servidor[] = [
 export function ordenDe(url: string): number {
   const f = fichaDe(url);
   return f ? SERVIDORES.indexOf(f) : SERVIDORES.length;
+}
+
+/**
+ * Las direcciones cuyo vídeo el propio servidor dice que ya no existe (o que
+ * Byse todavía codifica).
+ *
+ * Medido el 2026-12-24 con todos los servidores en cada episodio: los botones
+ * que no abrían eran vídeos BORRADOS (Voe 404, MP4Upload «Removed»). El sitio
+ * los sigue listando, así que se pregunta a todos a la vez con tope de 2,5 s y
+ * se saca solo el que lo confirma: ante la duda se ofrece.
+ */
+export async function borrados(urls: string[], referer: string): Promise<Set<string>> {
+  const fuera = new Set<string>();
+  await Promise.all(
+    urls.map(async (u) => {
+      const ficha = fichaDe(u);
+      if (!ficha) return;
+      const dice = await Promise.race([
+        ficha.borrado(u, referer).catch(() => false),
+        new Promise<boolean>((ok) => setTimeout(() => ok(false), 2500)),
+      ]);
+      if (dice) fuera.add(u);
+    }),
+  );
+  return fuera;
 }
 
 /** La ficha del servidor al que apunta esta dirección, o null si no es ninguno. */
