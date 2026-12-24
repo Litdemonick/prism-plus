@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         JKAnime
-// @version      1.13.4
+// @version      1.13.5
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -311,6 +311,27 @@ function b64urlAWord(s) {
   const relleno = normal.length % 4 === 0 ? "" : "=".repeat(4 - normal.length % 4);
   return CryptoJS.enc.Base64.parse(normal + relleno);
 }
+async function estaListo(url, referer) {
+  var _a, _b;
+  const host = hostDe(url);
+  const codigo = codigoDe(url);
+  if (!host || !codigo) return true;
+  try {
+    const crudo = await pedir(
+      `https://${host}/api/videos/${codigo}`,
+      referer || `https://${host}/`,
+      CABECERAS_DEL_REPRODUCTOR
+    );
+    if (!crudo) return true;
+    const meta = JSON.parse(crudo);
+    if (meta.error === "resource not found") return false;
+    if (meta.playback) return true;
+    const estado = (_b = (_a = meta.processing) == null ? void 0 : _a.encoding) == null ? void 0 : _b.state;
+    return !(estado && estado !== "done" && estado !== "ready");
+  } catch (e) {
+    return true;
+  }
+}
 async function resolver2(url, referer) {
   var _a;
   const host = hostDe(url) || "bysekoze.com";
@@ -495,6 +516,7 @@ async function resolverServidor(url, referer) {
   console.log(`[jk] servidor sin ficha, se prueba a mano: ${url.slice(0, 60)}`);
   return resolver3(url, referer);
 }
+var filemoonListo = estaListo;
 
 // extensions/jkanime/index.ts
 async function _get(url, headers = {}) {
@@ -962,7 +984,7 @@ async function _withTimeout(promise, ms, fallback) {
     if (timer) clearTimeout(timer);
   }
 }
-async function _voeBorrados(html, referer) {
+async function _servidoresBorrados(html, referer) {
   const fuera = /* @__PURE__ */ new Set();
   const m = /(?:var|let|const)\s+servers\s*=\s*(\[[\s\S]*?\]);/.exec(html);
   if (!m) return fuera;
@@ -973,10 +995,21 @@ async function _voeBorrados(html, referer) {
     return fuera;
   }
   if (!Array.isArray(lista)) return fuera;
-  const voes = lista.map((x) => {
+  const urls = lista.map((x) => {
     var _a, _b;
     return (_b = (_a = _rawServerStream(x)) == null ? void 0 : _a.url) != null ? _b : "";
-  }).filter((u) => /voe/i.test(u));
+  });
+  const voes = urls.filter((u) => /voe/i.test(u));
+  const filemoons = urls.filter((u) => {
+    var _a;
+    return ((_a = fichaDe(u)) == null ? void 0 : _a.boton) === "Filemoon";
+  });
+  const chequeoDeFilemoon = Promise.all(
+    filemoons.map(async (u) => {
+      const listo = await _withTimeout(filemoonListo(u, referer), 2500, () => true);
+      if (!listo) fuera.add(u);
+    })
+  );
   await Promise.all(
     voes.map(async (u) => {
       const pagina = await _withTimeout(pedir(u, referer), 2500, () => null);
@@ -984,6 +1017,7 @@ async function _voeBorrados(html, referer) {
       if (dice404 || estaBorrado(u)) fuera.add(u);
     })
   );
+  await chequeoDeFilemoon;
   return fuera;
 }
 function _rawServerStream(server) {
@@ -1041,7 +1075,7 @@ async function watch(url) {
   if (!esEpisodio(html)) {
     throw new Error("JKAnime no respondi\xF3: el sitio puede estar ca\xEDdo o muy lento");
   }
-  const chequeoDeVoe = _voeBorrados(html, episodeUrl);
+  const chequeoDeBorrados = _servidoresBorrados(html, episodeUrl);
   const subEntries = _parseJkSubServers(html).filter(
     (e) => e.name.toLowerCase() !== "magi" && /^https?:\/\//.test(e.iframeSrc)
   );
@@ -1083,10 +1117,10 @@ async function watch(url) {
   }
   servers.sort((a, b) => (a.lang || 0) - (b.lang || 0));
   const resolved = servers.map((s) => _rawServerStream(s)).filter((s) => s !== null);
-  const voeMuertos = await chequeoDeVoe;
+  const borrados = await chequeoDeBorrados;
   const usable = resolved.filter((s) => {
     var _a, _b, _c;
-    if (voeMuertos.has((_a = s.url) != null ? _a : "")) return false;
+    if (borrados.has((_a = s.url) != null ? _a : "")) return false;
     const boton = ((_b = s.quality) != null ? _b : "").toLowerCase().replace(/\s+(lat|cast)$/, "").trim();
     return fichaDe((_c = s.url) != null ? _c : "") !== null || SERVIDORES.some((f) => f.boton.toLowerCase() === boton);
   });
@@ -1105,7 +1139,11 @@ async function watch(url) {
     if (jk) return { streams: [jk], pageUrl: episodeUrl };
   }
   if (!streams.length) {
-    return { streams, pageUrl: episodeUrl, reason: "sin_servidores" };
+    const soloBorrados = resolved.length > 0 && resolved.every((s) => {
+      var _a;
+      return borrados.has((_a = s.url) != null ? _a : "");
+    });
+    return { streams, pageUrl: episodeUrl, reason: soloBorrados ? "videos_borrados" : "sin_servidores" };
   }
   return { streams, pageUrl: episodeUrl };
 }

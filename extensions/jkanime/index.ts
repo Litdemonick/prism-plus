@@ -1,5 +1,5 @@
 import { matchFirst, matchGroups, stripTags, decodeEntities } from '../../sdk/html';
-import { SERVIDORES, fichaDe, resolverServidor, resolverReproductorPropio, estaBorrado, pedir } from './servidores';
+import { SERVIDORES, fichaDe, resolverServidor, resolverReproductorPropio, estaBorrado, filemoonListo, pedir } from './servidores';
 import type { PrismDetail, PrismItem, PrismWatch, PrismStream } from '../../sdk/types';
 
 // sendMessage("request", ...) usa el dio de PrismHub (con UA, cookies y redirecciones),
@@ -690,8 +690,11 @@ async function _withTimeout<T>(promise: Promise<T>, ms: number, fallback: () => 
  * servidor muerto. Se pide la página de cada VOE con tope de 2,5 s: si dice
  * que ya no existe (por su contenido, ver abajo), no se ofrece. Ante cualquier duda (no contestó a tiempo,
  * otro error) se ofrece igual: nunca se saca un servidor que podría andar.
+ *
+ * Filemoon, igual (medido 2026-12-24): su API dice «resource not found» cuando
+ * el vídeo fue borrado y el sitio lo sigue listando. Ver `filemoonListo`.
  */
-async function _voeBorrados(html: string, referer: string): Promise<Set<string>> {
+async function _servidoresBorrados(html: string, referer: string): Promise<Set<string>> {
   const fuera = new Set<string>();
   const m = /(?:var|let|const)\s+servers\s*=\s*(\[[\s\S]*?\]);/.exec(html);
   if (!m) return fuera;
@@ -702,9 +705,15 @@ async function _voeBorrados(html: string, referer: string): Promise<Set<string>>
     return fuera;
   }
   if (!Array.isArray(lista)) return fuera;
-  const voes = lista
-    .map((x) => _rawServerStream(x)?.url ?? '')
-    .filter((u) => /voe/i.test(u));
+  const urls = lista.map((x) => _rawServerStream(x)?.url ?? '');
+  const voes = urls.filter((u) => /voe/i.test(u));
+  const filemoons = urls.filter((u) => fichaDe(u)?.boton === 'Filemoon');
+  const chequeoDeFilemoon = Promise.all(
+    filemoons.map(async (u) => {
+      const listo = await _withTimeout(filemoonListo(u, referer), 2500, () => true);
+      if (!listo) fuera.add(u);
+    }),
+  );
   await Promise.all(
     voes.map(async (u) => {
       const pagina = await _withTimeout(pedir(u, referer), 2500, () => null);
@@ -716,6 +725,7 @@ async function _voeBorrados(html: string, referer: string): Promise<Set<string>>
       if (dice404 || estaBorrado(u)) fuera.add(u);
     }),
   );
+  await chequeoDeFilemoon;
   return fuera;
 }
 
@@ -799,9 +809,9 @@ export async function watch(url: string): Promise<PrismWatch> {
     throw new Error('JKAnime no respondió: el sitio puede estar caído o muy lento');
   }
 
-  // Los VOE de este episodio que ya no existen: se miran YA, en paralelo con
-  // Desu, para no sumarle espera a abrir el episodio. Ver `_voeBorrados`.
-  const chequeoDeVoe = _voeBorrados(html, episodeUrl);
+  // Los VOE y Filemoon de este episodio que ya no existen: se miran YA, en paralelo con
+  // Desu, para no sumarle espera a abrir el episodio. Ver `_servidoresBorrados`.
+  const chequeoDeBorrados = _servidoresBorrados(html, episodeUrl);
 
   // Servidores SUB propios de JKAnime (Desu/Magi) — nunca viven en el array
   // `servers` de abajo, así que se resuelven aparte y siempre se intentan,
@@ -892,10 +902,10 @@ export async function watch(url: string): Promise<PrismWatch> {
   // Pasa el que es de un host conocido (`fichaDe`) O el que trae el nombre
   // de uno de los seis en el botón: así no se pierde uno válido si su sitio
   // cambia de dominio pero el botón sigue llamándose igual.
-  // Y sin los VOE cuyo vídeo fue borrado (ver `_voeBorrados`).
-  const voeMuertos = await chequeoDeVoe;
+  // Y sin los VOE y Filemoon cuyo vídeo fue borrado (ver `_servidoresBorrados`).
+  const borrados = await chequeoDeBorrados;
   const usable = resolved.filter((s) => {
-    if (voeMuertos.has(s.url ?? '')) return false;
+    if (borrados.has(s.url ?? '')) return false;
     const boton = (s.quality ?? '').toLowerCase().replace(/\s+(lat|cast)$/, '').trim();
     return fichaDe(s.url ?? '') !== null || SERVIDORES.some((f) => f.boton.toLowerCase() === boton);
   });
@@ -927,8 +937,10 @@ export async function watch(url: string): Promise<PrismWatch> {
 
   // Sin nada: la página del episodio no trae servidores. El motivo llega a
   // la app, que lo dice como algo del sitio y no de la app.
+  // Si los únicos que había eran vídeos borrados, se dice eso: es del sitio.
   if (!streams.length) {
-    return { streams, pageUrl: episodeUrl, reason: 'sin_servidores' };
+    const soloBorrados = resolved.length > 0 && resolved.every((s) => borrados.has(s.url ?? ''));
+    return { streams, pageUrl: episodeUrl, reason: soloBorrados ? 'videos_borrados' : 'sin_servidores' };
   }
   return { streams, pageUrl: episodeUrl };
 }

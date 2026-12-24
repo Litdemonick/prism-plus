@@ -85,6 +85,43 @@ interface CryptoJSWordArray {
   concat(otro: CryptoJSWordArray): CryptoJSWordArray;
 }
 
+/**
+ * ¿El vídeo está listo para reproducir?
+ *
+ * Medido el 2026-12-24 (Party kara Tsuihou sareta… 1, Tsuihou sareta Cheat
+ * Fuyo… 1): el sitio lista «Filemoon LAT» y la API contesta
+ * `{"error":"resource not found"}` — el vídeo fue borrado. Ese botón no abría
+ * nunca. Lo recién subido, en cambio, contesta sin `playback` y con la
+ * codificación pendiente: tampoco abre (mismo caso que en AnimeAV1).
+ *
+ * Devuelve false SOLO cuando la API lo dice claro; ante cualquier duda (no
+ * contestó, contestó otra cosa) true, y se ofrece.
+ */
+export async function estaListo(url: string, referer: string): Promise<boolean> {
+  const host = hostDe(url);
+  const codigo = codigoDe(url);
+  if (!host || !codigo) return true;
+  try {
+    const crudo = await pedir(
+      `https://${host}/api/videos/${codigo}`,
+      referer || `https://${host}/`,
+      CABECERAS_DEL_REPRODUCTOR,
+    );
+    if (!crudo) return true;
+    const meta = JSON.parse(crudo) as {
+      error?: string;
+      playback?: unknown;
+      processing?: { encoding?: { state?: string } };
+    };
+    if (meta.error === 'resource not found') return false;
+    if (meta.playback) return true;
+    const estado = meta.processing?.encoding?.state;
+    return !(estado && estado !== 'done' && estado !== 'ready');
+  } catch {
+    return true;
+  }
+}
+
 export async function resolver(url: string, referer: string): Promise<ServidorResuelto | null> {
   const host = hostDe(url) || 'bysekoze.com';
   const codigo = codigoDe(url);

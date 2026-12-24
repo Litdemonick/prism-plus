@@ -153,3 +153,5 @@ export async function resolverServidor(
 /** Para que el genérico y los ayudantes queden accesibles desde la extensión. */
 export { pedir, hostDe };
 export { estaBorrado } from './comun';
+/** ¿Filemoon tiene el vídeo listo? Ver `filemoon.estaListo`. */
+export const filemoonListo = filemoon.estaListo;
