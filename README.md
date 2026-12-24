@@ -677,7 +677,7 @@ npm run build   # validate + typecheck + esbuild + test
 
 > 🧪 **Verificadas una por una.** Cada extensión se prueba contra el sitio real antes de publicarse; nada se publica sin probar.
 
-**21 extensiones en el catálogo.** La lista completa y siempre al día es [`index.json`](index.json); estas son las de contenido general:
+**20 extensiones en el catálogo.** La lista completa y siempre al día es [`index.json`](index.json); estas son las de contenido general:
 
 | Extensión | Idioma | Sitio de origen | Zona en PrismHub |
 |-----------|--------|-----------------|------------------|
@@ -694,7 +694,6 @@ npm run build   # validate + typecheck + esbuild + test
 | **Marmota Comics** | ES | marmota.me | Cómics |
 | **Olympus** | ES | olympusxyz.com | Mangas |
 | **ShadeManga** | ES | shademanga.com | Mangas y anime |
-| **TioAnime** | ES | tioanime.com | Anime |
 | **TuDeporte** | ES | tudeporte.lat | En vivo |
 | **TuMangaOnline** | ES | zonatmo.org | Mangas |
 
@@ -722,12 +721,12 @@ GET https://raw.githubusercontent.com/Litdemonick/prism-plus/main/index.json
   "protocolVersion": "1",
   "extensions": [
     {
-      "name": "TioAnime",
-      "package": "io.prismhub.tioanime",
-      "version": "1.1.0",
+      "name": "JKAnime",
+      "package": "io.prismhub.jkanime",
+      "version": "1.13.3",
       "type": "bangumi",
-      "webSite": "https://tioanime.com",
-      "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/tioanime.js"
+      "webSite": "https://jkanime.net",
+      "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/jkanime.js"
     }
   ]
 }
@@ -737,7 +736,7 @@ Cada `script` apunta a un bundle ya listo para PrismHub:
 
 ```javascript
 // ==PrismHubExtension==
-// @package      io.prismhub.tioanime
+// @package      io.prismhub.jkanime
 // @type         bangumi
 // ==/PrismHubExtension==
 export default class extends Extension {

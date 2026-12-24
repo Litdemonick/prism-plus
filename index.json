@@ -240,23 +240,6 @@
       "signature": "ZbdpiVAzDILIbgDEnF4aFgPieBrJmJA79nNOR+YZcYPGy+yC8qRMqCNzmYBQJKkxhvKuNK7+PxXfMd3oLSStDg=="
     },
     {
-      "name": "TioAnime",
-      "package": "io.prismhub.tioanime",
-      "version": "1.1.8",
-      "author": "PrismPlus",
-      "type": "bangumi",
-      "contentKind": "anime",
-      "icon": "",
-      "description": "Anime sub y latino, filtros completos y servidores de respaldo, directo al capítulo que buscás.",
-      "lang": "es",
-      "webSite": "https://tioanime.com",
-      "license": "MIT",
-      "latestLabel": "ultimos-episodios",
-      "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/tioanime.js",
-      "sha256": "f9311f1850cc948bf3a7c815cd324339c483becbe7e95b72f826c31291f4f3ad",
-      "signature": "jOK3Zx3O4pxgQy5qnPD2Ey6gA5FH7IDp8eaCd/CpAfCzxNRAYAizoV5DRzAqXYQJWRw/F8OAr5Z/q1pXbA5LBw=="
-    },
-    {
       "name": "TuDeporte",
       "package": "io.prismhub.tudeporte",
       "version": "1.0.2",

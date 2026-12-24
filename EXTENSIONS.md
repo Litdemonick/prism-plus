@@ -23,7 +23,7 @@ Una extensión solo debe agregarse al repositorio si cumple **todos** los puntos
 | Tipo | Ejemplo | Estabilidad |
 |------|---------|-------------|
 | API oficial del sitio | MangaDex, Jikan, OmegaScans | Alta |
-| Scraping directo del sitio | AnimeFLV, TioAnime, MonosChinos | Media |
+| Scraping directo del sitio | AnimeFLV, JKAnime, MonosChinos | Media |
 | API de tercero self-hosted por nosotros | — | Media (si lo controlamos) |
 | API de tercero en Vercel/fly.io ajeno | consumet, enime, amvstr | **Prohibido** |
 | Instancia comunitaria (Invidious, etc.) | — | **Prohibido** |
