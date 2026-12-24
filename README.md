@@ -3,7 +3,7 @@
 <br>
 
 <picture>
-  <img src="https://raw.githubusercontent.com/Litdemonick/prism-plus/main/assets/logo_prismplus.png" alt="Prism+" width="340" />
+  <img src="https://raw.githubusercontent.com/Litdemonick/prism-plus/main/assets/logo_prismplus.png" alt="Prism+" width="200" />
 </picture>
 
 <br><br>
@@ -15,19 +15,21 @@
 <br>
 
 [![Licencia MIT](https://img.shields.io/github/license/Litdemonick/prism-plus?style=flat-square)](LICENSE)
-[![Extensiones](https://img.shields.io/badge/extensiones-9_verificadas-6f42c1?style=flat-square)](#catalogo)
+[![Extensiones](https://img.shields.io/badge/extensiones-21_en_el_cat%C3%A1logo-6f42c1?style=flat-square)](#catalogo)
 [![Firma](https://img.shields.io/badge/firma-Ed25519-2ea043?style=flat-square)](#seguridad)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript)](tsconfig.json)
 
 </div>
 
-Prism+ es la **única fuente de extensiones de [PrismHub](https://github.com/Litdemonick/PrismHub)**. PrismHub se alimenta exclusivamente de este repositorio: trae de fábrica un conjunto curado de extensiones nativas y descarga el resto del catálogo desde aquí.
+Prism+ es la **única fuente de extensiones de [PrismHub](https://github.com/Litdemonick/PrismHub)**. PrismHub se alimenta exclusivamente de este repositorio: en una instalación nueva, la bienvenida propone un conjunto inicial y cada persona elige qué instalar; el resto del catálogo se descarga desde aquí cuando se quiera.
 
-> Este repo tomó como idea y punto de partida el concepto de extensiones de **MiruApp**, pero es un desarrollo **100% propio**: SDK, formato de bundle, firma, sanitización, page-sniff, Studio y el catálogo entero se construyeron desde cero para PrismHub. El soporte y las decisiones del proyecto son y seguirán siendo de su creador, [Litdemonick](https://github.com/Litdemonick) ([LinkedIn](https://www.linkedin.com/in/carlos-miranda-89239339b/)).
+> 🌐 **El contenido no es de Prism+ ni de PrismHub.** Es de cada sitio de internet y de quienes lo crearon. Cada extensión solo se conecta a ese sitio, y siempre lleva su nombre y su dirección reales (`webSite`): nunca se esconde de dónde viene ni se le cambia el nombre.
+
+> Este repo tomó como idea y punto de partida el concepto de extensiones de **MiruApp**, pero es un desarrollo **100% propio**: SDK, formato de bundle, firma, sanitización, Studio y el catálogo entero se construyeron desde cero para PrismHub. El soporte y las decisiones del proyecto son y seguirán siendo de su creador, [Litdemonick](https://github.com/Litdemonick) ([LinkedIn](https://www.linkedin.com/in/carlos-miranda-89239339b/)).
 
 Cada extensión habla con una fuente (un sitio de anime, una API de manga, una plataforma de películas, un feed de video) y expone una interfaz unificada. El build genera **el formato nativo de PrismHub** automáticamente — cabecera `==PrismHubExtension==` + `export default class extends Extension` — así que todo lo que se publica aquí funciona directamente en la app.
 
-> 🌍 **Alcance:** anime, manga, manhwa, películas, series, documentales, TV en vivo, novelas, podcasts, feeds de video y más.
+> 🌍 **Alcance hoy:** anime, películas y series, mangas y manhwas, cómics y canales en vivo — las cinco zonas de PrismHub.
 
 > 🧪 **Catálogo verificado uno por uno.** Cada extensión se prueba desde el [Prism+ Studio](#studio) contra la fuente real antes de publicarse — nada se shippea sin testear.
 
@@ -40,7 +42,7 @@ Cada extensión habla con una fuente (un sitio de anime, una API de manga, una p
 - [🏗️ Arquitectura](#arquitectura)
 - [🛡️ Calidad y robustez](#calidad)
 - [🔐 Seguridad — firma de extensiones](#seguridad)
-- [🎞️ Reproducción de video — page-sniff por WebView](#video)
+- [🎞️ Reproducción de video](#video)
 - [🛠️ Prism+ Studio — administrar y probar extensiones](#studio)
 - [📦 Referencia del SDK](#sdk)
 - [🔧 Cómo escribir una extensión](#extension)
@@ -348,29 +350,26 @@ Cada `npm run build` firma automáticamente si `.keys/private.pem` está present
 
 <a id="video"></a>
 
-## 🎞️ Reproducción de video — page-sniff por WebView
+## 🎞️ Reproducción de video
 
-Los sitios de anime alojan el video en hosts embed (voe, streamwish, doodstream, mp4upload…) que ofuscan su stream y rotan la técnica seguido. En vez de pelear un resolver regex por host, PrismHub usa la lógica del **propio navegador**:
+Los sitios alojan el video en servidores externos (Voe, Okru, Streamwish, MP4Upload…). Cada extensión resuelve esos servidores con código propio y le devuelve a PrismHub la dirección directa del stream (`.m3u8` o `.mp4`) con las cabeceras que pida el servidor:
 
 ```
-watch() devuelve, además de los servidores que pudo resolver:
-  · pageUrl  → la URL de la página del episodio en el sitio
+watch() devuelve la lista de servidores que pudo resolver
+  · cada uno con su url directa, su calidad y sus cabeceras
 
-Si los resolvers nativos no sacan el stream, PrismHub:
-  1. carga pageUrl en un WebView OCULTO (pasa Cloudflare, corre el JS real)
-  2. monta los embeds del sitio en iframes y deja que sus players arranquen
-  3. intercepta el .m3u8/.mp4 que el player pide (hook de fetch/XHR/<video>)
-  4. lo reproduce NATIVO en el reproductor (mpv) — rápido, sin anuncios
+PrismHub:
+  1. reproduce el primero NATIVO en el reproductor (mpv) — rápido, sin anuncios
+  2. si falla, cambiar al siguiente es un toque, sin salir del episodio
 ```
 
-Por eso una extensión de video solo necesita devolver `pageUrl` (y los embeds que pueda); el page-sniff universal hace el resto. Mega es la única excepción (transmite cifrado dentro de su página).
+PrismHub ya no usa un navegador oculto como respaldo: lo que la extensión no resuelve, no se reproduce. Por eso conviene devolver todos los servidores que se puedan.
 
 ```typescript
 export async function watch(url: string): Promise<PrismWatch> {
-  const pageUrl = `${BASE}/ver/${url}`;
-  const html = await get(pageUrl);
-  // ...intentar resolver embeds...
-  return { streams: [...resueltos, ...embeds], pageUrl };  // pageUrl = fallback universal
+  const html = await get(`${BASE}/ver/${url}`);
+  // ...resolver cada embed a su stream directo...
+  return { streams: resueltos };
 }
 ```
 
@@ -620,7 +619,7 @@ export async function watch(url: string): Promise<PrismWatch> {
 | `{ streams: [], reason: 'premium_required' }` si no hay stream | Lanzar errores no controlados |
 | `url` siempre string no vacío en PrismEpisode / PrismItem | Retornar IDs numéricos directamente |
 | Construir el slug completo si la fuente usa números (`${animeSlug}-${n}`) | Esperar que el cliente lo construya |
-| `watch()` retorna URLs directas (m3u8/mp4) **y** `pageUrl` para el [page-sniff](#video) | Omitir `pageUrl`: sin él, si los resolvers fallan, no hay fallback universal |
+| `watch()` retorna todos los servidores que pudo resolver, con sus cabeceras | Devolver uno solo: si ese falla, no hay a cuál cambiar |
 | Encodear `[]` en query strings como `%5B%5D` — ej: `order%5Brating%5D=desc` | Usar `[]` literales en URLs — Dart/Dio puede codificarlos y causar rechazo de la API |
 
 ### Cómo manejar URLs de episodio construidas desde HTML
@@ -676,21 +675,28 @@ npm run build   # validate + typecheck + esbuild + test
 
 ## 📚 Catálogo de extensiones
 
-> 🧪 **Arranque limpio.** El catálogo se reinició para incluir **solo extensiones verificadas una por una** desde el [Studio](#studio). Las nuevas se agregan probadas; nada se shippea sin testear.
+> 🧪 **Verificadas una por una.** Cada extensión se prueba contra el sitio real antes de publicarse; nada se publica sin probar.
 
-**9 extensiones verificadas**
+**21 extensiones en el catálogo.** La lista completa y siempre al día es [`index.json`](index.json); estas son las de contenido general:
 
-| Extensión | Idioma | Fuente | Tipo | Estado |
-|-----------|--------|--------|------|--------|
-| **TioAnime** | ES | tioanime.com | Anime | ✅ probada |
-| **JKAnime** | ES | jkanime.net | Anime | ✅ probada |
-| **LaMovie** | ES | lamovie.org | Anime/Pelis | ✅ probada |
-| **ManhwaWeb** | ES | manhwaweb.com | Manhwa | ✅ probada |
-| **Olympus** | ES | olympusxyz.com | Manga | ✅ probada |
-| **TuMangaOnline** | ES | zonatmo.org | Manga | ✅ probada |
-| **ShadeManga** | ES | shademanga.com | Manga/Anime | ✅ probada |
-
-> Las extensiones de anime usan el [page-sniff por WebView](#video) como fallback universal de reproducción.
+| Extensión | Idioma | Sitio de origen | Zona en PrismHub |
+|-----------|--------|-----------------|------------------|
+| **AnimeAV1** | ES | animeav1.com | Anime |
+| **AnimeFLV** | ES | animeflv.or.at | Anime |
+| **Fútbol Libre** | ES | futbollibrefullhd.org | En vivo |
+| **Ikigai Mangas** | ES | visualikigai.cmpunjabrashancard.pk | Mangas |
+| **InkaPelis** | ES | inkapelis.cyou | Películas y series |
+| **JKAnime** | ES | jkanime.net | Anime |
+| **LaMovie** | ES | lamovie.org | Películas y series |
+| **MANGA Plus** | Varios | mangaplus.shueisha.co.jp | Mangas |
+| **MangaDex** | Varios | mangadex.org | Mangas |
+| **ManhwaWeb** | ES | manhwaweb.com | Mangas |
+| **Marmota Comics** | ES | marmota.me | Cómics |
+| **Olympus** | ES | olympusxyz.com | Mangas |
+| **ShadeManga** | ES | shademanga.com | Mangas y anime |
+| **TioAnime** | ES | tioanime.com | Anime |
+| **TuDeporte** | ES | tudeporte.lat | En vivo |
+| **TuMangaOnline** | ES | zonatmo.org | Mangas |
 
 ---
 
@@ -703,7 +709,7 @@ npm run build   # validate + typecheck + esbuild + test
 PrismHub ya viene configurado para alimentarse de este repositorio. No hay nada que integrar manualmente:
 
 1. Descarga el catálogo `index.json` y muestra las extensiones disponibles.
-2. Pre-instala el conjunto curado de nativas y descarga el resto bajo demanda.
+2. En una instalación nueva, la bienvenida propone un conjunto inicial y la persona elige; el resto se instala bajo demanda.
 3. Carga cada `.js` (formato `export default class extends Extension`) en su motor JS.
 
 ```
