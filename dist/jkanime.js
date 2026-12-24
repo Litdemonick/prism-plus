@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         JKAnime
-// @version      1.13.5
+// @version      1.13.6
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -1276,7 +1276,7 @@ function _parseCards(html) {
     const cover = setbgNearM && setbgNearM[1] || animePicM && animePicM[1] || dataSrcM && dataSrcM[1] || srcVal;
     const pos = imgM.index;
     const beforeImg = html.slice(Math.max(0, pos - 700), pos);
-    const allHrefs = [...beforeImg.matchAll(/href=["']https?:\/\/jkanime\.net\/([a-z0-9][a-z0-9-]{1,80}(?:\/\d+)?)\/["']/gi)];
+    const allHrefs = [...beforeImg.matchAll(/href=["']https?:\/\/jkanime\.net\/([a-z0-9][a-z0-9-]{1,300}(?:\/\d+)?)\/["']/gi)];
     const validHrefs = allHrefs.filter((m) => !_isNavSlug(_firstSegment(m[1])));
     if (validHrefs.length === 0) continue;
     const hrefM = validHrefs[validHrefs.length - 1];
@@ -1289,15 +1289,15 @@ function _parseCards(html) {
       title = altM[1].trim();
     } else {
       const afterImg = html.slice(pos + tag.length, pos + tag.length + 500);
-      const hLinkM = /<h[4-6][^>]*>\s*<a[^>]*>([^<]{2,80})<\/a>/i.exec(afterImg);
-      const hPlainM = /<h[4-6][^>]*>([^<]{2,80})<\/h[4-6]>/i.exec(afterImg);
-      const cardTitleM = /class="[^"]*(?:card-title|anime-title)[^"]*"[^>]*>([^<]{2,80})</i.exec(afterImg);
+      const hLinkM = /<h[4-6][^>]*>\s*<a[^>]*>([^<]{2,300})<\/a>/i.exec(afterImg);
+      const hPlainM = /<h[4-6][^>]*>([^<]{2,300})<\/h[4-6]>/i.exec(afterImg);
+      const cardTitleM = /class="[^"]*(?:card-title|anime-title)[^"]*"[^>]*>([^<]{2,300})</i.exec(afterImg);
       title = hLinkM && hLinkM[1].trim() || hPlainM && hPlainM[1].trim() || cardTitleM && cardTitleM[1].trim() || slug.replace(/-/g, " ");
     }
     items.push({ title: decodeEntities(title), url: slug, cover });
   }
   if (items.length === 0) {
-    const hrefRe = /href=["'](?:https?:\/\/jkanime\.net)?\/([a-z0-9][a-z0-9-]{1,80})\/["']/gi;
+    const hrefRe = /href=["'](?:https?:\/\/jkanime\.net)?\/([a-z0-9][a-z0-9-]{1,300})\/["']/gi;
     let hrefMatch;
     while ((hrefMatch = hrefRe.exec(html)) !== null) {
       const slug = hrefMatch[1];
@@ -1326,19 +1326,19 @@ function _parseCards(html) {
           }
         }
       }
-      const titleCtx = html.slice(pos, pos + 1200);
+      const titleCtx = html.slice(pos, pos + 1200 + slug.length * 4);
       let title = "";
-      const altM = /<img\b[^>]*\balt=["']([^"']{2,80})["'][^>]*>/i.exec(titleCtx);
+      const altM = /<img\b[^>]*\balt=["']([^"']{2,300})["'][^>]*>/i.exec(titleCtx);
       if (altM && !/logo|icon|banner|avatar/i.test(altM[1])) title = altM[1].trim();
       if (!title) {
         const linkEndCtx = html.slice(pos, pos + hrefMatch[0].length + 300);
-        const linkTextM = /href=["'][^"']+["'][^>]*>([^<]{2,80})</i.exec(linkEndCtx);
+        const linkTextM = /href=["'][^"']+["'][^>]*>([^<]{2,300})</i.exec(linkEndCtx);
         if (linkTextM) title = linkTextM[1].trim().replace(/\s+/g, " ");
       }
       if (!title) {
-        const hLinkM = /<h[4-6][^>]*>\s*<a[^>]*>([^<]{2,80})<\/a>/i.exec(titleCtx);
-        const hPlainM = /<h[2-6][^>]*>([^<]{2,80})<\/h[2-6]>/i.exec(titleCtx);
-        const spanM = /class="[^"]*(?:title|name|anime)[^"]*"[^>]*>([^<]{2,80})</i.exec(titleCtx);
+        const hLinkM = /<h[4-6][^>]*>\s*<a[^>]*>([^<]{2,300})<\/a>/i.exec(titleCtx);
+        const hPlainM = /<h[2-6][^>]*>([^<]{2,300})<\/h[2-6]>/i.exec(titleCtx);
+        const spanM = /class="[^"]*(?:title|name|anime)[^"]*"[^>]*>([^<]{2,300})</i.exec(titleCtx);
         title = hLinkM && hLinkM[1].trim() || hPlainM && hPlainM[1].trim() || spanM && spanM[1].trim() || slug.replace(/-/g, " ");
       }
       if (!cover) continue;

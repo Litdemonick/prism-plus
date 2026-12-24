@@ -1163,9 +1163,11 @@ function _parseCards(html: string): PrismItem[] {
 
     // Slug: buscar el ÚLTIMO href de anime (no de categoría) en los 700 chars
     // antes de la imagen. El más cercano = el del <a> que envuelve este card.
+    // Hasta 300 caracteres: con 80, los títulos japoneses largos (medido
+    // 2026-12-24: 7 de 12 en «tsuihou», de hasta 230) no salían en la búsqueda.
     const pos = imgM.index;
     const beforeImg = html.slice(Math.max(0, pos - 700), pos);
-    const allHrefs = [...beforeImg.matchAll(/href=["']https?:\/\/jkanime\.net\/([a-z0-9][a-z0-9-]{1,80}(?:\/\d+)?)\/["']/gi)];
+    const allHrefs = [...beforeImg.matchAll(/href=["']https?:\/\/jkanime\.net\/([a-z0-9][a-z0-9-]{1,300}(?:\/\d+)?)\/["']/gi)];
     // Filtrar slugs de navegación/categoría y tomar el último válido
     const validHrefs = allHrefs.filter(m => !_isNavSlug(_firstSegment(m[1])));
     if (validHrefs.length === 0) continue;
@@ -1182,11 +1184,11 @@ function _parseCards(html: string): PrismItem[] {
     } else {
       const afterImg = html.slice(pos + tag.length, pos + tag.length + 500);
       // <h4/5/6><a href="...">TÍTULO</a></h4/5/6>
-      const hLinkM = /<h[4-6][^>]*>\s*<a[^>]*>([^<]{2,80})<\/a>/i.exec(afterImg);
+      const hLinkM = /<h[4-6][^>]*>\s*<a[^>]*>([^<]{2,300})<\/a>/i.exec(afterImg);
       // <h4/5/6>TÍTULO</h4/5/6>
-      const hPlainM = /<h[4-6][^>]*>([^<]{2,80})<\/h[4-6]>/i.exec(afterImg);
+      const hPlainM = /<h[4-6][^>]*>([^<]{2,300})<\/h[4-6]>/i.exec(afterImg);
       // class="card-title" o "anime-title"
-      const cardTitleM = /class="[^"]*(?:card-title|anime-title)[^"]*"[^>]*>([^<]{2,80})</i.exec(afterImg);
+      const cardTitleM = /class="[^"]*(?:card-title|anime-title)[^"]*"[^>]*>([^<]{2,300})</i.exec(afterImg);
       title = (hLinkM  && hLinkM[1].trim())  ||
               (hPlainM && hPlainM[1].trim())  ||
               (cardTitleM && cardTitleM[1].trim()) ||
@@ -1200,7 +1202,7 @@ function _parseCards(html: string): PrismItem[] {
   // Soporta hrefs absolutos (https://jkanime.net/slug/) Y relativos (/slug/)
   // ya que el directorio usa rutas relativas mientras la búsqueda usa absolutas.
   if (items.length === 0) {
-    const hrefRe = /href=["'](?:https?:\/\/jkanime\.net)?\/([a-z0-9][a-z0-9-]{1,80})\/["']/gi;
+    const hrefRe = /href=["'](?:https?:\/\/jkanime\.net)?\/([a-z0-9][a-z0-9-]{1,300})\/["']/gi;
     let hrefMatch: RegExpExecArray | null;
     while ((hrefMatch = hrefRe.exec(html)) !== null) {
       const slug = hrefMatch[1];
@@ -1251,23 +1253,27 @@ function _parseCards(html: string): PrismItem[] {
       // <h5><a>título</a></h5> del card, y ese segundo href (con el título
       // real) puede aparecer a ~800 chars del primero — con 800 la ventana
       // cortaba el <h5> a la mitad y nunca llegaba a leer el título.
-      const titleCtx = html.slice(pos, pos + 1200);
+      // Y crece con la dirección: la tarjeta la repite cuatro veces (dos
+      // enlaces, `data-setbg` y `background-image`), así que con un título
+      // largo (hasta 230 caracteres, medido 2026-12-24) el <h5> queda más allá
+      // de los 1200 y se mostraba la dirección en minúsculas en vez del título.
+      const titleCtx = html.slice(pos, pos + 1200 + slug.length * 4);
       let title = '';
       // 1) alt de la imagen (si no es decorativo)
-      const altM = /<img\b[^>]*\balt=["']([^"']{2,80})["'][^>]*>/i.exec(titleCtx);
+      const altM = /<img\b[^>]*\balt=["']([^"']{2,300})["'][^>]*>/i.exec(titleCtx);
       if (altM && !/logo|icon|banner|avatar/i.test(altM[1])) title = altM[1].trim();
       // 2) texto directamente dentro del <a href="...slug...">TEXTO</a>
       if (!title) {
         const linkEndCtx = html.slice(pos, pos + hrefMatch[0].length + 300);
-        const linkTextM = /href=["'][^"']+["'][^>]*>([^<]{2,80})</i.exec(linkEndCtx);
+        const linkTextM = /href=["'][^"']+["'][^>]*>([^<]{2,300})</i.exec(linkEndCtx);
         if (linkTextM) title = linkTextM[1].trim().replace(/\s+/g, ' ');
       }
       // 3) headings y spans de título en el contexto
       if (!title) {
         // <h4/5/6><a>TÍTULO</a> — estructura más común en jkanime
-        const hLinkM = /<h[4-6][^>]*>\s*<a[^>]*>([^<]{2,80})<\/a>/i.exec(titleCtx);
-        const hPlainM = /<h[2-6][^>]*>([^<]{2,80})<\/h[2-6]>/i.exec(titleCtx);
-        const spanM = /class="[^"]*(?:title|name|anime)[^"]*"[^>]*>([^<]{2,80})</i.exec(titleCtx);
+        const hLinkM = /<h[4-6][^>]*>\s*<a[^>]*>([^<]{2,300})<\/a>/i.exec(titleCtx);
+        const hPlainM = /<h[2-6][^>]*>([^<]{2,300})<\/h[2-6]>/i.exec(titleCtx);
+        const spanM = /class="[^"]*(?:title|name|anime)[^"]*"[^>]*>([^<]{2,300})</i.exec(titleCtx);
         title = (hLinkM  && hLinkM[1].trim())  ||
                 (hPlainM && hPlainM[1].trim())  ||
                 (spanM   && spanM[1].trim())    ||
