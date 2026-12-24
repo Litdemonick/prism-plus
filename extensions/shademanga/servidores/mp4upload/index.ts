@@ -20,7 +20,13 @@ import { pedir, type ServidorResuelto } from '../comun';
 
 /** La dirección del vídeo dentro de la página del embed, o null. */
 function direccionEn(html: string): string | null {
-  const candidatos = html.match(/https?:[^"'\s]+\.mp4[^"'\s]*/g) ?? [];
+  // El mp4 tiene que ser el ARCHIVO (ruta que termina en .mp4), no cualquier
+  // dirección con «.mp4» adentro: `www.mp4upload.com` lo tiene en el nombre
+  // del sitio. Con el patrón viejo salía el GIF de seguimiento del sitio en
+  // un vídeo vivo y la portada del sitio en uno borrado (medido 2026-12-24:
+  // ningún MP4Upload abría).
+  const candidatos =
+    html.match(/https?:\/\/[^"'\s/]+\/[^"'\s]*\.mp4(?:\?[^"'\s]*)?(?=["'\s]|$)/g) ?? [];
   return candidatos.find((u) => !/\.(?:css|js|jpg|png)/.test(u)) ?? null;
 }
 

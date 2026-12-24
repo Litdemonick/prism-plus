@@ -28,6 +28,8 @@
 // Por eso se descarta explícitamente: si lo único que hay es el relleno, este
 // resolver devuelve null, que es la forma de decir "acá no hay nada".
 
+declare function sendMessage(channel: string, data: string): Promise<string>;
+
 import { pedir, type ServidorResuelto } from '../comun';
 
 /** El relleno que pone el sitio cuando el episodio no está subido. */
@@ -77,6 +79,26 @@ export async function estaVivo(url: string, referer: string): Promise<boolean | 
   const mp4 = /(?:file|src|source)\s*:\s*["']([^"']+\.mp4[^"']*)["']/i.exec(html)?.[1];
   if (!mp4) return /\.mp4/.test(html) ? true : null;
   const direccion = mp4.replace(/\\\//g, '/').replace(/^\/\//, 'https://');
-  const byte = await pedir(direccion, 'https://www.yourupload.com/', { Range: 'bytes=0-0' });
-  return byte !== null ? true : null;
+  // El código de la respuesta importa: medido 2026-12-24, 3 de 5 vídeos cuya
+  // página estaba bien tenían el archivo VACÍO en el CDN (0 bytes, y con
+  // Range contesta 416). Antes cualquier respuesta contaba como «anda».
+  try {
+    const crudo = await sendMessage(
+      'request',
+      JSON.stringify([
+        direccion,
+        {
+          method: 'get',
+          headers: { Referer: 'https://www.yourupload.com/', Range: 'bytes=0-15' },
+          comoBytes: true,
+        },
+      ]),
+    );
+    const r = JSON.parse(crudo) as { status?: number; base64?: string };
+    if (r.status === 416 || r.status === 404) return false;
+    if ((r.status === 200 || r.status === 206) && (r.base64 ?? '').length > 0) return true;
+    return null;
+  } catch {
+    return null;
+  }
 }

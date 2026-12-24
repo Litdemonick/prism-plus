@@ -35,3 +35,15 @@ export async function resolver(url: string, referer: string): Promise<ServidorRe
   const completa = destino.indexOf('http') === 0 ? destino : `https:${destino}`;
   return { url: completa, headers: { Referer: 'https://mixdrop.top/' } };
 }
+
+/**
+ * Si el vídeo sigue en Mixdrop: false si la página dice «We can't find the
+ * video/file» (medido 2026-12-24), null si no se sabe. Nunca se usa «Removed»
+ * suelto: el código de la página trae `listenerRemoved` aunque el vídeo esté.
+ */
+export async function estaVivo(url: string, referer: string): Promise<boolean | null> {
+  const html = await pedir(url, referer);
+  if (!html) return null;
+  if (/We can.t find the (?:video|file)/i.test(html)) return false;
+  return /MDCore|delivery|wurl/i.test(html) ? true : null;
+}

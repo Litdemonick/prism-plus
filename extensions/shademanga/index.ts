@@ -540,6 +540,9 @@ async function _watchEpisode(token: string, numero: string): Promise<PrismWatch>
   const candidatos: Candidato[] = [];
   for (const e of embeds) {
     if (!e?.embedUrl) continue;
+    // El sitio a veces arma el botón sin el código del vídeo
+    // (`mp4upload.com/embed-undef.html`, medido 2026-12-24): no abre nunca.
+    if (/[-/]undef(?:ined)?(?:\.html)?$/i.test(e.embedUrl)) continue;
     const ficha = fichaDe(e.embedUrl);
     if (!ficha || !ficha.nativo) {
       console.log(`[sm] servidor sin reproducción en la app, no se ofrece: ${e.servidor} ${e.embedUrl.slice(0, 50)}`);

@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ShadeManga
-// @version      1.4.9
+// @version      1.4.10
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -110,28 +110,8 @@ ${desempaquetarTodo(html)}`.replace(/\\\//g, "/");
   return null;
 }
 
-// extensions/shademanga/servidores/doodstream/index.ts
-async function resolver(_url, _referer) {
-  return null;
-}
-
-// extensions/shademanga/servidores/filelions/index.ts
-async function resolver2(_url, _referer) {
-  return null;
-}
-
-// extensions/shademanga/servidores/filemoon/index.ts
-async function resolver3(_url, _referer) {
-  return null;
-}
-
-// extensions/shademanga/servidores/hd/index.ts
-async function resolver4(_url, _referer) {
-  return null;
-}
-
 // extensions/shademanga/servidores/mixdrop/index.ts
-async function resolver5(url, referer) {
+async function resolver(url, referer) {
   const html = await pedir(url, referer);
   if (!html) return null;
   const desempaquetado = desempaquetarTodo(html);
@@ -145,21 +125,27 @@ async function resolver5(url, referer) {
   const completa = destino.indexOf("http") === 0 ? destino : `https:${destino}`;
   return { url: completa, headers: { Referer: "https://mixdrop.top/" } };
 }
+async function estaVivo(url, referer) {
+  const html = await pedir(url, referer);
+  if (!html) return null;
+  if (/We can.t find the (?:video|file)/i.test(html)) return false;
+  return /MDCore|delivery|wurl/i.test(html) ? true : null;
+}
 
 // extensions/shademanga/servidores/mp4upload/index.ts
 function direccionEn(html) {
   var _a, _b;
-  const candidatos = (_a = html.match(/https?:[^"'\s]+\.mp4[^"'\s]*/g)) != null ? _a : [];
+  const candidatos = (_a = html.match(/https?:\/\/[^"'\s/]+\/[^"'\s]*\.mp4(?:\?[^"'\s]*)?(?=["'\s]|$)/g)) != null ? _a : [];
   return (_b = candidatos.find((u) => !/\.(?:css|js|jpg|png)/.test(u))) != null ? _b : null;
 }
-async function resolver6(url, referer) {
+async function resolver2(url, referer) {
   const html = await pedir(url, referer);
   if (!html) return null;
   const real = direccionEn(html);
   if (!real) return null;
   return { url: real, headers: { Referer: "https://www.mp4upload.com/" } };
 }
-async function estaVivo(url, referer) {
+async function estaVivo2(url, referer) {
   const html = await pedir(url, referer);
   if (html === null) return null;
   if (html.length < 100 && /deleted/i.test(html)) return false;
@@ -182,7 +168,7 @@ async function _meta(url) {
     return null;
   }
 }
-async function resolver7(url) {
+async function resolver3(url) {
   var _a, _b;
   const meta = await _meta(url);
   const videos = ((_a = meta == null ? void 0 : meta.videos) != null ? _a : []).filter((v) => v.url);
@@ -191,7 +177,7 @@ async function resolver7(url) {
   const dir = elegido.url.startsWith("//") ? `https:${elegido.url}` : elegido.url;
   return { url: dir };
 }
-async function estaVivo2(url) {
+async function estaVivo3(url) {
   var _a;
   const meta = await _meta(url);
   if (!meta) return null;
@@ -206,7 +192,7 @@ var MARCAS = [
   "ondemandHls\\&quot;:\\&quot;",
   "ondemandHls&quot;:&quot;"
 ];
-async function resolver8(url) {
+async function resolver4(url) {
   const html = await pedir(url, "https://ok.ru/");
   if (!html) return null;
   for (const marca of MARCAS) {
@@ -220,7 +206,7 @@ async function resolver8(url) {
   }
   return null;
 }
-async function estaVivo3(url) {
+async function estaVivo4(url) {
   const html = await pedir(url, "https://ok.ru/");
   if (!html) return null;
   if (MARCAS.some((m) => html.indexOf(m) !== -1)) return true;
@@ -232,7 +218,7 @@ async function estaVivo3(url) {
 function esRelleno(u) {
   return u.indexOf("novideo") !== -1;
 }
-async function resolver9(url, referer) {
+async function resolver5(url, referer) {
   var _a, _b;
   const html = await pedir(url, referer);
   if (!html) return null;
@@ -248,8 +234,8 @@ async function resolver9(url, referer) {
   if (realRel) return { url: `https:${realRel}`, headers: hdrs };
   return null;
 }
-async function estaVivo4(url, referer) {
-  var _a;
+async function estaVivo5(url, referer) {
+  var _a, _b;
   const html = await pedir(url, referer);
   if (!html) return null;
   if (html.indexOf("novideo") !== -1) return false;
@@ -258,8 +244,25 @@ async function estaVivo4(url, referer) {
   const mp4 = (_a = /(?:file|src|source)\s*:\s*["']([^"']+\.mp4[^"']*)["']/i.exec(html)) == null ? void 0 : _a[1];
   if (!mp4) return /\.mp4/.test(html) ? true : null;
   const direccion = mp4.replace(/\\\//g, "/").replace(/^\/\//, "https://");
-  const byte = await pedir(direccion, "https://www.yourupload.com/", { Range: "bytes=0-0" });
-  return byte !== null ? true : null;
+  try {
+    const crudo = await sendMessage(
+      "request",
+      JSON.stringify([
+        direccion,
+        {
+          method: "get",
+          headers: { Referer: "https://www.yourupload.com/", Range: "bytes=0-15" },
+          comoBytes: true
+        }
+      ])
+    );
+    const r = JSON.parse(crudo);
+    if (r.status === 416 || r.status === 404) return false;
+    if ((r.status === 200 || r.status === 206) && ((_b = r.base64) != null ? _b : "").length > 0) return true;
+    return null;
+  } catch (e) {
+    return null;
+  }
 }
 
 // extensions/shademanga/servidores/index.ts
@@ -269,53 +272,24 @@ var SERVIDORES = [
     hosts: ["yourupload", "yupload"],
     botones: 31,
     nativo: true,
-    resolver: resolver9,
-    estaVivo: estaVivo4
+    resolver: resolver5,
+    estaVivo: estaVivo5
   },
   {
     boton: "Mp4upload",
     hosts: ["mp4upload"],
     botones: 96,
     nativo: true,
-    resolver: resolver6,
-    estaVivo
-  },
-  {
-    boton: "HD",
-    hosts: ["zilla-networks"],
-    botones: 46,
-    nativo: false,
-    resolver: resolver4
-  },
-  {
-    boton: "filemoon",
-    hosts: ["bysesukior", "byse.", "bysekoze"],
-    botones: 20,
-    nativo: false,
-    resolver: resolver3
-  },
-  {
-    // Tres oes, no dos — ver la carpeta. `playmogo` va acá porque es a donde
-    // redirige, para que la ficha lo siga reconociendo si el sitio lo cambia.
-    boton: "doodstream",
-    hosts: ["dooodster", "playmogo", "dood"],
-    botones: 19,
-    nativo: false,
-    resolver
+    resolver: resolver2,
+    estaVivo: estaVivo2
   },
   {
     boton: "mixdrop",
     hosts: ["mixdrop", "mxdrop", "xdrop"],
     botones: 19,
     nativo: true,
-    resolver: resolver5
-  },
-  {
-    boton: "filelions",
-    hosts: ["filelions"],
-    botones: 19,
-    nativo: false,
-    resolver: resolver2
+    resolver,
+    estaVivo
   },
   // Maru (my.mail.ru) se suma el 2026-10-27: se creía muerto (los borrados dan
   // 404), pero los que están se reproducen directo en 720p. Ver su carpeta.
@@ -324,8 +298,8 @@ var SERVIDORES = [
     hosts: ["mail.ru"],
     botones: 7,
     nativo: true,
-    resolver: resolver7,
-    estaVivo: estaVivo2
+    resolver: resolver3,
+    estaVivo: estaVivo3
   },
   // Okru se suma el 2026-10-27: aparecía en los episodios sin resolvedor y
   // ninguno de sus 7 botones abría. Copiado de tioanime. Va último: en lo
@@ -335,8 +309,8 @@ var SERVIDORES = [
     hosts: ["ok.ru", "okru"],
     botones: 0,
     nativo: true,
-    resolver: resolver8,
-    estaVivo: estaVivo3
+    resolver: resolver4,
+    estaVivo: estaVivo4
   }
 ];
 function fichaDe(url) {
@@ -662,6 +636,7 @@ async function _watchEpisode(token, numero) {
   const candidatos = [];
   for (const e of embeds) {
     if (!(e == null ? void 0 : e.embedUrl)) continue;
+    if (/[-/]undef(?:ined)?(?:\.html)?$/i.test(e.embedUrl)) continue;
     const ficha = fichaDe(e.embedUrl);
     if (!ficha || !ficha.nativo) {
       console.log(`[sm] servidor sin reproducci\xF3n en la app, no se ofrece: ${e.servidor} ${e.embedUrl.slice(0, 50)}`);
@@ -991,7 +966,10 @@ function _epApp(e, primeroName) {
 }
 
 export default class extends Extension {
-  async latest(page) { return latest(page); }
+  // El segundo argumento son las opciones de la app (hoy: `{adultos: true}`
+  // con el modo para adultos de la sesión encendido). Una extensión que no las usa
+  // las ignora; sin pasarlas, ninguna podía enterarse.
+  async latest(page, opciones) { return latest(page, opciones); }
   async search(kw, page, filter) { return search(kw, page, filter); }
   async createFilter(filter) { return (typeof createFilter === 'function') ? createFilter(filter) : {}; }
   async top(filter, page) { return (typeof top === 'function') ? top(filter, page) : []; }
@@ -1084,8 +1062,16 @@ export default class extends Extension {
   async watch(url) {
     // Fast-path 1: URL ya resuelta (stream directo .m3u8 o .mp4).
     // El wrapper del build script la devuelve sin llamar a la extensión.
+    //
+    // Salvo que la extensión diga que ESA dirección hay que volver a
+    // resolverla (`volverAResolver`, opcional: si no la define, nada cambia).
+    // Es el caso de un CDN que pide una credencial que no viaja con la
+    // dirección y que además vence: devuelta tal cual, con cabeceras vacías,
+    // da 403. Medido con Vimeos en LaMovie (2026-12-22).
+    var _reresolver = typeof volverAResolver === 'function' &&
+        volverAResolver(url) === true;
     if (typeof url === 'string' && url.indexOf('http') === 0 &&
-        _isDirectMediaUrl(url)) {
+        _isDirectMediaUrl(url) && !_reresolver) {
       return { type: _mediaType(url), url: url, headers: {} };
     }
 

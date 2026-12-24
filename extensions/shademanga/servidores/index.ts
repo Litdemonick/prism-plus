@@ -40,19 +40,14 @@
 // era la extensión: eran los pedidos pisándose. Cualquier medición de este sitio
 // va secuencial.
 //
-// ── Lo que resuelve y lo que no ─────────────────────────────────────────────
+// ── Lo que quedó (2026-12-24) ───────────────────────────────────────────────
 //
-// Tres de los siete reproducen en la app y llegan al ~146 de los botones. De
-// los otros cuatro, ninguno es cosa del enrutado: se probaron uno por uno con
-// el resolver que les correspondía por familia y ninguno saca la dirección
-// —está anotado en cada carpeta—. El de filelions es el más claro: el dominio
-// ni siquiera contesta.
+// HD (zilla-networks), filemoon, doodstream y filelions salieron del código:
+// ninguno reproducía en la app —el de filelions ni siquiera contesta— y eran
+// botones que no se ofrecían. Quedan los que abren: YourUpload, Mp4upload,
+// mixdrop, Maru y Okru, cada uno con su chequeo de vídeo borrado.
 
 import { type ServidorResuelto, pedir, hostDe, buscarDireccion } from './comun';
-import * as doodstream from './doodstream';
-import * as filelions from './filelions';
-import * as filemoon from './filemoon';
-import * as hd from './hd';
 import * as mixdrop from './mixdrop';
 import * as mp4upload from './mp4upload';
 import * as maru from './mail.ru';
@@ -105,41 +100,12 @@ export const SERVIDORES: Servidor[] = [
     estaVivo: mp4upload.estaVivo,
   },
   {
-    boton: 'HD',
-    hosts: ['zilla-networks'],
-    botones: 46,
-    nativo: false,
-    resolver: hd.resolver,
-  },
-  {
-    boton: 'filemoon',
-    hosts: ['bysesukior', 'byse.', 'bysekoze'],
-    botones: 20,
-    nativo: false,
-    resolver: filemoon.resolver,
-  },
-  {
-    // Tres oes, no dos — ver la carpeta. `playmogo` va acá porque es a donde
-    // redirige, para que la ficha lo siga reconociendo si el sitio lo cambia.
-    boton: 'doodstream',
-    hosts: ['dooodster', 'playmogo', 'dood'],
-    botones: 19,
-    nativo: false,
-    resolver: doodstream.resolver,
-  },
-  {
     boton: 'mixdrop',
     hosts: ['mixdrop', 'mxdrop', 'xdrop'],
     botones: 19,
     nativo: true,
     resolver: mixdrop.resolver,
-  },
-  {
-    boton: 'filelions',
-    hosts: ['filelions'],
-    botones: 19,
-    nativo: false,
-    resolver: filelions.resolver,
+    estaVivo: mixdrop.estaVivo,
   },
   // Maru (my.mail.ru) se suma el 2026-10-27: se creía muerto (los borrados dan
   // 404), pero los que están se reproducen directo en 720p. Ver su carpeta.
