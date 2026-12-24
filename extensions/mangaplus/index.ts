@@ -382,6 +382,8 @@ export async function detail(url: string): Promise<PrismDetail> {
   return {
     ...base,
     episodes: [],
+    // Los grupos son idiomas: PrismHub los ofrece en un desplegable.
+    grupos: 'idioma',
     seasons: grupos.map((g) => ({
       title: nombreDelIdioma(g.v.idioma),
       episodes: episodiosDe(g.f),

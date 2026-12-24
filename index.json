@@ -341,7 +341,7 @@
     {
       "name": "MANGA Plus",
       "package": "io.prismhub.mangaplus",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "PrismPlus",
       "type": "manga",
       "icon": "",
@@ -351,8 +351,8 @@
       "license": "MIT",
       "latestLabel": "ultimas-actualizaciones",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/mangaplus.js",
-      "sha256": "88382d9a4efecb1213a47d9ca2aff5d7a93464bbe474bfc5fcfc214b588fb75a",
-      "signature": "KDwmwhUi0MBYvKnSh5NWAaG45CqxZqO8ht6TrFt6Z5Eh902cu+uix+UIwoI3RcmT5x/PkfnqyoFJLggv0wqCBQ=="
+      "sha256": "0ad2661554cd206e25e1967e29872e503b106653f65abaf7407c1a8074c6b855",
+      "signature": "/tv6ocqat3QOb3lO3QvnihkwL9BTdnSXXsk7mu/EBr7OxuLicVMjXNvaAStAly2VHZXYMtOOIMCqpXhTvCUICw=="
     }
   ]
 }

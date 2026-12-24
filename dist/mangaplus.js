@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         MANGA Plus
-// @version      1.0.1
+// @version      1.0.2
 // @author       PrismPlus
 // @lang         multi
 // @license      MIT
@@ -551,6 +551,8 @@ async function detail(url) {
   if (grupos.length <= 1) return __spreadProps(__spreadValues({}, base), { episodes: episodiosDe(principal) });
   return __spreadProps(__spreadValues({}, base), {
     episodes: [],
+    // Los grupos son idiomas: PrismHub los ofrece en un desplegable.
+    grupos: "idioma",
     seasons: grupos.map((g) => ({
       title: nombreDelIdioma(g.v.idioma),
       episodes: episodiosDe(g.f)
