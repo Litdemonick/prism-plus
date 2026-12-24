@@ -124,7 +124,7 @@
     {
       "name": "JKAnime",
       "package": "io.prismhub.jkanime",
-      "version": "1.13.3",
+      "version": "1.13.4",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -135,8 +135,8 @@
       "license": "MIT",
       "latestLabel": "programacion",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/jkanime.js",
-      "sha256": "af2858f794bf03a0752b125e740967a635234b7ba26d5193af026f8fc2651d3e",
-      "signature": "cLWTKdNUJVhcWBwlYVfq3J6fmMEykoy/cCS5D/rrpzwybMqKEJPAyrwb8iN8BNZWrZ6pC8gOJeiaURuX8+MwAw=="
+      "sha256": "beee3251626574d2e6894d8a717bb30cb8aa1d21493c08da0fee936a9061b6ce",
+      "signature": "iCW7pGaxDQvfgr4YL3/wQLYbdjJVahuK04Bn9tMSZpe/UCZYApATl3N44gb1+qEhNGJX2HmFIequWEcmyjquAw=="
     },
     {
       "name": "LaMovie",

@@ -142,6 +142,32 @@ function _parseProgramacion(html: string): PrismItem[] {
   return items;
 }
 
+/**
+ * Una tarjeta por serie en la programación: cuando una serie sube dos
+ * episodios juntos, la portada los lista por separado y se veían tarjetas
+ * repetidas (medido 2026-12-24: Mahou no Shimai Lulutto Lilly Part 2 con el 10
+ * y el 11). Se deja la del episodio más alto, en el lugar de la primera.
+ */
+function _unaPorSerie(items: PrismItem[]): PrismItem[] {
+  const partes = (url: string) => /jkanime\.net\/([^/]+)\/(\d+(?:\.\d+)?)\/?$/.exec(url);
+  const lugar = new Map<string, number>();
+  const salida: PrismItem[] = [];
+  for (const x of items) {
+    const m = partes(x.url);
+    const serie = m?.[1] ?? x.url;
+    const i = lugar.get(serie);
+    if (i === undefined) {
+      lugar.set(serie, salida.length);
+      salida.push(x);
+      continue;
+    }
+    const n = parseFloat(m?.[2] ?? '0');
+    const antes = parseFloat(partes(salida[i].url)?.[2] ?? '0');
+    if (n > antes) salida[i] = x;
+  }
+  return salida;
+}
+
 export async function latest(
   page: number,
   filter?: Record<string, string[]>,
@@ -159,7 +185,7 @@ export async function latest(
     try {
       const portada = await _get(BASE);
       const programacion = _parseProgramacion(portada);
-      if (programacion.length) return programacion;
+      if (programacion.length) return _unaPorSerie(programacion);
     } catch {
       // Sin portada se sigue por el directorio, que es lo que hacia antes.
     }
