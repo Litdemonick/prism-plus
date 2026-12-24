@@ -490,7 +490,11 @@ export async function detail(url: string): Promise<PrismDetail> {
   if (original && _TIPOS[original]) extra['Tipo'] = _TIPOS[original];
   if (a.publicationDemographic) extra['Demografía'] = String(a.publicationDemographic);
 
-  const episodios = await _capitulos(id);
+  const disponibles = Array.isArray(a.availableTranslatedLanguages)
+    ? (a.availableTranslatedLanguages as unknown[]).map(String)
+    : [];
+  const grupos = await _capitulos(id, disponibles);
+  const episodios = grupos.flatMap((g) => g.episodios);
   // ── Sin nada que leer: decirlo ──────────────────────────────────────────
   //
   // Hay obras cuyos capítulos están TODOS en la web del editor, no en
@@ -513,7 +517,15 @@ export async function detail(url: string): Promise<PrismDetail> {
     status: _ESTADO_PRISM[a.status as string],
     year: typeof a.year === 'number' ? a.year : undefined,
     extra: Object.keys(extra).length ? extra : undefined,
-    episodes: episodios,
+    // Varios idiomas: uno por grupo, y PrismHub los muestra en un desplegable
+    // (`grupos: 'idioma'`). Uno solo: la lista de siempre.
+    ...(grupos.length > 1
+      ? {
+          episodes: [],
+          seasons: grupos.map((g) => ({ title: g.nombre, episodes: g.episodios })),
+          grupos: 'idioma' as const,
+        }
+      : { episodes: grupos[0]?.episodios ?? [] }),
     adult: _esAdulto(a.contentRating),
   };
 }
@@ -530,19 +542,92 @@ const _TOPE_DE_ENTRADAS = 5000;
 
 type Capitulo = { id: string; attributes: Record<string, any> };
 
-async function _capitulos(id: string): Promise<PrismEpisode[]> {
-  // ── Primero en español; si no hay, UN solo idioma ───────────────────────
-  //
-  // «Últimas actualizaciones» trae todos los idiomas, como el sitio, así que
-  // hay fichas sin nada en español. Antes se pedían todos los idiomas juntos y
-  // quedaban mezclados capítulo a capítulo (medido: One Piece en portugués,
-  // catalán y árabe intercalados; Jujutsu Kaisen en azerí y kazajo). Ahora se
-  // elige uno: el que tenga más capítulos, salvo que el inglés —el más leído
-  // después del español— tenga al menos la mitad. Sin esa condición One Piece
-  // salía en inglés con 1 solo capítulo habiendo idiomas con más de 250.
-  const enEspanol = await _entradas(id, _idiomas());
-  if (enEspanol.length) return _lista(enEspanol, false);
+/**
+ * El idioma de la interfaz de PrismHub (`es` o `en`), con la clave reservada
+ * que la app contesta por `getSetting`. Una app que no la conoce devuelve
+ * vacío (o el banco tira error): ahí, español como siempre.
+ */
+async function _idiomaDeLaApp(): Promise<'es' | 'en'> {
+  try {
+    const r = await sendMessage('getSetting', JSON.stringify(['prism:idioma-de-la-app']));
+    return String(r ?? '').replace(/"/g, '').trim().toLowerCase().startsWith('en') ? 'en' : 'es';
+  } catch {
+    return 'es';
+  }
+}
 
+/** Un idioma de la ficha: su nombre y los códigos de MangaDex que junta. */
+type IdiomaDeFicha = { nombre: string; codigos: string[] };
+
+// Como mucho tantos idiomas en una ficha. Cada uno es al menos un pedido (una
+// obra larga, varios), y MangaDex limita los pedidos por segundo: con todos
+// los de One Piece la ficha tardaría demasiado en abrir.
+const _TOPE_DE_IDIOMAS = 6;
+
+/**
+ * Los idiomas en que se ofrece la obra, en orden: el de la app primero
+ * (español junta `es` y `es-la`, como en todo lo demás), después el otro de
+ * los dos, después los más traducidos del catálogo (el orden de `_IDIOMAS`) y
+ * al final el resto. Solo los que la obra dice tener.
+ */
+function _idiomasDeLaFicha(disponibles: string[], app: 'es' | 'en'): IdiomaDeFicha[] {
+  const hay = new Set(disponibles);
+  const salida: IdiomaDeFicha[] = [];
+  const usados = new Set<string>();
+  const sumar = (nombre: string, codigos: string[]) => {
+    const presentes = codigos.filter((c) => hay.has(c) && !usados.has(c));
+    if (!presentes.length) return;
+    presentes.forEach((c) => usados.add(c));
+    salida.push({ nombre, codigos: presentes });
+  };
+  const espanol = () => sumar('Español', ['es', 'es-la']);
+  const ingles = () => sumar('Inglés', ['en']);
+  if (app === 'en') { ingles(); espanol(); } else { espanol(); ingles(); }
+  for (const [codigo, nombre] of Object.entries(_IDIOMAS)) sumar(nombre, [codigo]);
+  for (const codigo of [...hay].sort()) sumar(codigo.toUpperCase(), [codigo]);
+  return salida.slice(0, _TOPE_DE_IDIOMAS);
+}
+
+/**
+ * Los capítulos de la obra, un grupo por idioma.
+ *
+ * Antes se mostraba UNO solo (español, o el más completo si no había), sin
+ * forma de elegir otro. Ahora la ficha trae varios y PrismHub los ofrece en
+ * un desplegable, con el idioma de la app primero. Cada idioma por separado:
+ * pedidos todos juntos quedaban mezclados capítulo a capítulo (medido: One
+ * Piece en portugués, catalán y árabe intercalados).
+ *
+ * Sin la lista de idiomas de la obra (respuesta vieja o incompleta), como
+ * antes: español; si no hay, todos y se queda el más completo.
+ */
+async function _capitulos(
+  id: string,
+  disponibles: string[],
+): Promise<Array<{ nombre: string; episodios: PrismEpisode[] }>> {
+  const app = await _idiomaDeLaApp();
+  const idiomas = _idiomasDeLaFicha(disponibles, app);
+  if (idiomas.length) {
+    const grupos: Array<{ nombre: string; episodios: PrismEpisode[] } | null> =
+      new Array(idiomas.length).fill(null);
+    // De a dos: MangaDex corta con 429 si se le pide mucho de golpe.
+    for (let i = 0; i < idiomas.length; i += 2) {
+      await Promise.all(idiomas.slice(i, i + 2).map(async (idioma, j) => {
+        try {
+          const entradas = await _entradas(id, idioma.codigos);
+          if (entradas.length) {
+            grupos[i + j] = { nombre: idioma.nombre, episodios: _lista(entradas, false) };
+          }
+        } catch {
+          // Ese idioma no contestó: los demás siguen.
+        }
+      }));
+    }
+    const llenos = grupos.filter((g): g is { nombre: string; episodios: PrismEpisode[] } => !!g);
+    if (llenos.length) return llenos;
+  }
+
+  const enEspanol = await _entradas(id, _idiomas());
+  if (enEspanol.length) return [{ nombre: 'Español', episodios: _lista(enEspanol, false) }];
   const todas = await _entradas(id, undefined);
   const porIdioma = new Map<string, Capitulo[]>();
   for (const c of todas) {
@@ -551,7 +636,8 @@ async function _capitulos(id: string): Promise<PrismEpisode[]> {
     porIdioma.get(idioma)!.push(c);
   }
   // Se cuentan capítulos DISTINTOS, no entradas: diez grupos subiendo el
-  // capítulo 1 no hacen una traducción más completa.
+  // capítulo 1 no hacen una traducción más completa. El inglés gana si tiene
+  // al menos la mitad del más completo.
   const distintos = (l: Capitulo[]) =>
     new Set(l.map((c) => c.attributes?.chapter ?? c.id)).size;
   let elegido: Capitulo[] | undefined;
@@ -565,7 +651,7 @@ async function _capitulos(id: string): Promise<PrismEpisode[]> {
   }
   const ingles = porIdioma.get('en');
   if (ingles && distintos(ingles) * 2 >= mejor) elegido = ingles;
-  return _lista(elegido ?? [], true);
+  return elegido?.length ? [{ nombre: '', episodios: _lista(elegido, true) }] : [];
 }
 
 /** Las entradas del feed con páginas, en orden de capítulo. */
@@ -588,7 +674,16 @@ async function _entradas(
     const tanda = r.data ?? [];
     // Sin páginas no hay nada que abrir. Pasa con capítulos recién creados
     // que todavía no tienen las imágenes subidas.
-    for (const c of tanda) if (c.attributes?.pages) salida.push(c);
+    // Ni los que todavía no salieron: MangaDex lista capítulos programados
+    // (medido: uno en francés con `readableAt` del 2 de enero) y el servidor
+    // de páginas da 404 hasta esa fecha. Aparecen solos cuando se publican.
+    const ahora = Date.now();
+    for (const c of tanda) {
+      if (!c.attributes?.pages) continue;
+      const desde = Date.parse(String(c.attributes.readableAt ?? c.attributes.publishAt ?? ''));
+      if (!Number.isNaN(desde) && desde > ahora) continue;
+      salida.push(c);
+    }
     if (tanda.length < _POR_TANDA) break;
   }
   return salida;

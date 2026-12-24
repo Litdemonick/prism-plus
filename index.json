@@ -158,7 +158,7 @@
     {
       "name": "MangaDex",
       "package": "io.prismhub.mangadex",
-      "version": "1.0.10",
+      "version": "1.0.11",
       "author": "PrismPlus",
       "type": "manga",
       "icon": "",
@@ -168,8 +168,8 @@
       "license": "MIT",
       "latestLabel": "ultimas-actualizaciones",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/mangadex.js",
-      "sha256": "e82f67e6a241975b656b667ad0398232ec572631319c7a59201d87899d6cc1fb",
-      "signature": "BSQ69l+FIeJfP34o+NPtrtkURl/4xWlngFHVTV07tBsZKXvrG3RuzPc3dAnOg0+ySncDoD0rsylR7qB5SC1LDA=="
+      "sha256": "19c0b34fa1ed2bc731ed8893c4812d3955da547087cdd2890b2f0d9a5510bdc2",
+      "signature": "NR4+sNO4bD3x0GAV0MGZpUHqkmrORtX9NUgZtnd32/b3kh67zVgz72wWMR1mZyIaIE177BiwoMox1SBTEqUcCg=="
     },
     {
       "name": "ManhwaWeb",

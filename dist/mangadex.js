@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         MangaDex
-// @version      1.0.10
+// @version      1.0.11
 // @author       PrismPlus
 // @lang         multi
 // @license      MIT
@@ -322,7 +322,7 @@ var _ESTADO_PRISM = {
   cancelled: "completed"
 };
 async function detail(url) {
-  var _a, _b, _c, _d, _e, _f, _g;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   const id = url.trim();
   const r = await _get(`/manga/${id}`, {
     "includes[]": ["cover_art", "author"]
@@ -340,10 +340,12 @@ async function detail(url) {
   const original = a.originalLanguage;
   if (original && _TIPOS[original]) extra["Tipo"] = _TIPOS[original];
   if (a.publicationDemographic) extra["Demograf\xEDa"] = String(a.publicationDemographic);
-  const episodios = await _capitulos(id);
+  const disponibles = Array.isArray(a.availableTranslatedLanguages) ? a.availableTranslatedLanguages.map(String) : [];
+  const grupos = await _capitulos(id, disponibles);
+  const episodios = grupos.flatMap((g) => g.episodios);
   const descripcion = _descripcion(a);
   const sinCapitulos = m && !episodios.length ? "MangaDex no aloja los cap\xEDtulos de esta obra: est\xE1n en la web del editor." : void 0;
-  return {
+  return __spreadProps(__spreadValues({
     title: m ? _titulo(a) : "Sin t\xEDtulo",
     cover: m ? _portada(m) : void 0,
     headers: CABECERAS,
@@ -353,17 +355,71 @@ ${descripcion}` : sinCapitulos : descripcion,
     genres: generos.length ? generos : void 0,
     status: _ESTADO_PRISM[a.status],
     year: typeof a.year === "number" ? a.year : void 0,
-    extra: Object.keys(extra).length ? extra : void 0,
-    episodes: episodios,
+    extra: Object.keys(extra).length ? extra : void 0
+  }, grupos.length > 1 ? {
+    episodes: [],
+    seasons: grupos.map((g) => ({ title: g.nombre, episodes: g.episodios })),
+    grupos: "idioma"
+  } : { episodes: (_i = (_h = grupos[0]) == null ? void 0 : _h.episodios) != null ? _i : [] }), {
     adult: _esAdulto(a.contentRating)
-  };
+  });
 }
 var _POR_TANDA = 500;
 var _TOPE_DE_ENTRADAS = 5e3;
-async function _capitulos(id) {
+async function _idiomaDeLaApp() {
+  try {
+    const r = await sendMessage("getSetting", JSON.stringify(["prism:idioma-de-la-app"]));
+    return String(r != null ? r : "").replace(/"/g, "").trim().toLowerCase().startsWith("en") ? "en" : "es";
+  } catch (e) {
+    return "es";
+  }
+}
+var _TOPE_DE_IDIOMAS = 6;
+function _idiomasDeLaFicha(disponibles, app) {
+  const hay = new Set(disponibles);
+  const salida = [];
+  const usados = /* @__PURE__ */ new Set();
+  const sumar = (nombre, codigos) => {
+    const presentes = codigos.filter((c) => hay.has(c) && !usados.has(c));
+    if (!presentes.length) return;
+    presentes.forEach((c) => usados.add(c));
+    salida.push({ nombre, codigos: presentes });
+  };
+  const espanol = () => sumar("Espa\xF1ol", ["es", "es-la"]);
+  const ingles = () => sumar("Ingl\xE9s", ["en"]);
+  if (app === "en") {
+    ingles();
+    espanol();
+  } else {
+    espanol();
+    ingles();
+  }
+  for (const [codigo, nombre] of Object.entries(_IDIOMAS)) sumar(nombre, [codigo]);
+  for (const codigo of [...hay].sort()) sumar(codigo.toUpperCase(), [codigo]);
+  return salida.slice(0, _TOPE_DE_IDIOMAS);
+}
+async function _capitulos(id, disponibles) {
   var _a, _b;
+  const app = await _idiomaDeLaApp();
+  const idiomas = _idiomasDeLaFicha(disponibles, app);
+  if (idiomas.length) {
+    const grupos = new Array(idiomas.length).fill(null);
+    for (let i = 0; i < idiomas.length; i += 2) {
+      await Promise.all(idiomas.slice(i, i + 2).map(async (idioma, j) => {
+        try {
+          const entradas = await _entradas(id, idioma.codigos);
+          if (entradas.length) {
+            grupos[i + j] = { nombre: idioma.nombre, episodios: _lista(entradas, false) };
+          }
+        } catch (e) {
+        }
+      }));
+    }
+    const llenos = grupos.filter((g) => !!g);
+    if (llenos.length) return llenos;
+  }
   const enEspanol = await _entradas(id, _idiomas());
-  if (enEspanol.length) return _lista(enEspanol, false);
+  if (enEspanol.length) return [{ nombre: "Espa\xF1ol", episodios: _lista(enEspanol, false) }];
   const todas = await _entradas(id, void 0);
   const porIdioma = /* @__PURE__ */ new Map();
   for (const c of todas) {
@@ -386,10 +442,10 @@ async function _capitulos(id) {
   }
   const ingles = porIdioma.get("en");
   if (ingles && distintos(ingles) * 2 >= mejor) elegido = ingles;
-  return _lista(elegido != null ? elegido : [], true);
+  return (elegido == null ? void 0 : elegido.length) ? [{ nombre: "", episodios: _lista(elegido, true) }] : [];
 }
 async function _entradas(id, idiomas) {
-  var _a, _b;
+  var _a, _b, _c, _d;
   const salida = [];
   for (let offset = 0; offset < _TOPE_DE_ENTRADAS; offset += _POR_TANDA) {
     const r = await _get(`/manga/${id}/feed`, {
@@ -403,7 +459,13 @@ async function _entradas(id, idiomas) {
       "contentRating[]": _TODO
     });
     const tanda = (_a = r.data) != null ? _a : [];
-    for (const c of tanda) if ((_b = c.attributes) == null ? void 0 : _b.pages) salida.push(c);
+    const ahora = Date.now();
+    for (const c of tanda) {
+      if (!((_b = c.attributes) == null ? void 0 : _b.pages)) continue;
+      const desde = Date.parse(String((_d = (_c = c.attributes.readableAt) != null ? _c : c.attributes.publishAt) != null ? _d : ""));
+      if (!Number.isNaN(desde) && desde > ahora) continue;
+      salida.push(c);
+    }
     if (tanda.length < _POR_TANDA) break;
   }
   return salida;
@@ -587,7 +649,10 @@ function _epApp(e, primeroName) {
 }
 
 export default class extends Extension {
-  async latest(page) { return latest(page); }
+  // El segundo argumento son las opciones de la app (hoy: `{adultos: true}`
+  // con el modo para adultos de la sesión encendido). Una extensión que no las usa
+  // las ignora; sin pasarlas, ninguna podía enterarse.
+  async latest(page, opciones) { return latest(page, opciones); }
   async search(kw, page, filter) { return search(kw, page, filter); }
   async createFilter(filter) { return (typeof createFilter === 'function') ? createFilter(filter) : {}; }
   async top(filter, page) { return (typeof top === 'function') ? top(filter, page) : []; }
@@ -680,8 +745,16 @@ export default class extends Extension {
   async watch(url) {
     // Fast-path 1: URL ya resuelta (stream directo .m3u8 o .mp4).
     // El wrapper del build script la devuelve sin llamar a la extensión.
+    //
+    // Salvo que la extensión diga que ESA dirección hay que volver a
+    // resolverla (`volverAResolver`, opcional: si no la define, nada cambia).
+    // Es el caso de un CDN que pide una credencial que no viaja con la
+    // dirección y que además vence: devuelta tal cual, con cabeceras vacías,
+    // da 403. Medido con Vimeos en LaMovie (2026-12-22).
+    var _reresolver = typeof volverAResolver === 'function' &&
+        volverAResolver(url) === true;
     if (typeof url === 'string' && url.indexOf('http') === 0 &&
-        _isDirectMediaUrl(url)) {
+        _isDirectMediaUrl(url) && !_reresolver) {
       return { type: _mediaType(url), url: url, headers: {} };
     }
 
