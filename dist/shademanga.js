@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ShadeManga
-// @version      1.4.11
+// @version      1.4.12
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -112,16 +112,24 @@ ${desempaquetarTodo(html)}`.replace(/\\\//g, "/");
 
 // extensions/shademanga/servidores/mixdrop/index.ts
 var UA_DEL_REPRODUCTOR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
-async function resolver(url, referer) {
+var SIN_SALTO = "https://mxdrop.st/";
+function sinSalto(url) {
+  return url.replace(/^https?:\/\/(?:www\.)?mixdrop\.[a-z]+\//i, SIN_SALTO);
+}
+async function direccionDesde(url, referer) {
+  var _a;
   const html = await pedir(url, referer, { "User-Agent": UA_DEL_REPRODUCTOR });
   if (!html) return null;
   const desempaquetado = desempaquetarTodo(html);
   const wurl = /MDCore\.wurl\s*=\s*["']([^"']+)["']/.exec(desempaquetado);
-  let destino = wurl == null ? void 0 : wurl[1];
-  if (!destino) {
-    const mp4 = /(\/\/[^"'\s]+\.mp4[^"'\s]*)/.exec(desempaquetado);
-    destino = mp4 == null ? void 0 : mp4[1];
-  }
+  if (wurl == null ? void 0 : wurl[1]) return wurl[1];
+  const mp4 = /(\/\/[^"'\s]+\.mp4[^"'\s]*)/.exec(desempaquetado);
+  return (_a = mp4 == null ? void 0 : mp4[1]) != null ? _a : null;
+}
+async function resolver(url, referer) {
+  var _a;
+  const directo = sinSalto(url);
+  const destino = (_a = directo !== url ? await direccionDesde(directo, referer) : null) != null ? _a : await direccionDesde(url, referer);
   if (!destino) return null;
   const completa = destino.indexOf("http") === 0 ? destino : `https:${destino}`;
   return {

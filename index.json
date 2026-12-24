@@ -207,7 +207,7 @@
     {
       "name": "ShadeManga",
       "package": "io.prismhub.shademanga",
-      "version": "1.4.11",
+      "version": "1.4.12",
       "author": "PrismPlus",
       "type": "mixed",
       "contentKind": "anime",
@@ -219,8 +219,8 @@
       "nsfw": "false",
       "latestLabel": "novedades",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/shademanga.js",
-      "sha256": "716454cc08d414d54307f6e4a64dd42ea1c2d84b8fd5c6613c14c4d5281eadd9",
-      "signature": "nzJa8IaN5LkRvWwUqmfLDFyPN12Y885tabCYo7ErRmzHKzm4iIguzIBt4p3Oz8gGVVjd40+/zIfLna2Cb5Y8BA=="
+      "sha256": "8bfce577943cf62d26fc4f839c6d0aade90508cc2b567c1af0d9be2a883e6067",
+      "signature": "QfDFptmeIo0BEuDNVmQRMXKEg3ncad1JrcccsuI0l1z5Q7lR9uZJwP5CZXq/K9/nSLwwVO2GXb0zY0+UMDzyAQ=="
     },
     {
       "name": "TuDeporte",
