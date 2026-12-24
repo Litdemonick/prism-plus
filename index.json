@@ -357,7 +357,7 @@
     {
       "name": "MonosChinos",
       "package": "io.prismhub.monoschinos",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -368,8 +368,8 @@
       "license": "MIT",
       "latestLabel": "ultimos-episodios",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/monoschinos.js",
-      "sha256": "181edad877ae6d620abf6652c4a07be40a4e6f38469d06b7ea302c573ba72e5d",
-      "signature": "mr2Sweq48d2eJaC76mGAPUeQXuXes1m/Y1d6mVuogSnfblTJczNxHGGHPi0B5XAtnXSfSZT3d9FXzAC88uomCw=="
+      "sha256": "cd4f2af4f4b8d9ccc9497cb79e35917655865a5afbacd4fe774b9fa39379f242",
+      "signature": "5Pdu95C4V3i/BGmyWW+/6tRvYt92gUQFcBb/qw4QCSIptsEZBcJdkiojy0jPlAI6Kk7IBg64sB+TxglevhXbAA=="
     }
   ]
 }
