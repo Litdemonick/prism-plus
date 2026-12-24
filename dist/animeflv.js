@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         AnimeFLV
-// @version      1.0.3
+// @version      1.0.4
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -306,8 +306,29 @@ async function resolver2(url, referer) {
   return { url: real, headers: { Referer: "https://www.mp4upload.com/" } };
 }
 async function borrado2(url, referer) {
+  var _a;
   const html = await pedir(url, referer);
-  return typeof html === "string" && /Removed from mp4upload|has left the building/i.test(html);
+  if (typeof html !== "string") return false;
+  if (/Removed from mp4upload|has left the building/i.test(html)) return true;
+  const archivo = ((_a = html.match(/https?:\/\/[^"'\s/]+\/[^"'\s]*\.mp4(?:\?[^"'\s]*)?(?=["'\s]|$)/g)) != null ? _a : []).find((u) => !/\.(?:css|js|jpg|png)/.test(u));
+  if (!archivo) return false;
+  try {
+    const crudo = await sendMessage(
+      "request",
+      JSON.stringify([
+        archivo,
+        {
+          method: "get",
+          headers: { Referer: "https://www.mp4upload.com/", Range: "bytes=0-15" },
+          comoBytes: true
+        }
+      ])
+    );
+    const r = JSON.parse(crudo);
+    return r.status === 404 || r.status === 410;
+  } catch (e) {
+    return false;
+  }
 }
 
 // extensions/animeflv/servidores/voe/index.ts
@@ -418,6 +439,10 @@ async function borrados(urls, referer) {
     })
   );
   return fuera;
+}
+function motivoSinVideo(candidatos, fuera) {
+  if (candidatos.length === 0) return "sin_servidores";
+  return candidatos.every((u) => fuera.has(u)) ? "videos_borrados" : "servidores_no_disponibles";
 }
 function fichaDe(url) {
   var _a;
@@ -736,6 +761,13 @@ async function watch(url) {
         nativo: true
       });
     }
+  }
+  if (!streams.length) {
+    const candidatos = botones.filter((b) => {
+      var _a2;
+      return (_a2 = fichaDe(b.url)) == null ? void 0 : _a2.nativo;
+    }).map((b) => b.url);
+    return { streams, reason: motivoSinVideo(candidatos, fuera) };
   }
   return { streams };
 }

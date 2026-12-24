@@ -137,6 +137,17 @@ export async function borrados(urls: string[], referer: string): Promise<Set<str
   return fuera;
 }
 
+/**
+ * Por qué un episodio se queda sin ningún servidor, para que la app lo diga
+ * bien (ver `reason` en el SDK). [candidatos]: las direcciones que la app
+ * podría reproducir; [fuera]: las que `borrados` confirmó borradas. Si en
+ * todas el vídeo fue borrado, es del sitio: «videos_borrados».
+ */
+export function motivoSinVideo(candidatos: string[], fuera: Set<string>): string {
+  if (candidatos.length === 0) return 'sin_servidores';
+  return candidatos.every((u) => fuera.has(u)) ? 'videos_borrados' : 'servidores_no_disponibles';
+}
+
 /** La ficha del servidor al que apunta esta dirección, o null si no es ninguno. */
 export function fichaDe(url: string): Servidor | null {
   const u = url.toLowerCase();

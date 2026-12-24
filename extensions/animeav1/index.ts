@@ -1,5 +1,5 @@
 import { decodeEntities } from '../../sdk/html';
-import { UA_ESCRITORIO, borrados, fichaDe, ordenDe, resolverServidor } from './servidores';
+import { UA_ESCRITORIO, borrados, fichaDe, motivoSinVideo, ordenDe, resolverServidor } from './servidores';
 import type { PrismDetail, PrismItem, PrismWatch, PrismStream, PrismEpisode } from '../../sdk/types';
 
 declare function sendMessage(channel: string, data: string): Promise<string>;
@@ -590,10 +590,15 @@ export async function watch(url: string): Promise<PrismWatch> {
   // un servidor que reproduce en la app.
   if (streams.length === 0) {
     const iframe = /<iframe[^>]+src="([^"]+)"/i.exec(html)?.[1];
-    if (iframe && fichaDe(iframe)?.nativo) {
+    // Y que no sea uno de los ya confirmados como borrados.
+    if (iframe && fichaDe(iframe)?.nativo && !fuera.has(iframe)) {
       streams.push({ url: iframe, quality: 'Servidor', nativo: true });
     }
   }
 
+  if (!streams.length) {
+    const candidatos = porIdioma.filter((e) => fichaDe(e.url)?.nativo).map((e) => e.url);
+    return { streams, reason: motivoSinVideo(candidatos, fuera) };
+  }
   return { streams };
 }

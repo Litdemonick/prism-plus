@@ -1,6 +1,6 @@
 import { DESKTOP_UA } from '../../sdk/http';
 import { decodeEntities, stripTags } from '../../sdk/html';
-import { borrados, fichaDe, resolverServidor } from './servidores';
+import { borrados, fichaDe, motivoSinVideo, resolverServidor } from './servidores';
 import type {
   PrismDetail,
   PrismEpisode,
@@ -409,6 +409,10 @@ export async function watch(url: string): Promise<PrismWatch> {
         nativo: true,
       });
     }
+  }
+  if (!streams.length) {
+    const candidatos = botones.filter((b) => fichaDe(b.url)?.nativo).map((b) => b.url);
+    return { streams, reason: motivoSinVideo(candidatos, fuera) };
   }
   return { streams };
 }

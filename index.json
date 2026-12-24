@@ -8,7 +8,7 @@
     {
       "name": "AnimeAV1",
       "package": "io.prismhub.animeav1",
-      "version": "1.0.16",
+      "version": "1.0.17",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -19,13 +19,13 @@
       "license": "MIT",
       "latestLabel": "recientemente-agregados",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/animeav1.js",
-      "sha256": "753f7df2534369a4d1056522e28e4f290c5256d90ea53dfc1f151e63caeec4dc",
-      "signature": "gssx5qjyCHHdzq9vyyjvoBY2uOfZVvezW/Kv9r1zZBTXL576tbTLgpExKKvN0/rtkRP295lv0IAiRb2PWdtyAQ=="
+      "sha256": "0e60608b841939e3d1818eede6b58a4ad283dbb041ed9ad3e9a8cf38446bf95b",
+      "signature": "HMGENDubMZnMioUJS66WC60iIqLFP6QrZBCK2Oazh6ug3Je1+EnWtmIAiSXmoJgoInaE00SoQEWpPrM8CuQLAg=="
     },
     {
       "name": "AnimeFLV",
       "package": "io.prismhub.animeflv",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -36,8 +36,8 @@
       "license": "MIT",
       "latestLabel": "ultimos-episodios",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/animeflv.js",
-      "sha256": "12119c737991c8b038c8b0e8588824abb6d7b5d540cbde0816c45df9f65d6feb",
-      "signature": "NZGDRWt8pDroVFU2IlzRx+meSxDmUoxnDcUqUbFLtDAuiSN9BN7lkt1Q6aWOnSNqb29enWfG6EU0IJkpIhb1DQ=="
+      "sha256": "9a671b4fbe5b2d1d25b98e89740436d55a05ef746e11a815294e0512806dcd78",
+      "signature": "7QLICeYEsjMDYwnQU4KpxMve+uF5CA5vqv98md2swF3mCWgBgxhQJu51qGlvZ1ZGFGdKB9Dtc/T9UE65voPpAg=="
     },
     {
       "name": "Eporner",
@@ -224,7 +224,7 @@
     {
       "name": "ShadeManga",
       "package": "io.prismhub.shademanga",
-      "version": "1.4.10",
+      "version": "1.4.11",
       "author": "PrismPlus",
       "type": "mixed",
       "contentKind": "anime",
@@ -236,8 +236,8 @@
       "nsfw": "false",
       "latestLabel": "novedades",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/shademanga.js",
-      "sha256": "f4b8a8547e5660a591788e3b330d9f7c43fc15b8e40095d185d651e33cc0d717",
-      "signature": "VFHxQj1qU6hI5BRUZhAISKl0sqPPVdhb2dYGd+3LbksacO5oa2s34q+cyZiIzXrr/1bg80VQqB4UVk3YM8NVDg=="
+      "sha256": "716454cc08d414d54307f6e4a64dd42ea1c2d84b8fd5c6613c14c4d5281eadd9",
+      "signature": "nzJa8IaN5LkRvWwUqmfLDFyPN12Y885tabCYo7ErRmzHKzm4iIguzIBt4p3Oz8gGVVjd40+/zIfLna2Cb5Y8BA=="
     },
     {
       "name": "TuDeporte",
@@ -340,7 +340,7 @@
     {
       "name": "LatAnime",
       "package": "io.prismhub.latanime",
-      "version": "1.1.7",
+      "version": "1.1.8",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -351,13 +351,13 @@
       "license": "MIT",
       "latestLabel": "anadidos-recientemente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/latanime.js",
-      "sha256": "ebeb36e7d6e30721fd8058914aea79892a2449a5426e1a38ade3b58e6777f62e",
-      "signature": "lk1aDnBOqkxLxlSicVyqfWYGdRbYqhrwvIUwrKICS3bx4r8+Qk4wlQLAxd56x0XfU0MVRJiQNCd3zcYkOJpTDQ=="
+      "sha256": "30b4d5282fa3e1c9dd3fcb295e3922ab393bc9585e5ea5183daed9c970dd25f7",
+      "signature": "VVb/zh9uHx4GvWUMk8ISZPEqxaKCGL5Ido/GyaWjW4ZFvkQYGhAnQiAl8Ptvrwity3EUtGvl2FW7HineOGQqCQ=="
     },
     {
       "name": "MonosChinos",
       "package": "io.prismhub.monoschinos",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -368,8 +368,8 @@
       "license": "MIT",
       "latestLabel": "ultimos-episodios",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/monoschinos.js",
-      "sha256": "4e3dd0404cd1d0bbe34459f75b998c823badd902c95262095737eadf3508a833",
-      "signature": "V3MpqRL/rS+hRjh0pzdIPqOEBwWOLHlM5Gymbz7l2xtCZLqxw05WwFdnk4flwiz0KhBsszmaJaZzgAf8vhpNBA=="
+      "sha256": "181edad877ae6d620abf6652c4a07be40a4e6f38469d06b7ea302c573ba72e5d",
+      "signature": "mr2Sweq48d2eJaC76mGAPUeQXuXes1m/Y1d6mVuogSnfblTJczNxHGGHPi0B5XAtnXSfSZT3d9FXzAC88uomCw=="
     }
   ]
 }

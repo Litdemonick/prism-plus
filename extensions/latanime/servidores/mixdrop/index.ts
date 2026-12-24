@@ -20,8 +20,19 @@
 
 import { pedir, desempaquetarTodo, type ServidorResuelto } from '../comun';
 
+/**
+ * La dirección del vídeo queda ATADA al navegador que pidió la página
+ * (medido 2026-12-24: con el mismo identificador abre, 206; con cualquier
+ * otro, 403, y el reproductor usa el suyo). Por eso la página se pide con el
+ * mismo que usa el reproductor de la app y se le devuelve en las cabeceras.
+ * Tiene que seguir siendo el mismo que `_browserUA` en video_controller.dart.
+ */
+const UA_DEL_REPRODUCTOR =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+  '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
+
 export async function resolver(url: string, referer: string): Promise<ServidorResuelto | null> {
-  const html = await pedir(url, referer);
+  const html = await pedir(url, referer, { 'User-Agent': UA_DEL_REPRODUCTOR });
   if (!html) return null;
 
   const desempaquetado = desempaquetarTodo(html);
@@ -34,7 +45,10 @@ export async function resolver(url: string, referer: string): Promise<ServidorRe
   if (!destino) return null;
 
   const completa = destino.indexOf('http') === 0 ? destino : `https:${destino}`;
-  return { url: completa, headers: { Referer: 'https://mixdrop.top/' } };
+  return {
+    url: completa,
+    headers: { Referer: 'https://mixdrop.top/', 'User-Agent': UA_DEL_REPRODUCTOR },
+  };
 }
 
 /**

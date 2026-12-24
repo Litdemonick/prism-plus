@@ -19,6 +19,8 @@
 // animefenix y jkanime. Si se arregla acá, esas siguen con su versión vieja —
 // que es exactamente para lo que están aisladas.
 
+declare function sendMessage(channel: string, data: string): Promise<string>;
+
 import { pedir, type ServidorResuelto } from '../comun';
 
 export async function resolver(url: string, referer: string): Promise<ServidorResuelto | null> {
@@ -40,10 +42,36 @@ export async function resolver(url: string, referer: string): Promise<ServidorRe
 }
 
 /**
- * ¿El vídeo fue borrado? La página dice «This video has left the building.
- * Removed from mp4upload» (medido 2026-12-24). Solo `true` si lo dice.
+ * ¿El vídeo fue borrado? Dos formas, medidas el 2026-12-24:
+ *  - la página dice «This video has left the building. Removed from
+ *    mp4upload»;
+ *  - la página está bien pero el ARCHIVO contesta 404 (un caso en
+ *    MonosChinos, Boruto episodio 0).
+ * Solo `true` si una de las dos lo confirma; ante la duda, `false`.
  */
 export async function borrado(url: string, referer: string): Promise<boolean> {
   const html = await pedir(url, referer);
-  return typeof html === 'string' && /Removed from mp4upload|has left the building/i.test(html);
+  if (typeof html !== 'string') return false;
+  if (/Removed from mp4upload|has left the building/i.test(html)) return true;
+  const archivo = (
+    html.match(/https?:\/\/[^"'\s/]+\/[^"'\s]*\.mp4(?:\?[^"'\s]*)?(?=["'\s]|$)/g) ?? []
+  ).find((u) => !/\.(?:css|js|jpg|png)/.test(u));
+  if (!archivo) return false;
+  try {
+    const crudo = await sendMessage(
+      'request',
+      JSON.stringify([
+        archivo,
+        {
+          method: 'get',
+          headers: { Referer: 'https://www.mp4upload.com/', Range: 'bytes=0-15' },
+          comoBytes: true,
+        },
+      ]),
+    );
+    const r = JSON.parse(crudo) as { status?: number };
+    return r.status === 404 || r.status === 410;
+  } catch {
+    return false;
+  }
 }

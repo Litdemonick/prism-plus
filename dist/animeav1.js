@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         AnimeAV1
-// @version      1.0.16
+// @version      1.0.17
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -393,6 +393,10 @@ async function borrados(urls, referer) {
   );
   return fuera;
 }
+function motivoSinVideo(candidatos, fuera) {
+  if (candidatos.length === 0) return "sin_servidores";
+  return candidatos.every((u) => fuera.has(u)) ? "videos_borrados" : "servidores_no_disponibles";
+}
 function fichaDe(url) {
   var _a;
   const u = url.toLowerCase();
@@ -762,9 +766,16 @@ async function watch(url) {
   }
   if (streams.length === 0) {
     const iframe = (_a = /<iframe[^>]+src="([^"]+)"/i.exec(html)) == null ? void 0 : _a[1];
-    if (iframe && ((_b = fichaDe(iframe)) == null ? void 0 : _b.nativo)) {
+    if (iframe && ((_b = fichaDe(iframe)) == null ? void 0 : _b.nativo) && !fuera.has(iframe)) {
       streams.push({ url: iframe, quality: "Servidor", nativo: true });
     }
+  }
+  if (!streams.length) {
+    const candidatos = porIdioma.filter((e) => {
+      var _a2;
+      return (_a2 = fichaDe(e.url)) == null ? void 0 : _a2.nativo;
+    }).map((e) => e.url);
+    return { streams, reason: motivoSinVideo(candidatos, fuera) };
   }
   return { streams };
 }

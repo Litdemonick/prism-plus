@@ -1,7 +1,7 @@
 import { DESKTOP_UA } from '../../sdk/http';
 import { decodeEntities, stripTags } from '../../sdk/html';
 import { b64decode } from '../../sdk/embeds';
-import { borrados, fichaDe, resolverServidor } from './servidores';
+import { borrados, fichaDe, motivoSinVideo, resolverServidor } from './servidores';
 import type { PrismDetail, PrismItem, PrismWatch, PrismStream, PrismEpisode } from '../../sdk/types';
 
 declare function sendMessage(channel: string, data: string): Promise<string>;
@@ -73,6 +73,32 @@ function _parseCatalog(html: string): PrismItem[] {
  * La portada carga las imagenes en diferido, asi que la portada real esta en
  * `data-src` y no en `src` —ahi hay un marcador de posicion en blanco—.
  */
+/**
+ * Una tarjeta por serie en lo recién salido: cuando una serie estrena varios
+ * episodios el mismo día, la portada los lista uno por uno y se veían tarjetas
+ * repetidas (reportado con captura, 2026-12-24). Se deja la del episodio más
+ * alto, en el lugar donde apareció la serie por primera vez. Latino y
+ * castellano son series distintas en el sitio (otra dirección), así que no se
+ * juntan.
+ */
+function _unaPorSerie(items: PrismItem[]): PrismItem[] {
+  const serieDe = (url: string) => /\/ver\/(.+?)-episodio-[\d.]+\/?$/i.exec(url)?.[1] ?? url;
+  const numero = (x: PrismItem) => parseFloat(/-episodio-([\d.]+)\/?$/i.exec(x.url)?.[1] ?? '0') || 0;
+  const lugar = new Map<string, number>();
+  const salida: PrismItem[] = [];
+  for (const x of items) {
+    const s = serieDe(x.url);
+    const i = lugar.get(s);
+    if (i === undefined) {
+      lugar.set(s, salida.length);
+      salida.push(x);
+    } else if (numero(x) > numero(salida[i])) {
+      salida[i] = x;
+    }
+  }
+  return salida;
+}
+
 function _parseRecientes(html: string): PrismItem[] {
   const i = html.search(/A.adidos recientemente/);
   if (i < 0) return [];
@@ -188,7 +214,7 @@ export async function latest(page: number): Promise<PrismItem[]> {
     try {
       const portada = await _get(BASE);
       const recientes = _parseRecientes(portada);
-      if (recientes.length) return await _conPortadaVertical(recientes);
+      if (recientes.length) return await _conPortadaVertical(_unaPorSerie(recientes));
     } catch {
       // Sin portada se sigue por el catalogo, que es lo que hacia antes.
     }
@@ -498,9 +524,11 @@ export async function watch(url: string): Promise<PrismWatch> {
     const i = _ORDEN.indexOf(fichaDe(u)?.boton ?? '');
     return i < 0 ? _ORDEN.length : i;
   };
-  return {
-    streams: streams.filter((s) => !fuera.has(s.url)).sort((a, b) => lugar(a.url) - lugar(b.url)),
-  };
+  const vivos = streams.filter((s) => !fuera.has(s.url)).sort((a, b) => lugar(a.url) - lugar(b.url));
+  if (!vivos.length) {
+    return { streams: [], reason: motivoSinVideo(streams.map((s) => s.url), fuera) };
+  }
+  return { streams: vivos };
 }
 
 /**

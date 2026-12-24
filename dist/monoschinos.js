@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         MonosChinos
-// @version      1.0.0
+// @version      1.0.1
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -381,8 +381,9 @@ async function borrado(url, referer) {
 }
 
 // extensions/monoschinos/servidores/mixdrop/index.ts
+var UA_DEL_REPRODUCTOR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 async function resolver2(url, referer) {
-  const html = await pedir(url, referer);
+  const html = await pedir(url, referer, { "User-Agent": UA_DEL_REPRODUCTOR });
   if (!html) return null;
   const desempaquetado = desempaquetarTodo(html);
   const wurl = /MDCore\.wurl\s*=\s*["']([^"']+)["']/.exec(desempaquetado);
@@ -393,7 +394,10 @@ async function resolver2(url, referer) {
   }
   if (!destino) return null;
   const completa = destino.indexOf("http") === 0 ? destino : `https:${destino}`;
-  return { url: completa, headers: { Referer: "https://mixdrop.top/" } };
+  return {
+    url: completa,
+    headers: { Referer: "https://mixdrop.top/", "User-Agent": UA_DEL_REPRODUCTOR }
+  };
 }
 async function borrado2(url, referer) {
   const html = await pedir(url, referer);
@@ -411,8 +415,29 @@ async function resolver3(url, referer) {
   return { url: real, headers: { Referer: "https://www.mp4upload.com/" } };
 }
 async function borrado3(url, referer) {
+  var _a;
   const html = await pedir(url, referer);
-  return typeof html === "string" && /Removed from mp4upload|has left the building/i.test(html);
+  if (typeof html !== "string") return false;
+  if (/Removed from mp4upload|has left the building/i.test(html)) return true;
+  const archivo = ((_a = html.match(/https?:\/\/[^"'\s/]+\/[^"'\s]*\.mp4(?:\?[^"'\s]*)?(?=["'\s]|$)/g)) != null ? _a : []).find((u) => !/\.(?:css|js|jpg|png)/.test(u));
+  if (!archivo) return false;
+  try {
+    const crudo = await sendMessage(
+      "request",
+      JSON.stringify([
+        archivo,
+        {
+          method: "get",
+          headers: { Referer: "https://www.mp4upload.com/", Range: "bytes=0-15" },
+          comoBytes: true
+        }
+      ])
+    );
+    const r = JSON.parse(crudo);
+    return r.status === 404 || r.status === 410;
+  } catch (e) {
+    return false;
+  }
 }
 
 // extensions/monoschinos/servidores/savefiles/index.ts
@@ -600,6 +625,10 @@ async function borrados(urls, referer) {
   );
   return fuera;
 }
+function motivoSinVideo(candidatos, fuera) {
+  if (candidatos.length === 0) return "sin_servidores";
+  return candidatos.every((u) => fuera.has(u)) ? "videos_borrados" : "servidores_no_disponibles";
+}
 function fichaDe(url) {
   var _a;
   const u = url.toLowerCase();
@@ -659,6 +688,29 @@ function _parseCatalog(html) {
     items.push({ title: titulo, url: m[1], cover: portada ? _fullUrl(portada) : void 0 });
   }
   return items;
+}
+function _unaPorSerie(items) {
+  const serieDe = (url) => {
+    var _a, _b;
+    return (_b = (_a = /\/ver\/(.+?)-episodio-[\d.]+\/?$/i.exec(url)) == null ? void 0 : _a[1]) != null ? _b : url;
+  };
+  const numero = (x) => {
+    var _a, _b;
+    return parseFloat((_b = (_a = /-episodio-([\d.]+)\/?$/i.exec(x.url)) == null ? void 0 : _a[1]) != null ? _b : "0") || 0;
+  };
+  const lugar = /* @__PURE__ */ new Map();
+  const salida = [];
+  for (const x of items) {
+    const s = serieDe(x.url);
+    const i = lugar.get(s);
+    if (i === void 0) {
+      lugar.set(s, salida.length);
+      salida.push(x);
+    } else if (numero(x) > numero(salida[i])) {
+      salida[i] = x;
+    }
+  }
+  return salida;
 }
 function _parseRecientes(html) {
   var _a;
@@ -722,7 +774,7 @@ async function latest(page) {
   if (page <= 1) {
     try {
       const recientes = _parseRecientes(await _get(BASE));
-      if (recientes.length) return await _conPortadaVertical(recientes);
+      if (recientes.length) return await _conPortadaVertical(_unaPorSerie(recientes));
     } catch (e) {
     }
   }
@@ -950,6 +1002,9 @@ async function watch(url) {
     return i < 0 ? _ORDEN.length : i;
   };
   const streams = botones.filter((b) => !fuera.has(b.url)).sort((a, b) => lugar(a.nombre) - lugar(b.nombre)).map((b) => ({ url: b.url, quality: b.nombre, nativo: true }));
+  if (!streams.length) {
+    return { streams, reason: motivoSinVideo(botones.map((b) => b.url), fuera) };
+  }
   return { streams };
 }
 

@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ShadeManga
-// @version      1.4.10
+// @version      1.4.11
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -111,8 +111,9 @@ ${desempaquetarTodo(html)}`.replace(/\\\//g, "/");
 }
 
 // extensions/shademanga/servidores/mixdrop/index.ts
+var UA_DEL_REPRODUCTOR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 async function resolver(url, referer) {
-  const html = await pedir(url, referer);
+  const html = await pedir(url, referer, { "User-Agent": UA_DEL_REPRODUCTOR });
   if (!html) return null;
   const desempaquetado = desempaquetarTodo(html);
   const wurl = /MDCore\.wurl\s*=\s*["']([^"']+)["']/.exec(desempaquetado);
@@ -123,7 +124,10 @@ async function resolver(url, referer) {
   }
   if (!destino) return null;
   const completa = destino.indexOf("http") === 0 ? destino : `https:${destino}`;
-  return { url: completa, headers: { Referer: "https://mixdrop.top/" } };
+  return {
+    url: completa,
+    headers: { Referer: "https://mixdrop.top/", "User-Agent": UA_DEL_REPRODUCTOR }
+  };
 }
 async function estaVivo(url, referer) {
   const html = await pedir(url, referer);
@@ -654,7 +658,10 @@ async function _watchEpisode(token, numero) {
   const unoVivo = new Promise((ok) => avisarVivo = ok);
   const corte = Promise.race([
     new Promise((ok) => setTimeout(() => ok("tarde"), 3e3)),
-    unoVivo.then(() => new Promise((ok) => setTimeout(() => ok("pronto"), 800)))
+    // 1,5 s y no 0,8: Maru tarda 0,8–1,9 s en contestar que un vídeo ya no
+    // está (medido 2026-12-24), y con 0,8 quedaba sin contestar y se ofrecía
+    // un botón borrado. El total sigue sin pasar de los 3 s.
+    unoVivo.then(() => new Promise((ok) => setTimeout(() => ok("pronto"), 1500)))
   ]);
   await Promise.all(
     candidatos.map(async (c) => {
@@ -685,7 +692,9 @@ async function _watchEpisode(token, numero) {
   if (!streams.length) {
     return {
       streams: [],
-      reason: candidatos.length ? "servidores_no_disponibles" : "sin_servidores"
+      // Vacío con candidatos solo pasa si TODOS dijeron «borrado» (los que
+      // tardan se esconden únicamente cuando otro anda): es del sitio.
+      reason: candidatos.length ? "videos_borrados" : "sin_servidores"
     };
   }
   return { streams };
