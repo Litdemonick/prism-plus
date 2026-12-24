@@ -2,9 +2,9 @@
 
 <br>
 
-<picture>
-  <img src="https://raw.githubusercontent.com/Litdemonick/prism-plus/main/assets/logo_prismplus.png" alt="Prism+" width="200" />
-</picture>
+<img src="https://raw.githubusercontent.com/Litdemonick/prism-plus/main/assets/logo_prismplus.png" alt="Prism+" width="170" />
+&nbsp;&nbsp;&nbsp;
+<a href="https://github.com/Litdemonick/PrismHub"><img src="https://raw.githubusercontent.com/Litdemonick/prism-plus/main/assets/logo_prismhub.png" alt="PrismHub" width="150" /></a>
 
 <br><br>
 
