@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ShadeManga
-// @version      1.4.12
+// @version      1.4.13
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -114,7 +114,7 @@ ${desempaquetarTodo(html)}`.replace(/\\\//g, "/");
 var UA_DEL_REPRODUCTOR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 var SIN_SALTO = "https://mxdrop.st/";
 function sinSalto(url) {
-  return url.replace(/^https?:\/\/(?:www\.)?mixdrop\.[a-z]+\//i, SIN_SALTO);
+  return url.replace(/^https?:\/\/(?:www\.)?(?:mixdrop|mxdrop)\.[a-z]+\//i, SIN_SALTO);
 }
 async function direccionDesde(url, referer) {
   var _a;
@@ -138,7 +138,7 @@ async function resolver(url, referer) {
   };
 }
 async function estaVivo(url, referer) {
-  const html = await pedir(url, referer);
+  const html = await pedir(sinSalto(url), referer, { "User-Agent": UA_DEL_REPRODUCTOR });
   if (!html) return null;
   if (/We can.t find the (?:video|file)/i.test(html)) return false;
   return /MDCore|delivery|wurl/i.test(html) ? true : null;
@@ -666,10 +666,12 @@ async function _watchEpisode(token, numero) {
   const unoVivo = new Promise((ok) => avisarVivo = ok);
   const corte = Promise.race([
     new Promise((ok) => setTimeout(() => ok("tarde"), 3e3)),
-    // 1,5 s y no 0,8: Maru tarda 0,8–1,9 s en contestar que un vídeo ya no
-    // está (medido 2026-12-24), y con 0,8 quedaba sin contestar y se ofrecía
-    // un botón borrado. El total sigue sin pasar de los 3 s.
-    unoVivo.then(() => new Promise((ok) => setTimeout(() => ok("pronto"), 1500)))
+    // 2,5 s: Maru tarda 0,8–1,9 s en contestar que un vídeo ya no está
+    // (medido 2026-12-24). Con 1,5 s, si Mp4upload confirmaba a los 0,3 s el
+    // corte caía a los 1,8 s y Maru quedaba afuera por una décima: se ofrecía
+    // un botón borrado (lo vio el banco en Naruto y Bleach). El total sigue
+    // sin pasar de los 3 s.
+    unoVivo.then(() => new Promise((ok) => setTimeout(() => ok("pronto"), 2500)))
   ]);
   await Promise.all(
     candidatos.map(async (c) => {

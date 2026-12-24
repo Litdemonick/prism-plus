@@ -528,7 +528,7 @@ interface _AnimeEmbed {
 // - Lo borrado no se ofrece: se le pregunta a todos a la vez, con tope de 3 s.
 //   El que no contesta a tiempo se esconde solo si otro ya contestó que anda;
 //   si nadie confirmó, ante la duda se ofrece (internet lento).
-// - Apenas uno contesta que anda, a los demás se les da 1,5 s más y no los 3
+// - Apenas uno contesta que anda, a los demás se les da 2,5 s más y no los 3
 //   enteros: un servidor que no conecta hacía esperar el tope en cada
 //   episodio (medido: la lista tardaba 3,2 s siempre).
 // - En el orden de la tabla, el mejor primero: la app arranca siempre igual.
@@ -558,20 +558,22 @@ async function _watchEpisode(token: string, numero: string): Promise<PrismWatch>
   const borrados: Record<string, boolean> = {};
   const tarde: Candidato[] = [];
   let algunoVivo = false;
-  // Se cumple apenas alguno confirma que anda: desde ahí, 1,5 s más y listo.
+  // Se cumple apenas alguno confirma que anda: desde ahí, 2,5 s más y listo.
   let avisarVivo: () => void = () => {};
   const unoVivo = new Promise<void>((ok) => (avisarVivo = ok));
   // Dos cortes distintos: el tope entero (3 s) y el de «ya hay uno que anda»
-  // (1,5 s más). Solo el primero puede esconder: lo que no llegó a contestar
+  // (2,5 s más). Solo el primero puede esconder: lo que no llegó a contestar
   // por el corte corto NO está borrado, solo tarda — medido 2026-10-28,
   // YourUpload (que pide la página y el primer byte) quedaba afuera en 33 de
   // 46 episodios porque otro contestaba antes.
   const corte = Promise.race([
     new Promise<'tarde'>((ok) => setTimeout(() => ok('tarde'), 3000)),
-    // 1,5 s y no 0,8: Maru tarda 0,8–1,9 s en contestar que un vídeo ya no
-    // está (medido 2026-12-24), y con 0,8 quedaba sin contestar y se ofrecía
-    // un botón borrado. El total sigue sin pasar de los 3 s.
-    unoVivo.then(() => new Promise<'pronto'>((ok) => setTimeout(() => ok('pronto'), 1500))),
+    // 2,5 s: Maru tarda 0,8–1,9 s en contestar que un vídeo ya no está
+    // (medido 2026-12-24). Con 1,5 s, si Mp4upload confirmaba a los 0,3 s el
+    // corte caía a los 1,8 s y Maru quedaba afuera por una décima: se ofrecía
+    // un botón borrado (lo vio el banco en Naruto y Bleach). El total sigue
+    // sin pasar de los 3 s.
+    unoVivo.then(() => new Promise<'pronto'>((ok) => setTimeout(() => ok('pronto'), 2500))),
   ]);
   await Promise.all(
     candidatos.map(async (c) => {
