@@ -106,6 +106,13 @@ export interface PrismDetail {
   episodes: PrismEpisode[];
   /** Temporadas — para series con múltiples temporadas */
   seasons?: PrismSeason[];
+  /**
+   * Qué son las temporadas, si no son temporadas. `'idioma'`: cada una es la
+   * obra en un idioma (su `title` es el nombre del idioma), y PrismHub las
+   * ofrece en un desplegable de idiomas en vez de pestañas. La primera es la
+   * que se abre: conviene que sea la del idioma de la app.
+   */
+  grupos?: 'idioma';
   /** Géneros del contenido */
   genres?: string[];
   /** Estado de publicación */
