@@ -41,7 +41,9 @@ const UA_DEL_REPRODUCTOR =
 const SIN_SALTO = 'https://mxdrop.st/';
 
 function sinSalto(url: string): string {
-  return url.replace(/^https?:\/\/(?:www\.)?mixdrop\.[a-z]+\//i, SIN_SALTO);
+  // Todos sus dominios terminan ahí: `mixdrop.top`/`.ps` y `mxdrop.to` saltan,
+  // y `mixdrop.is` quedó en venta (los enlaces viejos ya no llevan al vídeo).
+  return url.replace(/^https?:\/\/(?:www\.)?(?:mixdrop|mxdrop)\.[a-z]+\//i, SIN_SALTO);
 }
 
 /** La dirección del vídeo, si la página la trae. */
@@ -77,6 +79,7 @@ export async function resolver(url: string, referer: string): Promise<ServidorRe
  * porque el código de la página trae `listenerRemoved` aunque el vídeo esté.
  */
 export async function borrado(url: string, referer: string): Promise<boolean> {
-  const html = await pedir(url, referer);
+  // Donde está de verdad: en un dominio en venta la marca no aparece nunca.
+  const html = await pedir(sinSalto(url), referer, { 'User-Agent': UA_DEL_REPRODUCTOR });
   return typeof html === 'string' && /We can.t find the (?:video|file)/i.test(html);
 }

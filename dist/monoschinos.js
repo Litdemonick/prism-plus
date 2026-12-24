@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         MonosChinos
-// @version      1.0.2
+// @version      1.0.3
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -384,7 +384,7 @@ async function borrado(url, referer) {
 var UA_DEL_REPRODUCTOR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 var SIN_SALTO = "https://mxdrop.st/";
 function sinSalto(url) {
-  return url.replace(/^https?:\/\/(?:www\.)?mixdrop\.[a-z]+\//i, SIN_SALTO);
+  return url.replace(/^https?:\/\/(?:www\.)?(?:mixdrop|mxdrop)\.[a-z]+\//i, SIN_SALTO);
 }
 async function direccionDesde(url, referer) {
   var _a;
@@ -408,7 +408,7 @@ async function resolver2(url, referer) {
   };
 }
 async function borrado2(url, referer) {
-  const html = await pedir(url, referer);
+  const html = await pedir(sinSalto(url), referer, { "User-Agent": UA_DEL_REPRODUCTOR });
   return typeof html === "string" && /We can.t find the (?:video|file)/i.test(html);
 }
 
@@ -480,7 +480,11 @@ async function borrado4(url, referer) {
 }
 
 // extensions/monoschinos/servidores/uqload/index.ts
-async function resolver5(url, referer) {
+function dondeEsta(url) {
+  return url.replace(/^https?:\/\/(?:www\.)?uqload\.to\//i, "https://uqload.is/");
+}
+async function resolver5(original, referer) {
+  const url = dondeEsta(original);
   const host = hostDe(url);
   if (!host) return null;
   const hdrs = { Referer: `https://${host}/` };
@@ -499,7 +503,7 @@ async function resolver5(url, referer) {
   return buscarDireccion(html, hdrs);
 }
 async function borrado5(url, referer) {
-  const html = await pedir(url, referer);
+  const html = await pedir(dondeEsta(url), referer);
   return typeof html === "string" && /File is no longer available|File was (?:locked|deleted)/i.test(html);
 }
 

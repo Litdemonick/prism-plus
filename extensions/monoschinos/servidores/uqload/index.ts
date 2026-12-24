@@ -18,7 +18,17 @@
 
 import { pedir, hostDe, codigoDe, buscarDireccion, type ServidorResuelto } from '../comun';
 
-export async function resolver(url: string, referer: string): Promise<ServidorResuelto | null> {
+/**
+ * `uqload.to` ya no existe (medido 2026-12-24: el dominio no resuelve) y el
+ * sitio lo sigue listando. Los mismos códigos están en `uqload.is`, que salta
+ * al dominio de turno. Sin esto ni siquiera se podía ver si estaba borrado.
+ */
+function dondeEsta(url: string): string {
+  return url.replace(/^https?:\/\/(?:www\.)?uqload\.to\//i, 'https://uqload.is/');
+}
+
+export async function resolver(original: string, referer: string): Promise<ServidorResuelto | null> {
+  const url = dondeEsta(original);
   const host = hostDe(url);
   if (!host) return null;
   const hdrs = { Referer: `https://${host}/` };
@@ -45,7 +55,7 @@ export async function resolver(url: string, referer: string): Promise<ServidorRe
  * locked by administrator» / «File was deleted» (medido 2026-12-24).
  */
 export async function borrado(url: string, referer: string): Promise<boolean> {
-  const html = await pedir(url, referer);
+  const html = await pedir(dondeEsta(url), referer);
   return (
     typeof html === 'string' &&
     /File is no longer available|File was (?:locked|deleted)/i.test(html)
