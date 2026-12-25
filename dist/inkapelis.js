@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.9
+// @version      1.0.10
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -10,7 +10,7 @@
 // @contentKind  accion-real
 // @latestLabel  lo-mas-reciente
 // @webSite      https://inkapelis.cyou
-// @description  Películas y series desde InkaPelis — catálogo, búsqueda, géneros y listas del sitio, con sus reproductores en la app
+// @description  Películas y series del catálogo de InkaPelis, en latino, castellano y subtitulado. Solo muestra lo que se puede ver: una parte de las películas y algunas series, sobre todo estadounidenses. Servidores: Vimeos (hasta 1080p) y Dropload (480p o 720p según el archivo).
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -278,19 +278,6 @@ async function resolver(url, referer) {
   }));
 }
 
-// extensions/inkapelis/servidores/mixdrop.ts
-async function resolver2(url, referer) {
-  var _a;
-  const html = await pedir(url, referer);
-  if (!html) return null;
-  const destino = (_a = /MDCore\.wurl\s*=\s*["']([^"']+)["']/.exec(desempaquetarTodo(html))) == null ? void 0 : _a[1];
-  if (!destino) return null;
-  return {
-    url: destino.indexOf("http") === 0 ? destino : `https:${destino}`,
-    headers: { "User-Agent": UA_NAVEGADOR, Referer: "https://mixdrop.top/" }
-  };
-}
-
 // extensions/inkapelis/servidores/vimeos/index.ts
 var VIDA_DEL_GUARD_MS = 10 * 60 * 1e3;
 var guards = /* @__PURE__ */ new Map();
@@ -344,7 +331,7 @@ function anotarEmbed(master, embed) {
   }
   embedDeArchivo.set(fr, embed);
 }
-async function resolver3(pedida, referer) {
+async function resolver2(pedida, referer) {
   var _a, _b, _c, _d, _e;
   const url = (_a = embedDeResuelta(pedida)) != null ? _a : pedida;
   const host = hostDe(url);
@@ -384,10 +371,8 @@ async function resolver3(pedida, referer) {
 
 // extensions/inkapelis/servidores/index.ts
 var SERVIDORES = [
-  { boton: "Vimeos", hosts: ["vimeos"], resolver: resolver3 },
-  { boton: "MixDrop", hosts: ["mxdrop", "mixdrop"], resolver: resolver2 },
-  { boton: "Dropload", hosts: ["dr0pstream", "dropload"], resolver },
-  { boton: "SuperVideo", hosts: ["superplayer", "supervideo"], resolver }
+  { boton: "Vimeos", hosts: ["vimeos"], resolver: resolver2 },
+  { boton: "Dropload", hosts: ["dr0pstream", "dropload"], resolver }
 ];
 function servidorDe(url) {
   const u = url.toLowerCase();
@@ -398,7 +383,7 @@ function servidorDe(url) {
   }
   return null;
 }
-async function resolver4(url, referer) {
+async function resolver3(url, referer) {
   const s = servidorDe(url);
   if (!s) return null;
   try {
@@ -415,9 +400,10 @@ var API = "https://api.themoviedb.org/3";
 var CLAVE2 = "4cd74458f1b7aa577506fb26d94189b5";
 var IMG = "https://image.tmdb.org/t/p";
 var IDIOMA2 = "es-ES";
+var IDIOMA_LATINO = "es-MX";
 var ULTIMA_PAGINA = 500;
-async function tmdb(ruta, params = "") {
-  const url = `${API}${ruta}?api_key=${CLAVE2}&language=${IDIOMA2}${params ? "&" + params : ""}`;
+async function tmdb(ruta, params = "", idioma = IDIOMA2) {
+  const url = `${API}${ruta}?api_key=${CLAVE2}&language=${idioma}${params ? "&" + params : ""}`;
   const raw = await sendMessage("request", JSON.stringify([url, { method: "get", headers: {} }]));
   const t = (raw || "").trim();
   if (t.charAt(0) !== "{") throw new Error("TMDB no devolvi\xF3 datos");
@@ -806,13 +792,38 @@ async function listaTop(filter, page = 1) {
   const t = TOPS[((_a = filter == null ? void 0 : filter.lista) == null ? void 0 : _a[0]) || "tendencia"] || TOPS.tendencia;
   return listar(t.clase, page, { orden: "populares", pedido: { ruta: t.ruta, params: t.params } });
 }
+function palabrasDe(t) {
+  return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((p) => p.length >= 3);
+}
+function conNombreLatino(item, latino, texto) {
+  if (!latino || latino === item.title) return item;
+  const buscadas = palabrasDe(texto);
+  if (!buscadas.length) return item;
+  const coincide = (t) => {
+    const ps = palabrasDe(t);
+    return buscadas.some((b) => ps.some((p) => p.indexOf(b) === 0 || b.indexOf(p) === 0));
+  };
+  return !coincide(item.title) && coincide(latino) ? __spreadProps(__spreadValues({}, item), { title: latino }) : item;
+}
 async function buscar(texto, page, filter) {
   if (page > ULTIMA_PAGINA) return [];
   const f = leerFiltro(filter);
   const q = `query=${encodeURIComponent(texto)}&page=${page}&include_adult=false`;
-  const r = f.clase ? await tmdb(`/search/${f.clase}`, q) : await tmdb("/search/multi", q);
+  const ruta = f.clase ? `/search/${f.clase}` : "/search/multi";
+  const [r, latino] = await Promise.all([
+    tmdb(ruta, q),
+    tmdb(ruta, q, IDIOMA_LATINO).catch(() => null)
+  ]);
   if (r.total_pages && page > r.total_pages) return [];
-  let items = (r.results || []).map((i) => itemDe(i, f.clase)).filter((x) => !!x);
+  const nombreLatino = /* @__PURE__ */ new Map();
+  for (const i of (latino == null ? void 0 : latino.results) || []) {
+    const t = i.title || i.name;
+    if (t) nombreLatino.set(i.id, t);
+  }
+  let items = (r.results || []).map((i) => {
+    const item = itemDe(i, f.clase);
+    return item ? conNombreLatino(item, nombreLatino.get(i.id), texto) : null;
+  }).filter((x) => !!x);
   if (f.genero) {
     const nombre = f.genero.nombre;
     items = items.filter((i) => (i.tags || []).some((t) => t.indexOf(nombre) >= 0));
@@ -958,15 +969,13 @@ function embedPropio(url) {
   if (anotado) return anotado;
   const drop = /dropcdn\.[a-z]+\/hls2\/[^/]+\/[^/]+\/([a-z0-9]{8,})_[a-z]\//i.exec(url);
   if (drop) return `https://dr0pstream.com/e/${drop[1]}`;
-  const mix = /mxcontent\.[a-z]+\/v2\/([a-z0-9]{8,})\.mp4/i.exec(url);
-  if (mix) return `https://mxdrop.to/e/${mix[1]}`;
   return null;
 }
 function volverAResolver(url) {
   return embedDeResuelta(url) !== null || embedPropio(url) !== null;
 }
 async function uno(url, referer) {
-  const r = await resolver4(url, referer);
+  const r = await resolver3(url, referer);
   return r ? { url: r.url, headers: r.headers, nativo: true } : null;
 }
 async function reproducir(url) {
