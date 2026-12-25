@@ -290,19 +290,19 @@
     {
       "name": "InkaPelis",
       "package": "io.prismhub.inkapelis",
-      "version": "1.0.9",
+      "version": "1.0.10",
       "author": "PrismHub",
       "type": "bangumi",
       "contentKind": "accion-real",
       "icon": "",
-      "description": "Películas y series desde InkaPelis — catálogo, búsqueda, géneros y listas del sitio, con sus reproductores en la app",
+      "description": "Películas y series del catálogo de InkaPelis, en latino, castellano y subtitulado. Solo muestra lo que se puede ver: una parte de las películas y algunas series, sobre todo estadounidenses. Servidores: Vimeos (hasta 1080p) y Dropload (480p o 720p según el archivo).",
       "lang": "es",
       "webSite": "https://inkapelis.cyou",
       "license": "MIT",
       "latestLabel": "lo-mas-reciente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/inkapelis.js",
-      "sha256": "1122d45d0185cc365fb1d99bc54f701dc183039a078199fbff59efb0922512cc",
-      "signature": "gr9EQkjVJfZBXIOVvO/tkbEXqFSicsBzkdtHlREdJhUIBby9w2jyt3xGitI4yJAW4bOzTQoePXTBk+6UtySUBg=="
+      "sha256": "ab54841538a6c687d817b354ac79e5bf3b486a16c2099c946b08b4de47297189",
+      "signature": "Fmy6+/TT+seI7lim3GZLhwuMyd5VsD5RdAB0H38WNaM2nq22piJyF3tkSqjepumLc99E8BNroBdThd/ZFydjCA=="
     },
     {
       "name": "MANGA Plus",

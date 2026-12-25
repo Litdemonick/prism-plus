@@ -23,6 +23,14 @@ const CLAVE = '4cd74458f1b7aa577506fb26d94189b5';
 const IMG = 'https://image.tmdb.org/t/p';
 /** El idioma que usa el sitio (`CONFIG.LANGUAGE`). */
 const IDIOMA = 'es-ES';
+/**
+ * El de Latinoamérica, solo para buscar (ver `buscar` en `catalogo.ts`). No se
+ * usa para todo: la dirección de cada obra se arma con su título, y cambiarlo
+ * dejaría lo ya guardado (biblioteca, historial, minuto) como otra obra. Y en
+ * es-MX faltan más sinopsis (medido 2026-12-24, series populares: 13 de 20 sin
+ * sinopsis contra 8 de 20 en es-ES).
+ */
+export const IDIOMA_LATINO = 'es-MX';
 
 export type Clase = 'movie' | 'tv';
 
@@ -56,8 +64,8 @@ export interface TmdbPagina {
 }
 
 /** Pide a TMDB. `params` va sin `?` ni `&` inicial: «page=2&with_genres=28». */
-export async function tmdb<T = any>(ruta: string, params = ''): Promise<T> {
-  const url = `${API}${ruta}?api_key=${CLAVE}&language=${IDIOMA}${params ? '&' + params : ''}`;
+export async function tmdb<T = any>(ruta: string, params = '', idioma = IDIOMA): Promise<T> {
+  const url = `${API}${ruta}?api_key=${CLAVE}&language=${idioma}${params ? '&' + params : ''}`;
   const raw = await sendMessage('request', JSON.stringify([url, { method: 'get', headers: {} }]));
   const t = (raw || '').trim();
   if (t.charAt(0) !== '{') throw new Error('TMDB no devolvió datos');

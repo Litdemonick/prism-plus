@@ -2,18 +2,24 @@
 //
 // El sitio ofrece seis reproductores (su `/js/config.js`), todos por número de
 // TMDB. Quedan los que andan enteros en la app —en línea, al cambiar de
-// calidad y de minuto, y en descargas—. Estado al 2026-12-24 (1.0.8):
+// calidad y de minuto, y en descargas—. Estado al 2026-12-24 (1.0.10):
 //
 //   Vimeus → Vimeos          ⚡ primero: la mejor calidad (hasta 1080p).
-//   PlayLatinSRC → MixDrop   ⚡ vuelve en la 1.0.8: MP4 directo, se adelanta por
-//                              tramos, ~2,5 s hasta el vídeo (30/30 medido).
-//                              Suma películas que Vimeus no tiene y
-//                              castellano/subtitulado. Solo en películas.
-//   PlayLatinSRC → Dropload, ⚡ vuelven en la 1.0.9: 720p, ~3,6 s, en series y
-//     SuperVideo               películas (con ellos entra Dexter). La firma va
-//                              atada al User-Agent y al `Accept-Language`, y
-//                              tras muchos pedidos seguidos piden Turnstile:
-//                              ahí no se ofrecen (ver `dropload.ts`).
+//   PlayLatinSRC → Dropload  ⚡ desde la 1.0.9: 480p o 720p según el archivo,
+//                              ~3,6 s, en series y películas (con él entra
+//                              Dexter). Confirmado en la app el 2026-12-24
+//                              (Dexter 1x01, Interstellar en los tres
+//                              idiomas). La firma va atada al User-Agent y al
+//                              `Accept-Language`, y tras muchos pedidos
+//                              seguidos pide Turnstile: ahí no se ofrece (ver
+//                              `dropload.ts`).
+//   PlayLatinSRC → MixDrop   fuera en la 1.0.10: el nodo del vídeo
+//                              (mxcontent) contestó 403 en la app en los tres
+//                              idiomas de Interstellar (2026-12-24), aunque el
+//                              reproductor entregaba la dirección.
+//   PlayLatinSRC → SuperVideo fuera en la 1.0.10: sin confirmar en la app y
+//                              pidiendo verificación de persona la mayor parte
+//                              del día.
 //   VixSrc                   fuera (1.0.0–1.0.4): audio casi siempre italiano
 //                              o inglés, a veces 20–30 s para arrancar.
 //   DoodStream               nunca: corta la conexión en el saludo TLS.
@@ -23,7 +29,6 @@
 //   CineSrc                  nunca: reto anti-robots (`donut.js`).
 import { type ServidorResuelto } from './comun';
 import * as dropload from './dropload';
-import * as mixdrop from './mixdrop';
 import * as vimeos from './vimeos';
 
 export { type ServidorResuelto } from './comun';
@@ -39,9 +44,7 @@ export interface Servidor {
 /** En orden: el primero es el que la app abre sola. */
 export const SERVIDORES: Servidor[] = [
   { boton: 'Vimeos', hosts: ['vimeos'], resolver: vimeos.resolver },
-  { boton: 'MixDrop', hosts: ['mxdrop', 'mixdrop'], resolver: mixdrop.resolver },
   { boton: 'Dropload', hosts: ['dr0pstream', 'dropload'], resolver: dropload.resolver },
-  { boton: 'SuperVideo', hosts: ['superplayer', 'supervideo'], resolver: dropload.resolver },
 ];
 
 /** El servidor al que pertenece una dirección, si se lo reconoce. */

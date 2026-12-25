@@ -1,4 +1,4 @@
-// ─── InkaPelis · Dropload y SuperVideo ⚡ nativo ─────────────────────────────
+// ─── InkaPelis · Dropload ⚡ nativo ──────────────────────────────────────────
 //
 // Medido el 2026-12-23 (Interstellar, vía PlayLatinSRC):
 //
@@ -8,9 +8,9 @@
 //   tarda   0,4–0,9 s la página; 2,4–3,6 s hasta el primer pedazo de vídeo
 //   calidad 720p (una sola variante)
 //
-// Los dos son la misma familia: la dirección viene en el `eval(p,a,c,k,e,d)`
-// de siempre y la saca `buscarDireccion`. SuperVideo suele entregar el MISMO
-// archivo de dropcdn que Dropload: `reproduccion.ts` deja uno solo.
+// SuperVideo es la misma familia (la dirección viene en el `eval(p,a,c,k,e,d)`
+// de siempre y la saca `buscarDireccion`), pero desde la 1.0.10 no se ofrece:
+// ver `index.ts`. Suele entregar el MISMO archivo de dropcdn que Dropload.
 //
 // ── La firma queda atada al IDIOMA del pedido ────────────────────────────────
 //

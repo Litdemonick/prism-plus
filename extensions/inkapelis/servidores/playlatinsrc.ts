@@ -16,7 +16,7 @@
 // de IMDb sí: Dexter en latino, 96 de 96 episodios (medido 2026-12-24).
 //
 // Servidores que trae: dropload, supervideo, mixdrop (solo películas) y
-// doodstream. De esos la app ofrece solo los de `index.ts` (todos menos doodstream): un
+// doodstream. De esos la app ofrece solo los de `index.ts` (hoy, Dropload): un
 // título cuenta como «con vídeo» únicamente si trae alguno de ESOS, así nunca
 // aparece algo que solo tiene un servidor que no se ofrece.
 import { pedir, enviar } from './comun';

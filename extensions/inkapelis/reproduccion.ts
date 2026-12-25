@@ -28,10 +28,10 @@ function ordenServidor(url: string): number {
 //
 // La app recibe los servidores alternativos SOLO con su dirección y su
 // Referer (`X-Servers` / `X-Server-Referers` del empaquetado): las demás
-// cabeceras con que se resolvieron se pierden. Dropload y SuperVideo atan la
-// firma al User-Agent y al idioma del pedido, y MixDrop al User-Agent (medido
-// 2026-12-23 y 2026-12-24: con las mismas, 200; con otras, 403), así que al
-// elegirlos en el selector o al descargarlos daban 403 en la app aunque
+// cabeceras con que se resolvieron se pierden. Dropload ata la firma al
+// User-Agent y al idioma del pedido (medido 2026-12-24: con los mismos, 200;
+// con otros, 403), así que al
+// elegirlo en el selector o al descargarlos daban 403 en la app aunque
 // anduvieran acá. Igual que Vimeos: la app pide de nuevo esa dirección, se
 // reconoce de qué reproductor salió y se resuelve otra vez, con sus cabeceras.
 
@@ -54,25 +54,22 @@ function anotarArchivo(resuelta: string, embed: string): void {
 }
 
 /**
- * La página del reproductor de una dirección ya resuelta de Dropload,
- * SuperVideo o MixDrop. Si se perdió lo anotado (la app reinició el motor), se
- * rearma con el código del archivo, que en Dropload y MixDrop es el mismo del
- * reproductor.
+ * La página del reproductor de una dirección ya resuelta de Dropload. Si se
+ * perdió lo anotado (la app reinició el motor), se rearma con el código del
+ * archivo, que en Dropload es el mismo del reproductor.
  */
 function embedPropio(url: string): string | null {
   const anotado = embedDeArchivo.get(archivoDe(url));
   if (anotado) return anotado;
   const drop = /dropcdn\.[a-z]+\/hls2\/[^/]+\/[^/]+\/([a-z0-9]{8,})_[a-z]\//i.exec(url);
   if (drop) return `https://dr0pstream.com/e/${drop[1]}`;
-  const mix = /mxcontent\.[a-z]+\/v2\/([a-z0-9]{8,})\.mp4/i.exec(url);
-  if (mix) return `https://mxdrop.to/e/${mix[1]}`;
   return null;
 }
 
 /**
  * Una dirección ya resuelta que hay que volver a resolver: la de Vimeos lleva
  * una credencial que no viaja con ella y vence (ver `vimeos/`); las de
- * Dropload, SuperVideo y MixDrop, cabeceras que tampoco viajan.
+ * Dropload, cabeceras que tampoco viajan.
  */
 export function volverAResolver(url: string): boolean {
   return embedDeResuelta(url) !== null || embedPropio(url) !== null;

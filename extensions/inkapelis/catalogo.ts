@@ -19,7 +19,7 @@
 // noticieros diarios (Tagesschau) que ningún reproductor tiene.
 import type { PrismItem } from '../../sdk/types';
 import { conVideo } from './disponibilidad';
-import { itemDe, tmdb, ULTIMA_PAGINA, type Clase, type TmdbPagina } from './tmdb';
+import { IDIOMA_LATINO, itemDe, tmdb, ULTIMA_PAGINA, type Clase, type TmdbPagina } from './tmdb';
 
 interface Genero {
   slug: string;
@@ -238,6 +238,35 @@ export async function listaTop(filter?: Record<string, string[]>, page = 1): Pro
 }
 
 // ─── Búsqueda ───────────────────────────────────────────────────────────────
+
+function palabrasDe(t: string): string[] {
+  return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/).filter((p) => p.length >= 3);
+}
+
+/**
+ * El nombre latino cuando es ESE el que coincide con lo escrito.
+ *
+ * Medido 2026-12-24: buscando «Interestelar», TMDB devuelve la película con su
+ * nombre de España, «Interstellar». No comparte una sola palabra con lo
+ * escrito, así que el buscador general de la app la mandaba al fondo, a «Otros
+ * resultados», aunque la extensión sí la había encontrado. Lo mismo con
+ * «El Origen» (Origen) o «Batman: El caballero de la noche» (El caballero
+ * oscuro).
+ *
+ * Solo cambia el nombre que se ve: la dirección sigue armada con el de
+ * siempre, así lo ya guardado de esa obra no queda como otra.
+ */
+function conNombreLatino(item: PrismItem, latino: string | undefined, texto: string): PrismItem {
+  if (!latino || latino === item.title) return item;
+  const buscadas = palabrasDe(texto);
+  if (!buscadas.length) return item;
+  const coincide = (t: string) => {
+    const ps = palabrasDe(t);
+    return buscadas.some((b) => ps.some((p) => p.indexOf(b) === 0 || b.indexOf(p) === 0));
+  };
+  return !coincide(item.title) && coincide(latino) ? { ...item, title: latino } : item;
+}
 /** Como el buscador del sitio: películas y series, o solo una si se filtra. */
 export async function buscar(
   texto: string,
@@ -247,11 +276,25 @@ export async function buscar(
   if (page > ULTIMA_PAGINA) return [];
   const f = leerFiltro(filter);
   const q = `query=${encodeURIComponent(texto)}&page=${page}&include_adult=false`;
-  const r = f.clase
-    ? await tmdb<TmdbPagina>(`/search/${f.clase}`, q)
-    : await tmdb<TmdbPagina>('/search/multi', q);
+  const ruta = f.clase ? `/search/${f.clase}` : '/search/multi';
+  // La misma búsqueda en latino, a la vez: solo para el nombre (ver
+  // `conNombreLatino`). Si falla, se sigue con el de siempre.
+  const [r, latino] = await Promise.all([
+    tmdb<TmdbPagina>(ruta, q),
+    tmdb<TmdbPagina>(ruta, q, IDIOMA_LATINO).catch(() => null),
+  ]);
   if (r.total_pages && page > r.total_pages) return [];
-  let items = (r.results || []).map((i) => itemDe(i, f.clase)).filter((x): x is PrismItem => !!x);
+  const nombreLatino = new Map<number, string>();
+  for (const i of latino?.results || []) {
+    const t = i.title || i.name;
+    if (t) nombreLatino.set(i.id, t);
+  }
+  let items = (r.results || [])
+    .map((i) => {
+      const item = itemDe(i, f.clase);
+      return item ? conNombreLatino(item, nombreLatino.get(i.id), texto) : null;
+    })
+    .filter((x): x is PrismItem => !!x);
   if (f.genero) {
     const nombre = f.genero.nombre;
     items = items.filter((i) => (i.tags || []).some((t) => t.indexOf(nombre) >= 0));
