@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.8
+// @version      1.0.9
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -260,8 +260,26 @@ async function enlacesDe(id, temporada, episodio) {
   return (datos.embeds || []).filter((e) => !!e.url).map((e) => ({ url: e.url, idioma: idiomaDe(e.lang) }));
 }
 
-// extensions/inkapelis/servidores/mixdrop.ts
+// extensions/inkapelis/servidores/dropload.ts
+var IDIOMA = "es-ES";
+function pideVerificacion(html) {
+  return /challenges\.cloudflare\.com\/turnstile|class="g-recaptcha"/.test(html);
+}
 async function resolver(url, referer) {
+  const html = await pedir(url, referer, { "Accept-Language": IDIOMA });
+  if (!html) return null;
+  const host = hostDe(url);
+  if (pideVerificacion(html)) {
+    console.log(`[inkapelis] ${host != null ? host : "servidor"} pide verificaci\xF3n de persona: no se ofrece ahora`);
+    return null;
+  }
+  return buscarDireccion(html, __spreadProps(__spreadValues({}, host ? { Referer: `https://${host}/` } : {}), {
+    "Accept-Language": IDIOMA
+  }));
+}
+
+// extensions/inkapelis/servidores/mixdrop.ts
+async function resolver2(url, referer) {
   var _a;
   const html = await pedir(url, referer);
   if (!html) return null;
@@ -326,7 +344,7 @@ function anotarEmbed(master, embed) {
   }
   embedDeArchivo.set(fr, embed);
 }
-async function resolver2(pedida, referer) {
+async function resolver3(pedida, referer) {
   var _a, _b, _c, _d, _e;
   const url = (_a = embedDeResuelta(pedida)) != null ? _a : pedida;
   const host = hostDe(url);
@@ -366,8 +384,10 @@ async function resolver2(pedida, referer) {
 
 // extensions/inkapelis/servidores/index.ts
 var SERVIDORES = [
-  { boton: "Vimeos", hosts: ["vimeos"], resolver: resolver2 },
-  { boton: "MixDrop", hosts: ["mxdrop", "mixdrop"], resolver }
+  { boton: "Vimeos", hosts: ["vimeos"], resolver: resolver3 },
+  { boton: "MixDrop", hosts: ["mxdrop", "mixdrop"], resolver: resolver2 },
+  { boton: "Dropload", hosts: ["dr0pstream", "dropload"], resolver },
+  { boton: "SuperVideo", hosts: ["superplayer", "supervideo"], resolver }
 ];
 function servidorDe(url) {
   const u = url.toLowerCase();
@@ -378,7 +398,7 @@ function servidorDe(url) {
   }
   return null;
 }
-async function resolver3(url, referer) {
+async function resolver4(url, referer) {
   const s = servidorDe(url);
   if (!s) return null;
   try {
@@ -394,10 +414,10 @@ var BASE = "https://inkapelis.cyou";
 var API = "https://api.themoviedb.org/3";
 var CLAVE2 = "4cd74458f1b7aa577506fb26d94189b5";
 var IMG = "https://image.tmdb.org/t/p";
-var IDIOMA = "es-ES";
+var IDIOMA2 = "es-ES";
 var ULTIMA_PAGINA = 500;
 async function tmdb(ruta, params = "") {
-  const url = `${API}${ruta}?api_key=${CLAVE2}&language=${IDIOMA}${params ? "&" + params : ""}`;
+  const url = `${API}${ruta}?api_key=${CLAVE2}&language=${IDIOMA2}${params ? "&" + params : ""}`;
   const raw = await sendMessage("request", JSON.stringify([url, { method: "get", headers: {} }]));
   const t = (raw || "").trim();
   if (t.charAt(0) !== "{") throw new Error("TMDB no devolvi\xF3 datos");
@@ -936,6 +956,8 @@ function anotarArchivo(resuelta, embed) {
 function embedPropio(url) {
   const anotado = embedDeArchivo2.get(archivoDe(url));
   if (anotado) return anotado;
+  const drop = /dropcdn\.[a-z]+\/hls2\/[^/]+\/[^/]+\/([a-z0-9]{8,})_[a-z]\//i.exec(url);
+  if (drop) return `https://dr0pstream.com/e/${drop[1]}`;
   const mix = /mxcontent\.[a-z]+\/v2\/([a-z0-9]{8,})\.mp4/i.exec(url);
   if (mix) return `https://mxdrop.to/e/${mix[1]}`;
   return null;
@@ -944,7 +966,7 @@ function volverAResolver(url) {
   return embedDeResuelta(url) !== null || embedPropio(url) !== null;
 }
 async function uno(url, referer) {
-  const r = await resolver3(url, referer);
+  const r = await resolver4(url, referer);
   return r ? { url: r.url, headers: r.headers, nativo: true } : null;
 }
 async function reproducir(url) {

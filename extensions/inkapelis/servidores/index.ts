@@ -9,16 +9,11 @@
 //                              tramos, ~2,5 s hasta el vídeo (30/30 medido).
 //                              Suma películas que Vimeus no tiene y
 //                              castellano/subtitulado. Solo en películas.
-//   PlayLatinSRC → Dropload, fuera (2026-12-24): andaban (720p, ~3,6 s; la
-//     SuperVideo               firma va atada al User-Agent Y al
-//                              `Accept-Language` del pedido: con el mismo,
-//                              200; con otro o sin él, 403). Después de una
-//                              tanda de pruebas empezaron a pedir una
-//                              verificación de persona (Cloudflare Turnstile,
-//                              «verificación rápida antes de reproducir») y
-//                              a los 10 min la seguían pidiendo. No se
-//                              esquiva: vuelven si la resuelve la persona.
-//                              Con ellos entrarían series como Dexter.
+//   PlayLatinSRC → Dropload, ⚡ vuelven en la 1.0.9: 720p, ~3,6 s, en series y
+//     SuperVideo               películas (con ellos entra Dexter). La firma va
+//                              atada al User-Agent y al `Accept-Language`, y
+//                              tras muchos pedidos seguidos piden Turnstile:
+//                              ahí no se ofrecen (ver `dropload.ts`).
 //   VixSrc                   fuera (1.0.0–1.0.4): audio casi siempre italiano
 //                              o inglés, a veces 20–30 s para arrancar.
 //   DoodStream               nunca: corta la conexión en el saludo TLS.
@@ -27,6 +22,7 @@
 //                              rota cada 5 min. Protección a propósito.
 //   CineSrc                  nunca: reto anti-robots (`donut.js`).
 import { type ServidorResuelto } from './comun';
+import * as dropload from './dropload';
 import * as mixdrop from './mixdrop';
 import * as vimeos from './vimeos';
 
@@ -44,6 +40,8 @@ export interface Servidor {
 export const SERVIDORES: Servidor[] = [
   { boton: 'Vimeos', hosts: ['vimeos'], resolver: vimeos.resolver },
   { boton: 'MixDrop', hosts: ['mxdrop', 'mixdrop'], resolver: mixdrop.resolver },
+  { boton: 'Dropload', hosts: ['dr0pstream', 'dropload'], resolver: dropload.resolver },
+  { boton: 'SuperVideo', hosts: ['superplayer', 'supervideo'], resolver: dropload.resolver },
 ];
 
 /** El servidor al que pertenece una dirección, si se lo reconoce. */
