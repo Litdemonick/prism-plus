@@ -1,13 +1,14 @@
 // ─── InkaPelis · reproducción ───────────────────────────────────────────────
 //
 // De la dirección del episodio (o de la película) se saca el número de TMDB,
-// se pide la lista de Vimeus y se resuelve cada enlace de Vimeos. El nombre de
-// cada fuente es «Vimeos · Idioma». Por qué queda un solo servidor: ver
-// `servidores/index.ts`.
+// se piden las listas de Vimeus y de PlayLatinSRC y se resuelve cada enlace.
+// El nombre de cada fuente es «Servidor · Idioma». Qué servidores quedan y
+// por qué: ver `servidores/index.ts`.
 import type { PrismStream, PrismWatch } from '../../sdk/types';
-import { resolver, servidorDe } from './servidores';
+import { resolver, servidorDe, SERVIDORES } from './servidores';
 import { embedDeResuelta } from './servidores/vimeos';
 import { enlacesDe as enlacesDeVimeus, type Enlace } from './servidores/vimeus';
+import { enlacesDe as enlacesDePlayLatin } from './servidores/playlatinsrc';
 import { idDe, referenciaDe } from './tmdb';
 
 /** El orden de los idiomas: latino primero, como en el sitio. */
@@ -18,13 +19,59 @@ function ordenIdioma(i: string): number {
   return n < 0 ? ORDEN_IDIOMA.length : n;
 }
 
+function ordenServidor(url: string): number {
+  const s = servidorDe(url);
+  return s ? SERVIDORES.indexOf(s) : SERVIDORES.length;
+}
+
+// ─── Direcciones resueltas que hay que volver a resolver ────────────────────
+//
+// La app recibe los servidores alternativos SOLO con su dirección y su
+// Referer (`X-Servers` / `X-Server-Referers` del empaquetado): las demás
+// cabeceras con que se resolvieron se pierden. MixDrop ata la firma al
+// User-Agent (medido 2026-12-23: con el mismo, 200; con otro, 403), así que al
+// elegirlos en el selector o al descargarlos daban 403 en la app aunque
+// anduvieran acá. Igual que Vimeos: la app pide de nuevo esa dirección, se
+// reconoce de qué reproductor salió y se resuelve otra vez, con sus cabeceras.
+
+/** Ruta del archivo (sin nodo ni firma) → la página del reproductor. */
+const embedDeArchivo = new Map<string, string>();
+const TOPE_DE_ARCHIVOS = 300;
+
+function archivoDe(url: string): string {
+  return url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
+}
+
+function anotarArchivo(resuelta: string, embed: string): void {
+  const clave = archivoDe(resuelta);
+  embedDeArchivo.delete(clave);
+  embedDeArchivo.set(clave, embed);
+  if (embedDeArchivo.size > TOPE_DE_ARCHIVOS) {
+    const vieja = embedDeArchivo.keys().next().value;
+    if (vieja !== undefined) embedDeArchivo.delete(vieja);
+  }
+}
+
+/**
+ * La página del reproductor de una dirección ya resuelta de MixDrop. Si se
+ * perdió lo anotado (la app reinició el motor), se rearma con el código del
+ * archivo, que es el mismo del reproductor.
+ */
+function embedPropio(url: string): string | null {
+  const anotado = embedDeArchivo.get(archivoDe(url));
+  if (anotado) return anotado;
+  const mix = /mxcontent\.[a-z]+\/v2\/([a-z0-9]{8,})\.mp4/i.exec(url);
+  if (mix) return `https://mxdrop.to/e/${mix[1]}`;
+  return null;
+}
+
 /**
  * Una dirección ya resuelta que hay que volver a resolver: la de Vimeos lleva
- * una credencial que no viaja con ella y vence (ver `vimeos/`). La app la pide
- * de nuevo al cambiar de servidor o de calidad y al descargar.
+ * una credencial que no viaja con ella y vence (ver `vimeos/`); la de
+ * MixDrop, un User-Agent que tampoco viaja.
  */
 export function volverAResolver(url: string): boolean {
-  return embedDeResuelta(url) !== null;
+  return embedDeResuelta(url) !== null || embedPropio(url) !== null;
 }
 
 async function uno(url: string, referer: string): Promise<PrismStream | null> {
@@ -36,7 +83,7 @@ async function uno(url: string, referer: string): Promise<PrismStream | null> {
 
 export async function reproducir(url: string): Promise<PrismWatch> {
   // Cambio de servidor desde la app: llega el embed, o la dirección resuelta.
-  const embed = embedDeResuelta(url) || (servidorDe(url) ? url : null);
+  const embed = embedDeResuelta(url) || embedPropio(url) || (servidorDe(url) ? url : null);
   if (embed) {
     const s = await uno(embed, 'https://inkapelis.cyou/');
     return s ? { streams: [s] } : { streams: [], reason: 'servidores_no_disponibles' };
@@ -47,21 +94,25 @@ export async function reproducir(url: string): Promise<PrismWatch> {
     return { streams: [], reason: 'sin_servidores' };
   }
   const id = await idDe(ref);
-  const lista = await enlacesDeVimeus(id, ref.temporada, ref.episodio).catch(() => [] as Enlace[]);
+  const listas = await Promise.all([
+    enlacesDeVimeus(id, ref.temporada, ref.episodio).catch(() => [] as Enlace[]),
+    enlacesDePlayLatin(ref.clase, id, ref.temporada, ref.episodio).catch(() => [] as Enlace[]),
+  ]);
 
-  // Uno por dirección, solo los que la app sabe reproducir, latino primero.
+  // Uno por dirección, solo los que la app sabe reproducir, en orden.
   const vistos: Record<string, boolean> = {};
   const enlaces: Enlace[] = [];
-  for (const e of lista) {
+  for (const e of ([] as Enlace[]).concat(...listas)) {
     if (vistos[e.url] || !servidorDe(e.url)) continue;
     vistos[e.url] = true;
     enlaces.push(e);
   }
-  console.log(`[inkapelis] TMDB ${id}${ref.temporada ? ` ${ref.temporada}x${ref.episodio}` : ''}: ${lista.length} enlaces, ${enlaces.length} propios`);
+  const total = listas.reduce((a, l) => a + l.length, 0);
+  console.log(`[inkapelis] TMDB ${id}${ref.temporada ? ` ${ref.temporada}x${ref.episodio}` : ''}: ${total} enlaces, ${enlaces.length} propios`);
   if (!enlaces.length) {
-    return { streams: [], reason: lista.length ? 'servidores_no_disponibles' : 'sin_servidores' };
+    return { streams: [], reason: total ? 'servidores_no_disponibles' : 'sin_servidores' };
   }
-  enlaces.sort((a, b) => ordenIdioma(a.idioma) - ordenIdioma(b.idioma));
+  enlaces.sort((a, b) => ordenIdioma(a.idioma) - ordenIdioma(b.idioma) || ordenServidor(a.url) - ordenServidor(b.url));
 
   const resueltos = await Promise.all(
     enlaces.map((e) => uno(e.url, 'https://inkapelis.cyou/').catch(() => null)),
@@ -69,9 +120,18 @@ export async function reproducir(url: string): Promise<PrismWatch> {
   // El nombre de cada fuente tiene que ser único: la app las guarda por nombre.
   const usados: Record<string, number> = {};
   const streams: PrismStream[] = [];
+  // El mismo archivo dos veces (desde otro nodo del CDN) se ofrece una sola:
+  // se compara la ruta sola, sin el nodo ni la firma, que cambian en cada
+  // pedido.
+  const archivos: Record<string, boolean> = {};
   resueltos.forEach((r, i) => {
     if (!r) return;
-    const base = `Vimeos · ${enlaces[i].idioma}`;
+    const e = enlaces[i];
+    if (servidorDe(e.url) !== servidorDe(r.url)) anotarArchivo(r.url, e.url);
+    const archivo = archivoDe(r.url);
+    if (archivos[archivo]) return;
+    archivos[archivo] = true;
+    const base = `${servidorDe(e.url)?.boton ?? 'Servidor'} · ${e.idioma}`;
     usados[base] = (usados[base] || 0) + 1;
     streams.push({ ...r, quality: usados[base] > 1 ? `${base} ${usados[base]}` : base });
   });

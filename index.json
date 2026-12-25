@@ -290,7 +290,7 @@
     {
       "name": "InkaPelis",
       "package": "io.prismhub.inkapelis",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "author": "PrismHub",
       "type": "bangumi",
       "contentKind": "accion-real",
@@ -301,8 +301,8 @@
       "license": "MIT",
       "latestLabel": "lo-mas-reciente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/inkapelis.js",
-      "sha256": "132367fbb448810bee959ff3b4ca75241e1a27bb0ee22573c750009dc8dd93d1",
-      "signature": "G2D6DJ2rrCXkRmmecthMQQP4lEXHKyBWwIE2CMXyytDyFmHVKjd8IRz/wQ33fZBunJKMkAqOuubCwNzwZSi4CA=="
+      "sha256": "6c4b8c4f6d3b2d8310f8804164ef8b930438a755ab07431450f1305d79978b56",
+      "signature": "S6BeVlgrm85Okc40ru/GXMCip5Wjo7bAoKX2VFMAU+4GAJmSKIffhzu9BHAP2cSEMe7xDjT4GqNVkB+fWcIrCA=="
     },
     {
       "name": "MANGA Plus",

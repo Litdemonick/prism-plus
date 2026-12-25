@@ -4,40 +4,44 @@
 // que ningún reproductor tiene (novelas turcas, programas coreanos, Naruto…).
 // En el banco del 2026-12-23, 19 de 57 episodios no tenían vídeo. Las demás
 // extensiones solo muestran lo que se puede ver, así que acá también: un
-// título entra si Vimeus lo tiene (desde la 1.0.5 es el único servidor).
+// título entra si lo tiene Vimeus o, desde la 1.0.8, PlayLatinSRC.
 //
-// Vimeus no publica una lista (su API solo recibe estadísticas): se le
-// pregunta título por título, de a 4 a la vez para no castigar al sitio (con
-// SoloLatino una ráfaga terminó en un bloqueo de la IP), y cada respuesta se
-// guarda 6 h con un tope de 2000. Una serie se pregunta por su 1x01.
+// Ninguno de los dos publica una lista: se pregunta título por título, con
+// pocos a la vez para no castigar a los sitios (con SoloLatino una ráfaga
+// terminó en un bloqueo de la IP), y cada respuesta se guarda 6 h con un tope
+// de 2000. A Vimeus una serie se le pregunta por su 1x01; a PlayLatinSRC solo
+// se le pregunta lo que Vimeus no tiene (Dexter, medido 2026-12-24), así lo
+// que ya entraba cuesta lo mismo que antes.
 import type { PrismItem } from '../../sdk/types';
 import { enlacesDe as enlacesDeVimeus } from './servidores/vimeus';
+import { tiene as playLatinTiene } from './servidores/playlatinsrc';
 import { referenciaDe, type Clase } from './tmdb';
 
 const VIDA_MS = 6 * 60 * 60 * 1000;
 const A_LA_VEZ = 6;
-const TOPE_VIMEUS = 2000;
+const TOPE_GUARDADOS = 2000;
 
-// ─── Vimeus ─────────────────────────────────────────────────────────────────
-const enVimeus = new Map<string, { tiene: boolean; vence: number }>();
+// ─── Vimeus o PlayLatinSRC ──────────────────────────────────────────────────
+const conVideoGuardado = new Map<string, { tiene: boolean; vence: number }>();
 
-async function vimeusTiene(clase: Clase, id: number): Promise<boolean> {
+async function tieneVideo(clase: Clase, id: number): Promise<boolean> {
   const clave = `${clase}:${id}`;
-  const guardado = enVimeus.get(clave);
+  const guardado = conVideoGuardado.get(clave);
   if (guardado && guardado.vence > Date.now()) return guardado.tiene;
   // Una serie se pregunta por su primer episodio.
-  const tiene = (await enlacesDeVimeus(id, clase === 'tv' ? 1 : undefined, clase === 'tv' ? 1 : undefined)
+  const enVimeus = (await enlacesDeVimeus(id, clase === 'tv' ? 1 : undefined, clase === 'tv' ? 1 : undefined)
     .catch(() => [])).length > 0;
-  if (enVimeus.size >= TOPE_VIMEUS) {
+  const tiene = enVimeus || (await playLatinTiene(clase, id).catch(() => false));
+  if (conVideoGuardado.size >= TOPE_GUARDADOS) {
     // Se va primero lo vencido; si no hay, lo más viejo.
     const ahora = Date.now();
-    for (const [k, v] of enVimeus) if (v.vence <= ahora) enVimeus.delete(k);
-    if (enVimeus.size >= TOPE_VIMEUS) {
-      const viejo = enVimeus.keys().next().value;
-      if (viejo !== undefined) enVimeus.delete(viejo);
+    for (const [k, v] of conVideoGuardado) if (v.vence <= ahora) conVideoGuardado.delete(k);
+    if (conVideoGuardado.size >= TOPE_GUARDADOS) {
+      const viejo = conVideoGuardado.keys().next().value;
+      if (viejo !== undefined) conVideoGuardado.delete(viejo);
     }
   }
-  enVimeus.set(clave, { tiene, vence: Date.now() + VIDA_MS });
+  conVideoGuardado.set(clave, { tiene, vence: Date.now() + VIDA_MS });
   return tiene;
 }
 
@@ -55,7 +59,7 @@ export async function conVideo(items: PrismItem[]): Promise<PrismItem[]> {
     while (siguiente < items.length) {
       const i = siguiente++;
       const ref = referenciaDe(items[i].url);
-      if (ref.id) queda[i] = await vimeusTiene(ref.clase, ref.id);
+      if (ref.id) queda[i] = await tieneVideo(ref.clase, ref.id);
     }
   };
   await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, items.length) }, trabajador));

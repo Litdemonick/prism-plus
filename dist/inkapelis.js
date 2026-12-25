@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.7
+// @version      1.0.8
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -260,6 +260,135 @@ async function enlacesDe(id, temporada, episodio) {
   return (datos.embeds || []).filter((e) => !!e.url).map((e) => ({ url: e.url, idioma: idiomaDe(e.lang) }));
 }
 
+// extensions/inkapelis/servidores/mixdrop.ts
+async function resolver(url, referer) {
+  var _a;
+  const html = await pedir(url, referer);
+  if (!html) return null;
+  const destino = (_a = /MDCore\.wurl\s*=\s*["']([^"']+)["']/.exec(desempaquetarTodo(html))) == null ? void 0 : _a[1];
+  if (!destino) return null;
+  return {
+    url: destino.indexOf("http") === 0 ? destino : `https:${destino}`,
+    headers: { "User-Agent": UA_NAVEGADOR, Referer: "https://mixdrop.top/" }
+  };
+}
+
+// extensions/inkapelis/servidores/vimeos/index.ts
+var VIDA_DEL_GUARD_MS = 10 * 60 * 1e3;
+var guards = /* @__PURE__ */ new Map();
+function guardGuardado(embed) {
+  const g = guards.get(embed);
+  if (!g) return null;
+  if (g.vence <= Date.now()) {
+    guards.delete(embed);
+    return null;
+  }
+  return g.valor;
+}
+function guardarGuard(embed, valor) {
+  const ahora = Date.now();
+  for (const [k, g] of guards) {
+    if (g.vence <= ahora) guards.delete(k);
+  }
+  guards.set(embed, { valor, vence: ahora + VIDA_DEL_GUARD_MS });
+}
+function grantValido(master, host) {
+  var _a;
+  if (!/^https:\/\//i.test(master) || !master.includes("/hls2/pg/")) return false;
+  const q = master.slice(master.indexOf("?") + 1);
+  const uno2 = (k) => {
+    var _a2;
+    return (_a2 = new RegExp(`(?:^|&)${k}=([^&]+)`).exec(q)) == null ? void 0 : _a2[1];
+  };
+  const ps = uno2("ps");
+  if (!ps || !/^[a-f0-9]{32}$/.test((_a = uno2("pg")) != null ? _a : "") || uno2("po") !== host) return false;
+  try {
+    return decodeURIComponent(ps).split("~").every((d) => d.startsWith("/hls2/pg/"));
+  } catch (e) {
+    return false;
+  }
+}
+function embedDeResuelta(url) {
+  var _a;
+  const m = /\/hls2\/[^?]*\?(?:[^#]*&)?fr=([a-z0-9]+)/i.exec(url);
+  if (!m) return null;
+  return (_a = embedDeArchivo.get(m[1])) != null ? _a : `https://vimeos.net/embed-${m[1]}.html`;
+}
+var embedDeArchivo = /* @__PURE__ */ new Map();
+var TOPE_DE_EMBEDS = 200;
+function anotarEmbed(master, embed) {
+  var _a, _b;
+  const fr = (_a = /[?&]fr=([a-z0-9]+)/i.exec(master)) == null ? void 0 : _a[1];
+  if (!fr || fr === ((_b = /embed-([a-z0-9]+)/i.exec(embed)) == null ? void 0 : _b[1])) return;
+  if (embedDeArchivo.size >= TOPE_DE_EMBEDS) {
+    const viejo = embedDeArchivo.keys().next().value;
+    if (viejo !== void 0) embedDeArchivo.delete(viejo);
+  }
+  embedDeArchivo.set(fr, embed);
+}
+async function resolver2(pedida, referer) {
+  var _a, _b, _c, _d, _e;
+  const url = (_a = embedDeResuelta(pedida)) != null ? _a : pedida;
+  const host = hostDe(url);
+  const delHost = host ? { Referer: `https://${host}/`, Origin: `https://${host}` } : {};
+  const html = await pedir(url, referer);
+  if (!html) return null;
+  const previo = guardGuardado(url);
+  const directo = buscarDireccion(
+    html,
+    previo ? __spreadProps(__spreadValues({}, delHost), { "X-XVS-Playback": previo }) : delHost
+  );
+  if (directo) {
+    anotarEmbed(directo.url, url);
+    return directo;
+  }
+  const form = leerFormulario(html);
+  if (!form || !form.campos.length) return null;
+  const destino = form.action ? direccionAbsoluta(form.action, url) : url;
+  const res = await enviar(destino, url, camposAUrlencoded(form.campos));
+  if (!res) return null;
+  const grant = leerCredencial(res.body);
+  const guard = (_c = (_b = grant == null ? void 0 : grant.credential) != null ? _b : leerGuard(res.body, res.headers)) != null ? _c : previo;
+  if (guard && guard !== previo) guardarGuard(url, guard);
+  const conCredencial = guard ? __spreadProps(__spreadValues({}, delHost), { "X-XVS-Playback": guard }) : delHost;
+  const master = (_e = grant == null ? void 0 : grant.url) != null ? _e : (_d = buscarDireccion(res.body, conCredencial)) == null ? void 0 : _d.url;
+  if (!master) return null;
+  if (!guard && master.includes("/hls2/pg/")) return null;
+  if (guard && host && !grantValido(master, host)) {
+    return buscarDireccion(res.body, conCredencial);
+  }
+  anotarEmbed(master, url);
+  return {
+    url: master,
+    headers: __spreadProps(__spreadValues({ "User-Agent": UA_NAVEGADOR, Referer: url }, delHost), { "X-XVS-Playback": guard != null ? guard : "" })
+  };
+}
+
+// extensions/inkapelis/servidores/index.ts
+var SERVIDORES = [
+  { boton: "Vimeos", hosts: ["vimeos"], resolver: resolver2 },
+  { boton: "MixDrop", hosts: ["mxdrop", "mixdrop"], resolver }
+];
+function servidorDe(url) {
+  const u = url.toLowerCase();
+  for (const s of SERVIDORES) {
+    for (const h of s.hosts) {
+      if (u.indexOf(h) !== -1) return s;
+    }
+  }
+  return null;
+}
+async function resolver3(url, referer) {
+  const s = servidorDe(url);
+  if (!s) return null;
+  try {
+    return await s.resolver(url, referer);
+  } catch (e) {
+    console.log(`[inkapelis/${s.boton}] no se pudo resolver: ${e}`);
+    return null;
+  }
+}
+
 // extensions/inkapelis/tmdb.ts
 var BASE = "https://inkapelis.cyou";
 var API = "https://api.themoviedb.org/3";
@@ -380,26 +509,111 @@ function itemDe(i, claseFija) {
   };
 }
 
+// extensions/inkapelis/servidores/playlatinsrc.ts
+var BASE2 = "https://playlatinsrc.co";
+function idiomaDe2(version) {
+  const v = (version || "").toLowerCase();
+  if (v.indexOf("lat") === 0) return "Latino";
+  if (v.indexOf("cast") === 0 || v.indexOf("esp") === 0) return "Castellano";
+  if (v.indexOf("sub") === 0) return "Subtitulado";
+  return v ? v.charAt(0).toUpperCase() + v.slice(1) : "Latino";
+}
+var imdbDeSerie = /* @__PURE__ */ new Map();
+var TOPE_IMDB = 3e3;
+async function imdbDe(id) {
+  var _a;
+  if (imdbDeSerie.has(id)) return (_a = imdbDeSerie.get(id)) != null ? _a : null;
+  let tt = null;
+  try {
+    const r = await tmdb(`/tv/${id}/external_ids`);
+    tt = r.imdb_id && /^tt\d+$/.test(r.imdb_id) ? r.imdb_id : null;
+  } catch (e) {
+    return null;
+  }
+  if (imdbDeSerie.size >= TOPE_IMDB) {
+    const viejo = imdbDeSerie.keys().next().value;
+    if (viejo !== void 0) imdbDeSerie.delete(viejo);
+  }
+  imdbDeSerie.set(id, tt);
+  return tt;
+}
+async function datosDe(clase, id) {
+  var _a;
+  const clave = clase === "tv" ? await imdbDe(id) : String(id);
+  if (!clave) return null;
+  const pagina = `${BASE2}/${clase === "tv" ? "serial" : "movie"}/${clave}`;
+  const html = await pedir(pagina, "https://inkapelis.cyou/");
+  if (!html) return null;
+  const cuerpo = (_a = /body:\s*JSON\.stringify\(\s*\{([^}]*)\}\s*\)/.exec(html)) == null ? void 0 : _a[1];
+  if (!cuerpo) return null;
+  const campo = (k) => {
+    var _a2;
+    return (_a2 = new RegExp(`${k}\\s*:\\s*["']([^"']+)["']`).exec(cuerpo)) == null ? void 0 : _a2[1];
+  };
+  const tipo = campo("type");
+  const tt = campo("id");
+  const token = campo("token");
+  if (!tipo || !tt || !token) return null;
+  const r = await enviar(
+    `${BASE2}/api/embed-links`,
+    pagina,
+    JSON.stringify({ type: tipo, id: tt, token }),
+    { "Content-Type": "application/json" }
+  );
+  if (!r) return null;
+  try {
+    const datos = JSON.parse(r.body);
+    return datos && datos.ok ? datos : null;
+  } catch (e) {
+    return null;
+  }
+}
+async function enlacesDe2(clase, id, temporada, episodio) {
+  var _a, _b;
+  const datos = await datosDe(clase, id);
+  if (!datos) return [];
+  if (clase === "movie") {
+    return (datos.sources || []).filter((s) => !!s.url).map((s) => ({ url: s.url, idioma: idiomaDe2(s.version) }));
+  }
+  const idioma = idiomaDe2((_a = datos.tv) == null ? void 0 : _a.version);
+  const temp = (((_b = datos.tv) == null ? void 0 : _b.seasons) || []).find((s) => s.season_number === temporada);
+  const ep = ((temp == null ? void 0 : temp.episodes) || []).find((e) => e.episode_number === episodio);
+  return ((ep == null ? void 0 : ep.sources) || []).filter((s) => !!s.url).map((s) => ({ url: s.url, idioma }));
+}
+function ofrecido(f) {
+  return !!f.url && servidorDe(f.url) !== null;
+}
+async function tiene(clase, id) {
+  var _a;
+  const datos = await datosDe(clase, id);
+  if (!datos) return false;
+  if (clase === "movie") return (datos.sources || []).some(ofrecido);
+  return (((_a = datos.tv) == null ? void 0 : _a.seasons) || []).some(
+    (s) => (s.episodes || []).some((e) => (e.sources || []).some(ofrecido))
+  );
+}
+
 // extensions/inkapelis/disponibilidad.ts
 var VIDA_MS = 6 * 60 * 60 * 1e3;
 var A_LA_VEZ = 6;
-var TOPE_VIMEUS = 2e3;
-var enVimeus = /* @__PURE__ */ new Map();
-async function vimeusTiene(clase, id) {
+var TOPE_GUARDADOS = 2e3;
+var conVideoGuardado = /* @__PURE__ */ new Map();
+async function tieneVideo(clase, id) {
   const clave = `${clase}:${id}`;
-  const guardado = enVimeus.get(clave);
+  const guardado = conVideoGuardado.get(clave);
   if (guardado && guardado.vence > Date.now()) return guardado.tiene;
-  const tiene = (await enlacesDe(id, clase === "tv" ? 1 : void 0, clase === "tv" ? 1 : void 0).catch(() => [])).length > 0;
-  if (enVimeus.size >= TOPE_VIMEUS) {
+  const enVimeus = (await enlacesDe(id, clase === "tv" ? 1 : void 0, clase === "tv" ? 1 : void 0).catch(() => [])).length > 0;
+  const tiene2 = enVimeus || await tiene(clase, id).catch(() => false);
+  if (conVideoGuardado.size >= TOPE_GUARDADOS) {
     const ahora = Date.now();
-    for (const [k, v] of enVimeus) if (v.vence <= ahora) enVimeus.delete(k);
-    if (enVimeus.size >= TOPE_VIMEUS) {
-      const viejo = enVimeus.keys().next().value;
-      if (viejo !== void 0) enVimeus.delete(viejo);
+    for (const [k, v] of conVideoGuardado) if (v.vence <= ahora) conVideoGuardado.delete(k);
+    if (conVideoGuardado.size >= TOPE_GUARDADOS) {
+      const viejo = conVideoGuardado.keys().next().value;
+      if (viejo !== void 0) conVideoGuardado.delete(viejo);
     }
   }
-  enVimeus.set(clave, { tiene, vence: Date.now() + VIDA_MS });
-  return tiene;
+  conVideoGuardado.set(clave, { tiene: tiene2, vence: Date.now() + VIDA_MS });
+  return tiene2;
 }
 async function conVideo(items) {
   const queda = new Array(items.length).fill(false);
@@ -408,7 +622,7 @@ async function conVideo(items) {
     while (siguiente < items.length) {
       const i = siguiente++;
       const ref = referenciaDe(items[i].url);
-      if (ref.id) queda[i] = await vimeusTiene(ref.clase, ref.id);
+      if (ref.id) queda[i] = await tieneVideo(ref.clase, ref.id);
     }
   };
   await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, items.length) }, trabajador));
@@ -695,136 +909,46 @@ async function ficha(ref) {
   return ref.clase === "tv" ? fichaSerie(id) : fichaPelicula(id);
 }
 
-// extensions/inkapelis/servidores/vimeos/index.ts
-var VIDA_DEL_GUARD_MS = 10 * 60 * 1e3;
-var guards = /* @__PURE__ */ new Map();
-function guardGuardado(embed) {
-  const g = guards.get(embed);
-  if (!g) return null;
-  if (g.vence <= Date.now()) {
-    guards.delete(embed);
-    return null;
-  }
-  return g.valor;
-}
-function guardarGuard(embed, valor) {
-  const ahora = Date.now();
-  for (const [k, g] of guards) {
-    if (g.vence <= ahora) guards.delete(k);
-  }
-  guards.set(embed, { valor, vence: ahora + VIDA_DEL_GUARD_MS });
-}
-function grantValido(master, host) {
-  var _a;
-  if (!/^https:\/\//i.test(master) || !master.includes("/hls2/pg/")) return false;
-  const q = master.slice(master.indexOf("?") + 1);
-  const uno2 = (k) => {
-    var _a2;
-    return (_a2 = new RegExp(`(?:^|&)${k}=([^&]+)`).exec(q)) == null ? void 0 : _a2[1];
-  };
-  const ps = uno2("ps");
-  if (!ps || !/^[a-f0-9]{32}$/.test((_a = uno2("pg")) != null ? _a : "") || uno2("po") !== host) return false;
-  try {
-    return decodeURIComponent(ps).split("~").every((d) => d.startsWith("/hls2/pg/"));
-  } catch (e) {
-    return false;
-  }
-}
-function embedDeResuelta(url) {
-  var _a;
-  const m = /\/hls2\/[^?]*\?(?:[^#]*&)?fr=([a-z0-9]+)/i.exec(url);
-  if (!m) return null;
-  return (_a = embedDeArchivo.get(m[1])) != null ? _a : `https://vimeos.net/embed-${m[1]}.html`;
-}
-var embedDeArchivo = /* @__PURE__ */ new Map();
-var TOPE_DE_EMBEDS = 200;
-function anotarEmbed(master, embed) {
-  var _a, _b;
-  const fr = (_a = /[?&]fr=([a-z0-9]+)/i.exec(master)) == null ? void 0 : _a[1];
-  if (!fr || fr === ((_b = /embed-([a-z0-9]+)/i.exec(embed)) == null ? void 0 : _b[1])) return;
-  if (embedDeArchivo.size >= TOPE_DE_EMBEDS) {
-    const viejo = embedDeArchivo.keys().next().value;
-    if (viejo !== void 0) embedDeArchivo.delete(viejo);
-  }
-  embedDeArchivo.set(fr, embed);
-}
-async function resolver(pedida, referer) {
-  var _a, _b, _c, _d, _e;
-  const url = (_a = embedDeResuelta(pedida)) != null ? _a : pedida;
-  const host = hostDe(url);
-  const delHost = host ? { Referer: `https://${host}/`, Origin: `https://${host}` } : {};
-  const html = await pedir(url, referer);
-  if (!html) return null;
-  const previo = guardGuardado(url);
-  const directo = buscarDireccion(
-    html,
-    previo ? __spreadProps(__spreadValues({}, delHost), { "X-XVS-Playback": previo }) : delHost
-  );
-  if (directo) {
-    anotarEmbed(directo.url, url);
-    return directo;
-  }
-  const form = leerFormulario(html);
-  if (!form || !form.campos.length) return null;
-  const destino = form.action ? direccionAbsoluta(form.action, url) : url;
-  const res = await enviar(destino, url, camposAUrlencoded(form.campos));
-  if (!res) return null;
-  const grant = leerCredencial(res.body);
-  const guard = (_c = (_b = grant == null ? void 0 : grant.credential) != null ? _b : leerGuard(res.body, res.headers)) != null ? _c : previo;
-  if (guard && guard !== previo) guardarGuard(url, guard);
-  const conCredencial = guard ? __spreadProps(__spreadValues({}, delHost), { "X-XVS-Playback": guard }) : delHost;
-  const master = (_e = grant == null ? void 0 : grant.url) != null ? _e : (_d = buscarDireccion(res.body, conCredencial)) == null ? void 0 : _d.url;
-  if (!master) return null;
-  if (!guard && master.includes("/hls2/pg/")) return null;
-  if (guard && host && !grantValido(master, host)) {
-    return buscarDireccion(res.body, conCredencial);
-  }
-  anotarEmbed(master, url);
-  return {
-    url: master,
-    headers: __spreadProps(__spreadValues({ "User-Agent": UA_NAVEGADOR, Referer: url }, delHost), { "X-XVS-Playback": guard != null ? guard : "" })
-  };
-}
-
-// extensions/inkapelis/servidores/index.ts
-var SERVIDORES = [
-  { boton: "Vimeos", hosts: ["vimeos"], resolver }
-];
-function servidorDe(url) {
-  const u = url.toLowerCase();
-  for (const s of SERVIDORES) {
-    for (const h of s.hosts) {
-      if (u.indexOf(h) !== -1) return s;
-    }
-  }
-  return null;
-}
-async function resolver2(url, referer) {
-  const s = servidorDe(url);
-  if (!s) return null;
-  try {
-    return await s.resolver(url, referer);
-  } catch (e) {
-    console.log(`[inkapelis/${s.boton}] no se pudo resolver: ${e}`);
-    return null;
-  }
-}
-
 // extensions/inkapelis/reproduccion.ts
 var ORDEN_IDIOMA = ["Latino", "Castellano", "Subtitulado"];
 function ordenIdioma(i) {
   const n = ORDEN_IDIOMA.indexOf(i);
   return n < 0 ? ORDEN_IDIOMA.length : n;
 }
+function ordenServidor(url) {
+  const s = servidorDe(url);
+  return s ? SERVIDORES.indexOf(s) : SERVIDORES.length;
+}
+var embedDeArchivo2 = /* @__PURE__ */ new Map();
+var TOPE_DE_ARCHIVOS = 300;
+function archivoDe(url) {
+  return url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
+}
+function anotarArchivo(resuelta, embed) {
+  const clave = archivoDe(resuelta);
+  embedDeArchivo2.delete(clave);
+  embedDeArchivo2.set(clave, embed);
+  if (embedDeArchivo2.size > TOPE_DE_ARCHIVOS) {
+    const vieja = embedDeArchivo2.keys().next().value;
+    if (vieja !== void 0) embedDeArchivo2.delete(vieja);
+  }
+}
+function embedPropio(url) {
+  const anotado = embedDeArchivo2.get(archivoDe(url));
+  if (anotado) return anotado;
+  const mix = /mxcontent\.[a-z]+\/v2\/([a-z0-9]{8,})\.mp4/i.exec(url);
+  if (mix) return `https://mxdrop.to/e/${mix[1]}`;
+  return null;
+}
 function volverAResolver(url) {
-  return embedDeResuelta(url) !== null;
+  return embedDeResuelta(url) !== null || embedPropio(url) !== null;
 }
 async function uno(url, referer) {
-  const r = await resolver2(url, referer);
+  const r = await resolver3(url, referer);
   return r ? { url: r.url, headers: r.headers, nativo: true } : null;
 }
 async function reproducir(url) {
-  const embed = embedDeResuelta(url) || (servidorDe(url) ? url : null);
+  const embed = embedDeResuelta(url) || embedPropio(url) || (servidorDe(url) ? url : null);
   if (embed) {
     const s = await uno(embed, "https://inkapelis.cyou/");
     return s ? { streams: [s] } : { streams: [], reason: "servidores_no_disponibles" };
@@ -834,27 +958,38 @@ async function reproducir(url) {
     return { streams: [], reason: "sin_servidores" };
   }
   const id = await idDe(ref);
-  const lista = await enlacesDe(id, ref.temporada, ref.episodio).catch(() => []);
+  const listas = await Promise.all([
+    enlacesDe(id, ref.temporada, ref.episodio).catch(() => []),
+    enlacesDe2(ref.clase, id, ref.temporada, ref.episodio).catch(() => [])
+  ]);
   const vistos = {};
   const enlaces = [];
-  for (const e of lista) {
+  for (const e of [].concat(...listas)) {
     if (vistos[e.url] || !servidorDe(e.url)) continue;
     vistos[e.url] = true;
     enlaces.push(e);
   }
-  console.log(`[inkapelis] TMDB ${id}${ref.temporada ? ` ${ref.temporada}x${ref.episodio}` : ""}: ${lista.length} enlaces, ${enlaces.length} propios`);
+  const total = listas.reduce((a, l) => a + l.length, 0);
+  console.log(`[inkapelis] TMDB ${id}${ref.temporada ? ` ${ref.temporada}x${ref.episodio}` : ""}: ${total} enlaces, ${enlaces.length} propios`);
   if (!enlaces.length) {
-    return { streams: [], reason: lista.length ? "servidores_no_disponibles" : "sin_servidores" };
+    return { streams: [], reason: total ? "servidores_no_disponibles" : "sin_servidores" };
   }
-  enlaces.sort((a, b) => ordenIdioma(a.idioma) - ordenIdioma(b.idioma));
+  enlaces.sort((a, b) => ordenIdioma(a.idioma) - ordenIdioma(b.idioma) || ordenServidor(a.url) - ordenServidor(b.url));
   const resueltos = await Promise.all(
     enlaces.map((e) => uno(e.url, "https://inkapelis.cyou/").catch(() => null))
   );
   const usados = {};
   const streams = [];
+  const archivos = {};
   resueltos.forEach((r, i) => {
+    var _a, _b;
     if (!r) return;
-    const base = `Vimeos \xB7 ${enlaces[i].idioma}`;
+    const e = enlaces[i];
+    if (servidorDe(e.url) !== servidorDe(r.url)) anotarArchivo(r.url, e.url);
+    const archivo = archivoDe(r.url);
+    if (archivos[archivo]) return;
+    archivos[archivo] = true;
+    const base = `${(_b = (_a = servidorDe(e.url)) == null ? void 0 : _a.boton) != null ? _b : "Servidor"} \xB7 ${e.idioma}`;
     usados[base] = (usados[base] || 0) + 1;
     streams.push(__spreadProps(__spreadValues({}, r), { quality: usados[base] > 1 ? `${base} ${usados[base]}` : base }));
   });
