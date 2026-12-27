@@ -357,7 +357,7 @@
     {
       "name": "FreePornVideos",
       "package": "io.prismhub.freepornvideos",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "PrismPlus",
       "type": "bangumi",
       "icon": "",
@@ -368,8 +368,8 @@
       "nsfw": "true",
       "latestLabel": "lo-mas-reciente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/freepornvideos.js",
-      "sha256": "f58c6e629cb858fb3448a117ce65fbb70b328dc826c767b2147121db31f10069",
-      "signature": "zFSafPtlSLpvocu2aNblcYLOGSE2dxvIjG0S2S3BzCe6lxzMswkC75AGsEsf9nuMNljyc8lWrk3ojs1uNE0PBA=="
+      "sha256": "94ae827ed1ccbf195491a760782b14b5c8584e7f305e4563e065c16c75a9273a",
+      "signature": "nYN3LCHusGgYpBnV3gvU3Qhddsw3DPNn+MIm/0x7ScbSHdvnPp8i6icMdZvszZXVoBPvuo50pm6n/DiKTGbuBA=="
     }
   ]
 }

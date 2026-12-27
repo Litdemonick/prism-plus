@@ -319,7 +319,20 @@ export async function detail(url: string): Promise<PrismDetail> {
 // para elegirlas a mano, y para descargar, que baja por partes a la vez.
 const ORDEN_DE_CALIDAD = [480, 720, 1080];
 
+// La app abre un archivo cuando reconoce que lo es, y las direcciones del
+// sitio terminan en «.mp4/», con barra: sin la barra contesta 404. Esta marca,
+// que el sitio ignora, le dice que es un vídeo. Solo hace falta con una única
+// calidad: con varias, la app vuelve a preguntar (ver `watch`), y la marca le
+// haría abrir una conexión de más contra un servidor que ya es lento.
+const MARCA_DE_VIDEO = '?mime=video';
+
 export async function watch(url: string): Promise<PrismWatch> {
+  // Al elegir una calidad, la app vuelve a preguntar con la dirección del
+  // archivo. Se devuelve tal cual: pedirla como página bajaba el vídeo entero
+  // y nunca abría (2026-12-27).
+  if (url.indexOf('/get_file/') !== -1) {
+    return { type: 'mp4', url, headers: HEADERS } as unknown as PrismWatch;
+  }
   const html = await _get(url);
   const fuentes: { alto: number; src: string }[] = [];
   const trozos = html.split('<source ');
@@ -335,6 +348,7 @@ export async function watch(url: string): Promise<PrismWatch> {
       alto: alto === 2160 ? 1080 : alto,
     });
   }
+  if (fuentes.length === 1) fuentes[0].src += MARCA_DE_VIDEO;
   const puesto = (a: number): number => {
     const i = ORDEN_DE_CALIDAD.indexOf(a);
     return i === -1 ? ORDEN_DE_CALIDAD.length : i;

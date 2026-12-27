@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         FreePornVideos
-// @version      1.0.0
+// @version      1.0.1
 // @author       PrismPlus
 // @lang         en
 // @license      MIT
@@ -397,8 +397,12 @@ async function detail(url) {
   };
 }
 var ORDEN_DE_CALIDAD = [480, 720, 1080];
+var MARCA_DE_VIDEO = "?mime=video";
 async function watch(url) {
   var _a, _b, _c;
+  if (url.indexOf("/get_file/") !== -1) {
+    return { type: "mp4", url, headers: HEADERS };
+  }
   const html = await _get(url);
   const fuentes = [];
   const trozos = html.split("<source ");
@@ -414,6 +418,7 @@ async function watch(url) {
       alto: alto === 2160 ? 1080 : alto
     });
   }
+  if (fuentes.length === 1) fuentes[0].src += MARCA_DE_VIDEO;
   const puesto = (a) => {
     const i = ORDEN_DE_CALIDAD.indexOf(a);
     return i === -1 ? ORDEN_DE_CALIDAD.length : i;
