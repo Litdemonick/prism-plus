@@ -353,6 +353,23 @@
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/monoschinos.js",
       "sha256": "d4933cb464f0e42a6e837c1c4016a3e533e2adbdd967f3bfe85774b66d4e1c3d",
       "signature": "H6YVJtlVVuJEgddDGAGEI4tPVLGAFoCmRbiMWx91O931rx+m7sHkV/hUWlfEHo16qDn3RBg0ORnQ2ugzllY4DA=="
+    },
+    {
+      "name": "FreePornVideos",
+      "package": "io.prismhub.freepornvideos",
+      "version": "1.0.0",
+      "author": "PrismPlus",
+      "type": "bangumi",
+      "icon": "",
+      "description": "Más de 149 000 vídeos completos para adultos, con buscador por título, actriz o estudio (en inglés), 75 categorías, orden y duración. Se ven y se descargan directo en 480p y 720p, y muchos también en 1080p. Títulos y audio originales, sin traducir (contenido +18).",
+      "lang": "en",
+      "webSite": "https://www.freepornvideos.xxx",
+      "license": "MIT",
+      "nsfw": "true",
+      "latestLabel": "lo-mas-reciente",
+      "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/freepornvideos.js",
+      "sha256": "f58c6e629cb858fb3448a117ce65fbb70b328dc826c767b2147121db31f10069",
+      "signature": "zFSafPtlSLpvocu2aNblcYLOGSE2dxvIjG0S2S3BzCe6lxzMswkC75AGsEsf9nuMNljyc8lWrk3ojs1uNE0PBA=="
     }
   ]
 }

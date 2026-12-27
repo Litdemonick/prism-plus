@@ -1,0 +1,14 @@
+{
+  "name": "FreePornVideos",
+  "package": "io.prismhub.freepornvideos",
+  "version": "1.0.0",
+  "author": "PrismPlus",
+  "type": "video",
+  "icon": "",
+  "description": "Más de 149 000 vídeos completos para adultos, con buscador por título, actriz o estudio (en inglés), 75 categorías, orden y duración. Se ven y se descargan directo en 480p y 720p, y muchos también en 1080p. Títulos y audio originales, sin traducir (contenido +18).",
+  "lang": "en",
+  "webSite": "https://www.freepornvideos.xxx",
+  "license": "MIT",
+  "nsfw": "true",
+  "latestLabel": "lo-mas-reciente"
+}
