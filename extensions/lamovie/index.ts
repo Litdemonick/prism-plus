@@ -304,12 +304,37 @@ function _leerFiltro(filter?: Record<string, string[]>): Filtro {
   };
 }
 
+/**
+ * Los otros nombres del mismo género en las SERIES y los animes.
+ *
+ * El sitio clasifica las películas con «Acción», «Aventura», «Fantasía»… y las
+ * series con géneros dobles: «Action & Adventure», «Sci-Fi & Fantasy», «War &
+ * Politics». Medido 2026-12-27: series de Acción, 1; de «Action & Adventure»,
+ * más de 24. Se piden juntos (la API acepta varios y trae los de cualquiera);
+ * ninguna película usa los dobles, así que ahí no cambia nada.
+ */
+const GENERO_DE_SERIE: Record<string, string> = {
+  'acción': 'action & adventure',
+  'aventura': 'action & adventure',
+  'ciencia ficción': 'sci-fi & fantasy',
+  'fantasía': 'sci-fi & fantasy',
+  'bélica': 'war & politics',
+};
+function _generosDeSerie(tax: Taxonomia | undefined, id: number): number[] {
+  const nombre = (x: string) => x.replace(/&amp;/g, '&').trim().toLowerCase();
+  const otro = GENERO_DE_SERIE[nombre(tax?.[id]?.name || '')];
+  if (!otro) return [];
+  return Object.keys(tax || {})
+    .filter((k) => nombre((tax as Taxonomia)[k].name) === otro)
+    .map(Number);
+}
+
 /** El `filter` de la API, con ids. Lo que no se reconoce no se manda. */
 function _filtroApi(f: Filtro): string {
   const t = _taxonomias;
   const o: Record<string, number[]> = {};
   const g = _idDe(t?.genres, f.genero);
-  if (g) o.genres = [g];
+  if (g) o.genres = [g, ..._generosDeSerie(t?.genres, g)];
   const y = _idDe(t?.years, f.anio);
   if (y) o.years = [y];
   const c = _idDe(t?.countries, f.pais);

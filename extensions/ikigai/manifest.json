@@ -1,11 +1,11 @@
 {
   "name": "Ikigai Mangas",
   "package": "io.prismhub.ikigai",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "author": "PrismPlus",
   "type": "mixedReading",
   "icon": "",
-  "description": "Cómics, manhwas y novelas ligeras en español. Catálogo grande con filtros por tipo, género y orden.",
+  "description": "Manga, cómics y novelas en español, con filtros por tipo y género y seis formas de ordenar: por actualización, vistas, valoración y más.",
   "lang": "es",
   "webSite": "https://visualikigai.cmpunjabrashancard.pk",
   "license": "MIT",

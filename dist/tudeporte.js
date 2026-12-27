@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         TuDeporte
-// @version      1.0.2
+// @version      1.0.3
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -8,7 +8,7 @@
 // @type         live
 // @nsfw         false
 // @webSite      https://tudeporte.lat
-// @description  Agenda de fútbol del día con varias señales por partido, que resuelven directo — sin navegador.
+// @description  Agenda deportiva del día (fútbol, NBA, NFL, NHL y más) con las señales de cada partido, que se ven directo en la app. No tiene canales fijos.
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
 var __getOwnPropSymbols = Object.getOwnPropertySymbols;
@@ -61,6 +61,12 @@ function _objetivoDe(link) {
     return m[1];
   }
 }
+function _inicioDe(dia, hora) {
+  const h = (hora || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(h)) return h;
+  const d = (dia || "").trim() || new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10);
+  return `${d}T${h}:00-05:00`;
+}
 async function schedule() {
   const ahora = Date.now();
   if (_cacheAgenda && _cacheAgenda.hasta > ahora) return _cacheAgenda.eventos;
@@ -85,7 +91,7 @@ async function schedule() {
   const eventos = [];
   for (const { entrada: e, signals } of grupos.values()) {
     if (signals.length === 0) continue;
-    const startsAt = `${e.date}T${e.time}:00-05:00`;
+    const startsAt = _inicioDe(e.date, e.time);
     const categoria = e.category.trim();
     eventos.push({
       // La clave ENTERA. Cortada a 32 caracteres alcanzaba solo para la
@@ -397,8 +403,16 @@ export default class extends Extension {
   async watch(url) {
     // Fast-path 1: URL ya resuelta (stream directo .m3u8 o .mp4).
     // El wrapper del build script la devuelve sin llamar a la extensión.
+    //
+    // Salvo que la extensión diga que ESA dirección hay que volver a
+    // resolverla (`volverAResolver`, opcional: si no la define, nada cambia).
+    // Es el caso de un CDN que pide una credencial que no viaja con la
+    // dirección y que además vence: devuelta tal cual, con cabeceras vacías,
+    // da 403. Medido con Vimeos en LaMovie (2026-12-22).
+    var _reresolver = typeof volverAResolver === 'function' &&
+        volverAResolver(url) === true;
     if (typeof url === 'string' && url.indexOf('http') === 0 &&
-        _isDirectMediaUrl(url)) {
+        _isDirectMediaUrl(url) && !_reresolver) {
       return { type: _mediaType(url), url: url, headers: {} };
     }
 

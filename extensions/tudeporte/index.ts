@@ -81,6 +81,18 @@ function _objetivoDe(link: string): string | null {
   }
 }
 
+// Cuándo empieza, siempre como fecha completa. El sitio la manda de tres
+// formas (medido 2026-12-27, 67 partidos): día y hora aparte, solo la hora con
+// el día vacío, o la fecha entera metida en la hora. Las dos últimas salían
+// como «T12:30…», que la app no puede leer: 23 partidos quedaban sin hora y sin
+// pasar nunca a terminados. Sin día es de la agenda de hoy, en hora de Bogotá.
+function _inicioDe(dia: string, hora: string): string {
+  const h = (hora || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(h)) return h;
+  const d = (dia || '').trim() || new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
+  return `${d}T${h}:00-05:00`;
+}
+
 export async function schedule(): Promise<PrismLiveEvent[]> {
   const ahora = Date.now();
   if (_cacheAgenda && _cacheAgenda.hasta > ahora) return _cacheAgenda.eventos;
@@ -119,7 +131,7 @@ export async function schedule(): Promise<PrismLiveEvent[]> {
     // Hora del sitio: America/Bogota (UTC-5, sin horario de verano) —
     // medido en el propio JS de su página "multiscreen"
     // (convertirHoraAZonaLocal usa ese huso para pasarla a la del usuario).
-    const startsAt = `${e.date}T${e.time}:00-05:00`;
+    const startsAt = _inicioDe(e.date, e.time);
     const categoria = e.category.trim();
     eventos.push({
       // La clave ENTERA. Cortada a 32 caracteres alcanzaba solo para la

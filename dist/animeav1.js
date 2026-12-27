@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         AnimeAV1
-// @version      1.0.17
+// @version      1.0.18
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -10,7 +10,7 @@
 // @contentKind  anime
 // @latestLabel  recientemente-agregados
 // @webSite      https://animeav1.com
-// @description  Anime subtitulado y doblado con catálogo completo, filtros por género, estado, año y letra, con tres servidores en la app: Voe, Byse (1080p) y UPNShare (720p, y 1080p cuando el servidor lo tiene).
+// @description  Anime subtitulado y, cuando existe, doblado, con filtros por género, estado, año, letra y orden. Se ve directo en la app con el servidor Voe; en los episodios con doblaje se elige SUB o DUB.
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;

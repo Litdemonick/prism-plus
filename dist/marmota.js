@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Marmota Comics
-// @version      1.0.2
+// @version      1.0.3
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -10,7 +10,7 @@
 // @contentKind  comic
 // @latestLabel  ultimas-actualizaciones
 // @webSite      https://marmota.me
-// @description  Cómics de DC, Marvel, Image, IDW, Dark Horse y más, traducidos al español. Filtros por editorial, estado y orden.
+// @description  Cómics traducidos al español de 25 editoriales y sellos, como DC, Marvel, Image, IDW y Dark Horse. Filtros por editorial, estado y orden.
 // ==/PrismHubExtension==
 // extensions/marmota/index.ts
 var BASE = "https://marmota.me";
@@ -352,7 +352,10 @@ function _epApp(e, primeroName) {
 }
 
 export default class extends Extension {
-  async latest(page) { return latest(page); }
+  // El segundo argumento son las opciones de la app (hoy: `{adultos: true}`
+  // con el modo para adultos de la sesión encendido). Una extensión que no las usa
+  // las ignora; sin pasarlas, ninguna podía enterarse.
+  async latest(page, opciones) { return latest(page, opciones); }
   async search(kw, page, filter) { return search(kw, page, filter); }
   async createFilter(filter) { return (typeof createFilter === 'function') ? createFilter(filter) : {}; }
   async top(filter, page) { return (typeof top === 'function') ? top(filter, page) : []; }
@@ -445,8 +448,16 @@ export default class extends Extension {
   async watch(url) {
     // Fast-path 1: URL ya resuelta (stream directo .m3u8 o .mp4).
     // El wrapper del build script la devuelve sin llamar a la extensión.
+    //
+    // Salvo que la extensión diga que ESA dirección hay que volver a
+    // resolverla (`volverAResolver`, opcional: si no la define, nada cambia).
+    // Es el caso de un CDN que pide una credencial que no viaja con la
+    // dirección y que además vence: devuelta tal cual, con cabeceras vacías,
+    // da 403. Medido con Vimeos en LaMovie (2026-12-22).
+    var _reresolver = typeof volverAResolver === 'function' &&
+        volverAResolver(url) === true;
     if (typeof url === 'string' && url.indexOf('http') === 0 &&
-        _isDirectMediaUrl(url)) {
+        _isDirectMediaUrl(url) && !_reresolver) {
       return { type: _mediaType(url), url: url, headers: {} };
     }
 

@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ShadeManga
-// @version      1.4.13
+// @version      1.4.14
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -10,7 +10,7 @@
 // @contentKind  anime
 // @latestLabel  novedades
 // @webSite      https://www.shademanga.com
-// @description  Manga y anime en un solo lugar: leé y mirá sin cambiar de app (incluye contenido +18).
+// @description  Manga y anime en español en una sola extensión, con filtros por tipo, género y orden. El anime se ve con Mp4upload, YourUpload u Okru, según el episodio (incluye contenido +18).
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
 var __getOwnPropSymbols = Object.getOwnPropertySymbols;

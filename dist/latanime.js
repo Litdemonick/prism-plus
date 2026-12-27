@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LatAnime
-// @version      1.1.10
+// @version      1.1.11
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -10,7 +10,7 @@
 // @contentKind  anime
 // @latestLabel  anadidos-recientemente
 // @webSite      https://latanime.org
-// @description  Anime doblado al latino y castellano, con filtros por año, género, letra y categoría, y varios servidores por episodio.
+// @description  Anime doblado al latino y al castellano, y también subtitulado, con filtros por género, categoría, año y letra. Servidores: Voe, Mixdrop, Mp4upload y Savefiles.
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;

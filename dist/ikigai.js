@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Ikigai Mangas
-// @version      1.2.6
+// @version      1.2.7
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -9,7 +9,7 @@
 // @nsfw         false
 // @latestLabel  nuevos-capitulos
 // @webSite      https://visualikigai.cmpunjabrashancard.pk
-// @description  Cómics, manhwas y novelas ligeras en español. Catálogo grande con filtros por tipo, género y orden.
+// @description  Manga, cómics y novelas en español, con filtros por tipo y género y seis formas de ordenar: por actualización, vistas, valoración y más.
 // ==/PrismHubExtension==
 // extensions/ikigai/index.ts
 var DOMINIOS = [
@@ -66,11 +66,13 @@ function _itemsDe(html) {
   let m;
   while ((m = re.exec(html)) !== null) {
     const slug = m[1];
-    if (vistos.has(slug)) continue;
-    const dentro = html.slice(m.index, m.index + 1200);
+    if (slug === "nuevas" || vistos.has(slug)) continue;
+    const otra = html.indexOf('href="/series/', m.index + 10);
+    const fin = Math.min(otra < 0 ? html.length : otra, m.index + 3500);
+    const dentro = html.slice(m.index, fin);
     const img = /<img[^>]+src="([^"]+)"[^>]*>/.exec(dentro);
     if (img && /rs:fill:80:110/.test(img[1])) continue;
-    const alt = /<img[^>]+alt="([^"]*)"/.exec(dentro);
+    const alt = /<img[^>]+alt="([^"]+)"/.exec(dentro);
     const titulo = alt ? _decode(alt[1]) : _stripTags(dentro).slice(0, 120);
     if (!titulo) continue;
     vistos.add(slug);
@@ -684,8 +686,16 @@ export default class extends Extension {
   async watch(url) {
     // Fast-path 1: URL ya resuelta (stream directo .m3u8 o .mp4).
     // El wrapper del build script la devuelve sin llamar a la extensión.
+    //
+    // Salvo que la extensión diga que ESA dirección hay que volver a
+    // resolverla (`volverAResolver`, opcional: si no la define, nada cambia).
+    // Es el caso de un CDN que pide una credencial que no viaja con la
+    // dirección y que además vence: devuelta tal cual, con cabeceras vacías,
+    // da 403. Medido con Vimeos en LaMovie (2026-12-22).
+    var _reresolver = typeof volverAResolver === 'function' &&
+        volverAResolver(url) === true;
     if (typeof url === 'string' && url.indexOf('http') === 0 &&
-        _isDirectMediaUrl(url)) {
+        _isDirectMediaUrl(url) && !_reresolver) {
       return { type: _mediaType(url), url: url, headers: {} };
     }
 

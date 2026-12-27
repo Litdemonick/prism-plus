@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LaMovie
-// @version      1.5.6
+// @version      1.5.7
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -10,7 +10,7 @@
 // @contentKind  accion-real
 // @latestLabel  recien-anadidas
 // @webSite      https://lamovie.org
-// @description  Películas, series y animes en español desde LaMovie — catálogo, búsqueda y filtros por tipo, género, año, país y plataforma
+// @description  Películas, series, animes y novelas en español latino, a veces con otros idiomas de audio. Filtros por género, año, país y plataforma. Se ve con el servidor Vimeos.
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -507,11 +507,25 @@ function _leerFiltro(filter) {
     plataforma: v("plataforma")
   };
 }
+var GENERO_DE_SERIE = {
+  "acci\xF3n": "action & adventure",
+  "aventura": "action & adventure",
+  "ciencia ficci\xF3n": "sci-fi & fantasy",
+  "fantas\xEDa": "sci-fi & fantasy",
+  "b\xE9lica": "war & politics"
+};
+function _generosDeSerie(tax, id) {
+  var _a;
+  const nombre = (x) => x.replace(/&amp;/g, "&").trim().toLowerCase();
+  const otro = GENERO_DE_SERIE[nombre(((_a = tax == null ? void 0 : tax[id]) == null ? void 0 : _a.name) || "")];
+  if (!otro) return [];
+  return Object.keys(tax || {}).filter((k) => nombre(tax[k].name) === otro).map(Number);
+}
 function _filtroApi(f) {
   const t = _taxonomias;
   const o = {};
   const g = _idDe(t == null ? void 0 : t.genres, f.genero);
-  if (g) o.genres = [g];
+  if (g) o.genres = [g, ..._generosDeSerie(t == null ? void 0 : t.genres, g)];
   const y = _idDe(t == null ? void 0 : t.years, f.anio);
   if (y) o.years = [y];
   const c = _idDe(t == null ? void 0 : t.countries, f.pais);

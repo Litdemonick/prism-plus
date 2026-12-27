@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         MonosChinos
-// @version      1.0.3
+// @version      1.0.4
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -10,7 +10,7 @@
 // @contentKind  anime
 // @latestLabel  ultimos-episodios
 // @webSite      https://monoschinos.st
-// @description  Anime sub español con los últimos capítulos del día, catálogo con filtros por género, año, letra y tipo, y servidores que reproducen directo en la app.
+// @description  Anime subtitulado en español y parte doblado, con los últimos capítulos del día y filtros por género, tipo, año y letra. Servidores: Voe, Mp4upload y Mixdrop.
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;

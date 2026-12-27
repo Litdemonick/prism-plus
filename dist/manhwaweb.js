@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ManhwaWeb
-// @version      1.4.8
+// @version      1.4.9
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -9,7 +9,7 @@
 // @nsfw         false
 // @latestLabel  nuevos-capitulos
 // @webSite      https://manhwaweb.com
-// @description  ¿Te gusta el manhwa? Acá hay manga, manhwa y manhua en español para leer sin parar (incluye contenido +18).
+// @description  Manhwa, manga y manhua en español, con filtros por tipo, género, demografía, estado y orden (incluye contenido +18).
 // ==/PrismHubExtension==
 // extensions/manhwaweb/index.ts
 var API = "https://api.manhwaweb.com";
@@ -507,8 +507,16 @@ export default class extends Extension {
   async watch(url) {
     // Fast-path 1: URL ya resuelta (stream directo .m3u8 o .mp4).
     // El wrapper del build script la devuelve sin llamar a la extensión.
+    //
+    // Salvo que la extensión diga que ESA dirección hay que volver a
+    // resolverla (`volverAResolver`, opcional: si no la define, nada cambia).
+    // Es el caso de un CDN que pide una credencial que no viaja con la
+    // dirección y que además vence: devuelta tal cual, con cabeceras vacías,
+    // da 403. Medido con Vimeos en LaMovie (2026-12-22).
+    var _reresolver = typeof volverAResolver === 'function' &&
+        volverAResolver(url) === true;
     if (typeof url === 'string' && url.indexOf('http') === 0 &&
-        _isDirectMediaUrl(url)) {
+        _isDirectMediaUrl(url) && !_reresolver) {
       return { type: _mediaType(url), url: url, headers: {} };
     }
 

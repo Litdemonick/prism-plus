@@ -1,11 +1,11 @@
 {
   "name": "Fútbol Libre",
   "package": "io.prismhub.futbollibre",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "author": "PrismPlus",
   "type": "live",
   "icon": "",
-  "description": "Agenda deportiva del día (fútbol y más) y canales fijos en vivo, con señales que resuelven directo — sin navegador.",
+  "description": "Agenda deportiva del día (fútbol, NBA, NFL, NHL y más) con varias señales por partido, y canales fijos en vivo como ESPN, DSports o Telemundo. Se ve directo en la app.",
   "lang": "es",
   "webSite": "https://futbollibrefullhd.org",
   "license": "MIT"

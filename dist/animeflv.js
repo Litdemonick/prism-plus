@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         AnimeFLV
-// @version      1.0.5
+// @version      1.0.6
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -10,7 +10,7 @@
 // @contentKind  anime
 // @latestLabel  ultimos-episodios
 // @webSite      https://animeflv.or.at
-// @description  Anime sub español y latino con los últimos episodios del día, directorio completo por género y servidores que reproducen directo en la app.
+// @description  Anime subtitulado en español, con los últimos episodios del día y filtro por género. Servidores: Voe y MP4Upload, los dos directo en la app.
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
 var __getOwnPropSymbols = Object.getOwnPropertySymbols;

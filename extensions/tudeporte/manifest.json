@@ -1,11 +1,11 @@
 {
   "name": "TuDeporte",
   "package": "io.prismhub.tudeporte",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "PrismPlus",
   "type": "live",
   "icon": "",
-  "description": "Agenda de fútbol del día con varias señales por partido, que resuelven directo — sin navegador.",
+  "description": "Agenda deportiva del día (fútbol, NBA, NFL, NHL y más) con las señales de cada partido, que se ven directo en la app. No tiene canales fijos.",
   "lang": "es",
   "webSite": "https://tudeporte.lat",
   "license": "MIT"

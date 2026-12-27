@@ -1,11 +1,11 @@
 {
   "name": "ManhwaWeb",
   "package": "io.prismhub.manhwaweb",
-  "version": "1.4.8",
+  "version": "1.4.9",
   "author": "PrismPlus",
   "type": "manga",
   "icon": "",
-  "description": "¿Te gusta el manhwa? Acá hay manga, manhwa y manhua en español para leer sin parar (incluye contenido +18).",
+  "description": "Manhwa, manga y manhua en español, con filtros por tipo, género, demografía, estado y orden (incluye contenido +18).",
   "lang": "es",
   "webSite": "https://manhwaweb.com",
   "license": "MIT",

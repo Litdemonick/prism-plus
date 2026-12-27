@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Fútbol Libre
-// @version      1.0.4
+// @version      1.0.5
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -8,7 +8,7 @@
 // @type         live
 // @nsfw         false
 // @webSite      https://futbollibrefullhd.org
-// @description  Agenda deportiva del día (fútbol y más) y canales fijos en vivo, con señales que resuelven directo — sin navegador.
+// @description  Agenda deportiva del día (fútbol, NBA, NFL, NHL y más) con varias señales por partido, y canales fijos en vivo como ESPN, DSports o Telemundo. Se ve directo en la app.
 // ==/PrismHubExtension==
 // extensions/futbollibre/index.ts
 var BASE = "https://futbollibrefullhd.org";
@@ -234,8 +234,30 @@ function _mediaType(u) {
   return /\.mp4$/i.test(_rutaDe(u)) ? 'mp4' : 'hls';
 }
 
+// Un episodio del SDK ({title, url, thumbnail?, duration?, airDate?}) como
+// lo espera PrismHub ({name, url, ...}). Antes solo pasaban name y url: la
+// miniatura, la duración y la fecha que ya mandaba la extensión se perdían
+// acá. Lo que no viene, no se agrega (PrismHub sigue igual que antes).
+function _epApp(e, primeroName) {
+  var o = {
+    name: primeroName ? (e.name || e.title || e.url) : (e.title || e.name || e.url),
+    url: e.url
+  };
+  if (e.thumbnail) o.thumbnail = String(e.thumbnail);
+  if (Array.isArray(e.previews)) {
+    var pv = e.previews.filter(function (x) { return typeof x === 'string' && x; }).slice(0, 4);
+    if (pv.length) o.previews = pv;
+  }
+  if (typeof e.duration === 'number' && e.duration > 0) o.duration = e.duration;
+  if (e.airDate) o.airDate = String(e.airDate);
+  return o;
+}
+
 export default class extends Extension {
-  async latest(page) { return latest(page); }
+  // El segundo argumento son las opciones de la app (hoy: `{adultos: true}`
+  // con el modo para adultos de la sesión encendido). Una extensión que no las usa
+  // las ignora; sin pasarlas, ninguna podía enterarse.
+  async latest(page, opciones) { return latest(page, opciones); }
   async search(kw, page, filter) { return search(kw, page, filter); }
   async createFilter(filter) { return (typeof createFilter === 'function') ? createFilter(filter) : {}; }
   async top(filter, page) { return (typeof top === 'function') ? top(filter, page) : []; }
@@ -273,7 +295,7 @@ export default class extends Extension {
           urls: s.episodes.filter(function (e) {
             return e && e.url;
           }).map(function (e) {
-            return { name: e.title || e.name || e.url, url: e.url };
+            return _epApp(e, false);
           })
         };
       });
@@ -289,7 +311,7 @@ export default class extends Extension {
           urls: (Array.isArray(g.urls) ? g.urls : []).filter(function (e) {
             return e && e.url;
           }).map(function (e) {
-            return { name: e.name || e.title || e.url, url: e.url };
+            return _epApp(e, true);
           })
         };
       });
@@ -297,7 +319,7 @@ export default class extends Extension {
       grouped = [{
         title: 'Episodios',
         urls: eps.filter(function (e) { return e && e.url; }).map(function (e) {
-          return { name: e.title || e.name || e.url, url: e.url };
+          return _epApp(e, false);
         })
       }];
     }
@@ -328,8 +350,16 @@ export default class extends Extension {
   async watch(url) {
     // Fast-path 1: URL ya resuelta (stream directo .m3u8 o .mp4).
     // El wrapper del build script la devuelve sin llamar a la extensión.
+    //
+    // Salvo que la extensión diga que ESA dirección hay que volver a
+    // resolverla (`volverAResolver`, opcional: si no la define, nada cambia).
+    // Es el caso de un CDN que pide una credencial que no viaja con la
+    // dirección y que además vence: devuelta tal cual, con cabeceras vacías,
+    // da 403. Medido con Vimeos en LaMovie (2026-12-22).
+    var _reresolver = typeof volverAResolver === 'function' &&
+        volverAResolver(url) === true;
     if (typeof url === 'string' && url.indexOf('http') === 0 &&
-        _isDirectMediaUrl(url)) {
+        _isDirectMediaUrl(url) && !_reresolver) {
       return { type: _mediaType(url), url: url, headers: {} };
     }
 

@@ -117,8 +117,13 @@ function _itemsDe(html: string): PrismItem[] {
   let m: RegExpExecArray | null;
   while ((m = re.exec(html)) !== null) {
     const slug = m[1];
-    if (vistos.has(slug)) continue;
-    const dentro = html.slice(m.index, m.index + 1200);
+    // «/series/nuevas/» es una seccion del menu, no una obra.
+    if (slug === 'nuevas' || vistos.has(slug)) continue;
+    // Hasta el enlace de la obra siguiente: con un trozo fijo corto, el titulo
+    // de una novela quedaba afuera (ver abajo).
+    const otra = html.indexOf('href="/series/', m.index + 10);
+    const fin = Math.min(otra < 0 ? html.length : otra, m.index + 3500);
+    const dentro = html.slice(m.index, fin);
 
     const img = /<img[^>]+src="([^"]+)"[^>]*>/.exec(dentro);
     // Las miniaturas de 80x110 son las listas de "Tendencias" del menú
@@ -126,7 +131,10 @@ function _itemsDe(html: string): PrismItem[] {
     // arrastraba las mismas tres series populares.
     if (img && /rs:fill:80:110/.test(img[1])) continue;
 
-    const alt = /<img[^>]+alt="([^"]*)"/.exec(dentro);
+    // La tarjeta de una novela trae DOS portadas: la de fondo, difuminada y con
+    // `alt=""`, y la de verdad. Tomando la primera, el titulo salia vacio y se
+    // descartaban TODAS las novelas (medido 2026-12-27: 0 de 20 por pagina).
+    const alt = /<img[^>]+alt="([^"]+)"/.exec(dentro);
     const titulo = alt ? _decode(alt[1]) : _stripTags(dentro).slice(0, 120);
     if (!titulo) continue;
 

@@ -1,11 +1,11 @@
 {
   "name": "Olympus",
   "package": "io.prismhub.olympus",
-  "version": "1.2.19",
+  "version": "1.2.20",
   "author": "PrismPlus",
   "type": "manga",
   "icon": "",
-  "description": "Manhwa, manga y manhua traducidos por fans — scanlation en español, actualizado seguido.",
+  "description": "Manhwa, manga y manhua traducidos al español por fans, con filtro por estado y orden alfabético.",
   "lang": "es",
   "webSite": "https://olympusxyz.com",
   "license": "MIT",

@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         MangaDex
-// @version      1.0.11
+// @version      1.0.12
 // @author       PrismPlus
 // @lang         multi
 // @license      MIT
@@ -9,7 +9,7 @@
 // @nsfw         false
 // @latestLabel  ultimas-actualizaciones
 // @webSite      https://mangadex.org
-// @description  El catálogo de MangaDex, con capítulos en español, inglés, japonés y una veintena de idiomas más.
+// @description  El catálogo de MangaDex: manga, manhwa y manhua en 12 idiomas, entre ellos español, inglés y portugués. Filtros por género, demografía, estado y orden. No todas las obras están en todos los idiomas.
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;

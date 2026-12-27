@@ -1,11 +1,11 @@
 {
   "name": "MangaDex",
   "package": "io.prismhub.mangadex",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "author": "PrismPlus",
   "type": "manga",
   "icon": "",
-  "description": "El catálogo de MangaDex, con capítulos en español, inglés, japonés y una veintena de idiomas más.",
+  "description": "El catálogo de MangaDex: manga, manhwa y manhua en 12 idiomas, entre ellos español, inglés y portugués. Filtros por género, demografía, estado y orden. No todas las obras están en todos los idiomas.",
   "lang": "multi",
   "webSite": "https://mangadex.org",
   "license": "MIT",

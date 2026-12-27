@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         HentaiLA
-// @version      1.0.11
+// @version      1.0.12
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -9,7 +9,7 @@
 // @nsfw         true
 // @latestLabel  ultimos-episodios
 // @webSite      https://hentaila.com
-// @description  Hentai en español con catálogo completo, filtros por género y varios servidores por episodio (contenido +18).
+// @description  Hentai subtitulado en español, con filtros por género, censura, estado, año y letra. Varios servidores por episodio: YourUpload, VIP, VidHide, MP4Upload y Voe (contenido +18).
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;

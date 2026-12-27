@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         JKAnime
-// @version      1.13.6
+// @version      1.13.7
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -10,7 +10,7 @@
 // @contentKind  anime
 // @latestLabel  programacion
 // @webSite      https://jkanime.net
-// @description  Anime sub y latino con varios servidores de respaldo — si uno falla, seguís viendo por otro.
+// @description  Anime subtitulado y parte en latino, con películas, OVA y donghua. Filtros por género, demografía, tipo, estado, año, temporada y letra. Servidores: Desu, Tengu y Voe.
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
