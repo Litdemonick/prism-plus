@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         TuMangaOnline
-// @version      1.1.8
+// @version      1.1.9
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -11,6 +11,26 @@
 // @webSite      https://zonatmo.org
 // @description  El catálogo de ZonaTMO en español: manga, manhwa, manhua, webtoons, novelas y más. Filtros por tipo, demografía, estado y más de 80 géneros.
 // ==/PrismHubExtension==
+var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+
 // sdk/http.ts
 var DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
@@ -151,6 +171,61 @@ var _NAMED_ENTITIES = {
   zwj: ""
 };
 
+// sdk/varios.ts
+var TOPE_DE_PEDIDOS = 3;
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+function conUno(filter, clave, valor) {
+  return __spreadProps(__spreadValues({}, filter != null ? filter : {}), { [clave]: [valor] });
+}
+var _entregadas = /* @__PURE__ */ new Map();
+var _CONSULTAS_GUARDADAS = 6;
+async function cualquiera(consulta, page, valores, pedir) {
+  var _a;
+  let fallo;
+  let fallaron = 0;
+  const listas = await Promise.all(
+    valores.map(
+      (v) => pedir(v).catch((e) => {
+        fallo = e;
+        fallaron++;
+        return [];
+      })
+    )
+  );
+  if (fallaron === valores.length && fallaron > 0) throw fallo;
+  const clave = `${consulta}|${valores.join(",")}`;
+  let vistas = _entregadas.get(clave);
+  if (page <= 1 || !vistas) {
+    vistas = /* @__PURE__ */ new Set();
+    _entregadas.delete(clave);
+    _entregadas.set(clave, vistas);
+    while (_entregadas.size > _CONSULTAS_GUARDADAS) {
+      _entregadas.delete(_entregadas.keys().next().value);
+    }
+  }
+  const veces = {};
+  for (const l of listas) for (const it of l) veces[it.url] = ((_a = veces[it.url]) != null ? _a : 0) + 1;
+  const enVarias = [];
+  const resto = [];
+  const largo = Math.max(0, ...listas.map((l) => l.length));
+  for (let i = 0; i < largo; i++) {
+    for (const l of listas) {
+      const it = l[i];
+      if (!it || vistas.has(it.url)) continue;
+      vistas.add(it.url);
+      (veces[it.url] > 1 ? enVarias : resto).push(it);
+    }
+  }
+  return enVarias.concat(resto);
+}
+
 // extensions/tumangaonline/index.ts
 var BASE = "https://zonatmo.org";
 async function _get(url) {
@@ -201,24 +276,30 @@ function _parseCatalog(html) {
 }
 var _finDelSemanal = null;
 var _yaEnElTop = /* @__PURE__ */ new Set();
-var _topConAdultos = false;
-async function _top(orden, page, adultos) {
+var _topModo = "";
+function _aSacar(adultos, sin) {
+  const otros = (sin != null ? sin : []).filter((g) => /^\d+$/.test(g));
+  return (adultos ? otros : _GENEROS_ADULTOS).slice(0, 5);
+}
+async function _top(orden, page, excluidos) {
   const query = _buildQuery({
     sort: orden,
-    "exclude_genders[]": adultos ? void 0 : _GENEROS_ADULTOS,
+    "exclude_genders[]": excluidos,
     page: page > 1 ? String(page) : void 0
   });
   return _parseCatalog(await _get(`${BASE}/biblioteca?${query}`));
 }
 async function latest(page, opciones) {
   const adultos = (opciones == null ? void 0 : opciones.adultos) === true;
-  if (page <= 1 || adultos !== _topConAdultos) {
+  const excluidos = _aSacar(adultos, opciones == null ? void 0 : opciones.sin);
+  const modo = excluidos.join();
+  if (page <= 1 || modo !== _topModo) {
     _finDelSemanal = null;
     _yaEnElTop.clear();
-    _topConAdultos = adultos;
+    _topModo = modo;
   }
   if (_finDelSemanal === null) {
-    const semanal = await _top("weekly", page, adultos);
+    const semanal = await _top("weekly", page, excluidos);
     if (semanal.length > 0) {
       for (const o of semanal) _yaEnElTop.add(o.url);
       return semanal;
@@ -226,7 +307,7 @@ async function latest(page, opciones) {
     _finDelSemanal = page - 1;
   }
   for (let i = 0; i < 3; i++) {
-    const mensual = await _top("monthly", page - _finDelSemanal + i, adultos);
+    const mensual = await _top("monthly", page - _finDelSemanal + i, excluidos);
     if (mensual.length === 0) return [];
     const nuevas = mensual.filter((o) => !_yaEnElTop.has(o.url));
     for (const o of nuevas) _yaEnElTop.add(o.url);
@@ -235,17 +316,33 @@ async function latest(page, opciones) {
   return [];
 }
 async function search(keyword, page, filter) {
-  var _a, _b, _c, _d, _e;
+  var _a, _b, _c, _d;
+  const tipos = elegidos(filter, "tipo");
+  if (tipos.length > 1) {
+    const otros = `${keyword}|${JSON.stringify(__spreadProps(__spreadValues({}, filter), { tipo: [] }))}`;
+    return cualquiera(
+      otros,
+      page,
+      tipos.slice(0, TOPE_DE_PEDIDOS),
+      (t) => search(keyword, page, conUno(filter, "tipo", t))
+    );
+  }
+  const orden = ((_a = filter == null ? void 0 : filter["orden"]) == null ? void 0 : _a[0]) || "likes_count";
   const query = _buildQuery({
     title: keyword.trim() || void 0,
-    type: (_a = filter == null ? void 0 : filter["tipo"]) == null ? void 0 : _a[0],
+    type: tipos[0],
     demography: (_b = filter == null ? void 0 : filter["demografia"]) == null ? void 0 : _b[0],
     status: (_c = filter == null ? void 0 : filter["estado"]) == null ? void 0 : _c[0],
-    "genders[]": (_d = filter == null ? void 0 : filter["genero"]) == null ? void 0 : _d[0],
+    "genders[]": elegidos(filter, "genero"),
     // Sin lo explícito, salvo que se pida a propósito. El defecto es 'no', y
     // se toma también cuando no viene filtro ninguno: ese es el caso del Home
     // y del buscador normal.
-    "exclude_genders[]": ((_e = filter == null ? void 0 : filter["adulto"]) == null ? void 0 : _e[0]) === "si" ? void 0 : _GENEROS_ADULTOS,
+    "exclude_genders[]": _aSacar(
+      ((_d = filter == null ? void 0 : filter["adulto"]) == null ? void 0 : _d[0]) === "si",
+      filter == null ? void 0 : filter["__sin"]
+    ),
+    order_item: orden === "likes_count" ? void 0 : orden,
+    order_dir: orden === "likes_count" ? void 0 : orden === "alphabetically" ? "asc" : "desc",
     page: page > 1 ? String(page) : void 0
   });
   const html = await _get(`${BASE}/biblioteca${query ? `?${query}` : ""}`);
@@ -363,7 +460,44 @@ var _GENRE_OPTIONS = {
   "114": "Webtoon",
   "119": "Reincarnation",
   "124": "Viaje en el tiempo",
-  "127": "Time Travel"
+  "127": "Time Travel",
+  // Los que el sitio fue sumando (formulario leído el 2026-12-28). Quedan
+  // afuera los que no son géneros: nombres de grupos, chistes y edades.
+  "63": "M\xFAsica",
+  "79": "Gender Bender",
+  "82": "Fantas\xEDa urbana",
+  "85": "Music",
+  "88": "Mitolog\xEDa",
+  "91": "Gourmet",
+  "94": "Shonen-ai",
+  "95": "Shonen-ai (Yaoi Soft)",
+  "96": "Yaoi (Soft)",
+  "103": "Vampire",
+  "105": "Vida Cotidiana",
+  "108": "School Life",
+  "110": "Premiados",
+  "112": "Cultivo",
+  "116": "Videojuegos",
+  "121": "Fantas\xEDa oscura",
+  "122": "Suspense",
+  "128": "Venganza",
+  "129": "Shounen Ai",
+  "131": "Sci-Fi",
+  "132": "Omegaverse",
+  "134": "Antih\xE9roe",
+  "138": "Murim",
+  "147": "Detective",
+  "152": "Universitarios",
+  "158": "Oficina",
+  "164": "Mafia"
+};
+var _ORDER_OPTIONS = {
+  likes_count: "M\xE1s gustados",
+  score: "Mejor puntuados",
+  creation: "Agregados hace poco",
+  release_date: "Fecha de estreno",
+  num_chapters: "M\xE1s cap\xEDtulos",
+  alphabetically: "A - Z"
 };
 var _GENEROS_ADULTOS = ["27", "32", "123", "29", "33"];
 async function createFilter() {
@@ -380,10 +514,11 @@ async function createFilter() {
       min: 1,
       max: 1
     },
-    tipo: { title: "Tipo", options: _TYPE_OPTIONS, default: "", min: 1, max: 1 },
+    orden: { title: "Orden", options: _ORDER_OPTIONS, default: "likes_count", min: 1, max: 1 },
+    tipo: { title: "Tipo", options: _TYPE_OPTIONS, default: "", min: 1, max: TOPE_DE_PEDIDOS, combina: "cualquiera" },
     demografia: { title: "Demograf\xEDa", options: _DEMOGRAPHY_OPTIONS, default: "", min: 1, max: 1 },
     estado: { title: "Estado", options: _STATUS_OPTIONS, default: "", min: 1, max: 1 },
-    genero: { title: "G\xE9nero", options: _GENRE_OPTIONS, default: "", min: 1, max: 1 }
+    genero: { title: "G\xE9nero", options: _GENRE_OPTIONS, default: "", min: 1, max: 6, combina: "todos", excluye: true }
   };
 }
 async function detail(url) {

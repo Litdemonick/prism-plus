@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Olympus
-// @version      1.2.20
+// @version      1.2.21
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -11,6 +11,81 @@
 // @webSite      https://olympusxyz.com
 // @description  Manhwa, manga y manhua traducidos al español por fans, con filtro por estado y orden alfabético.
 // ==/PrismHubExtension==
+var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+
+// sdk/varios.ts
+var TOPE_DE_PEDIDOS = 3;
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+function conUno(filter, clave, valor) {
+  return __spreadProps(__spreadValues({}, filter != null ? filter : {}), { [clave]: [valor] });
+}
+var _entregadas = /* @__PURE__ */ new Map();
+var _CONSULTAS_GUARDADAS = 6;
+async function cualquiera(consulta, page, valores, pedir) {
+  var _a;
+  let fallo;
+  let fallaron = 0;
+  const listas = await Promise.all(
+    valores.map(
+      (v) => pedir(v).catch((e) => {
+        fallo = e;
+        fallaron++;
+        return [];
+      })
+    )
+  );
+  if (fallaron === valores.length && fallaron > 0) throw fallo;
+  const clave = `${consulta}|${valores.join(",")}`;
+  let vistas = _entregadas.get(clave);
+  if (page <= 1 || !vistas) {
+    vistas = /* @__PURE__ */ new Set();
+    _entregadas.delete(clave);
+    _entregadas.set(clave, vistas);
+    while (_entregadas.size > _CONSULTAS_GUARDADAS) {
+      _entregadas.delete(_entregadas.keys().next().value);
+    }
+  }
+  const veces = {};
+  for (const l of listas) for (const it of l) veces[it.url] = ((_a = veces[it.url]) != null ? _a : 0) + 1;
+  const enVarias = [];
+  const resto = [];
+  const largo = Math.max(0, ...listas.map((l) => l.length));
+  for (let i = 0; i < largo; i++) {
+    for (const l of listas) {
+      const it = l[i];
+      if (!it || vistas.has(it.url)) continue;
+      vistas.add(it.url);
+      (veces[it.url] > 1 ? enVarias : resto).push(it);
+    }
+  }
+  return enVarias.concat(resto);
+}
+
 // extensions/olympus/index.ts
 var BASE = "https://olympusxyz.com";
 function _portada(c) {
@@ -76,17 +151,26 @@ async function _fullList(renovar = false) {
   return _listCache != null ? _listCache : lista;
 }
 async function search(keyword, page, filter) {
-  var _a, _b, _c, _d, _e, _f;
-  const estado = (_b = (_a = filter == null ? void 0 : filter["estado"]) == null ? void 0 : _a[0]) != null ? _b : "";
-  const direction = (_d = (_c = filter == null ? void 0 : filter["direction"]) == null ? void 0 : _c[0]) != null ? _d : "asc";
+  var _a, _b, _c, _d, _e;
+  const estados = elegidos(filter, "estado");
+  const estado = (_a = estados[0]) != null ? _a : "";
+  const direction = (_c = (_b = filter == null ? void 0 : filter["direction"]) == null ? void 0 : _b[0]) != null ? _c : "asc";
   const q = keyword.trim();
   if (!q) {
+    if (estados.length > 1) {
+      return cualquiera(
+        direction,
+        page,
+        estados.slice(0, TOPE_DE_PEDIDOS),
+        (e) => search("", page, conUno(filter, "estado", e))
+      );
+    }
     const parts = [`page=${page}`, `direction=${direction}`, "type=comic"];
     if (estado) parts.push(`status=${encodeURIComponent(estado)}`);
     const d = await _get(
       `${BASE}/api/series?${parts.join("&")}`
     );
-    return (((_f = (_e = d.data) == null ? void 0 : _e.series) == null ? void 0 : _f.data) || []).map(_item);
+    return (((_e = (_d = d.data) == null ? void 0 : _d.series) == null ? void 0 : _e.data) || []).map(_item);
   }
   const all = await _fullList();
   const kw = _sinTildes(q.toLowerCase());
@@ -105,7 +189,7 @@ async function createFilter() {
   const estadoOptions = { "": "Todos" };
   for (const s of d.statuses || []) estadoOptions[String(s.id)] = s.name.trim();
   return {
-    estado: { title: "Estado", options: estadoOptions, default: "", min: 1, max: 1 },
+    estado: { title: "Estado", options: estadoOptions, default: "", min: 1, max: TOPE_DE_PEDIDOS, combina: "cualquiera" },
     direction: {
       title: "Orden",
       options: { asc: "A-Z", desc: "Z-A" },

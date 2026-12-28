@@ -1,4 +1,5 @@
 import type { PrismItem, PrismDetail, PrismMangaWatch } from '../../sdk/types';
+import { cualquiera, conUno, elegidos, TOPE_DE_PEDIDOS } from '../../sdk/varios';
 
 // sendMessage("request", ...) usa el dio de PrismHub (con UA, cookies y redirecciones),
 // a diferencia de fetch() que usa http.Client básico.
@@ -116,7 +117,8 @@ export async function search(
   page: number,
   filter?: Record<string, string[]>,
 ): Promise<PrismItem[]> {
-  const estado = filter?.['estado']?.[0] ?? '';
+  const estados = elegidos(filter, 'estado');
+  const estado = estados[0] ?? '';
   // Confirmado en vivo contra /api/series: direction=asc/desc sí cambia el
   // orden (alfabético A-Z / Z-A) — antes quedaba fijo en "asc". `sort=views`
   // (u otros nombres probados) no tuvo ningún efecto, así que no hay un
@@ -125,6 +127,13 @@ export async function search(
   const q = keyword.trim();
 
   if (!q) {
+    // Un estado por pedido: con dos, el sitio se los saltea y devuelve todo
+    // (medido 2026-12-28).
+    if (estados.length > 1) {
+      return cualquiera(direction, page, estados.slice(0, TOPE_DE_PEDIDOS), (e) =>
+        search('', page, conUno(filter, 'estado', e)),
+      );
+    }
     // URLSearchParams no existe en el QuickJS de PrismHub — arma la query a
     // mano (confirmado en vivo: "ReferenceError: 'URLSearchParams' is not
     // defined" apenas se ejercita esta rama con un filtro puesto y sin
@@ -173,7 +182,7 @@ export async function createFilter(): Promise<Record<string, unknown>> {
   // recibe el catálogo entero sin ninguna señal de que no pasó nada. La lista de
   // géneros sigue estando en el detalle de cada obra, que sí la trae.
   return {
-    estado: { title: 'Estado', options: estadoOptions, default: '', min: 1, max: 1 },
+    estado: { title: 'Estado', options: estadoOptions, default: '', min: 1, max: TOPE_DE_PEDIDOS, combina: 'cualquiera' },
     direction: {
       title: 'Orden',
       options: { asc: 'A-Z', desc: 'Z-A' },

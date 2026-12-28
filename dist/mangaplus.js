@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         MANGA Plus
-// @version      1.0.3
+// @version      1.0.4
 // @author       PrismPlus
 // @lang         multi
 // @license      MIT
@@ -301,6 +301,16 @@ async function visor(capituloId) {
   return { paginas, token: texto(v, 19) };
 }
 
+// sdk/varios.ts
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+
 // extensions/mangaplus/index.ts
 var IDIOMAS = {
   esp: { nombre: "Espa\xF1ol", numero: 1 },
@@ -401,13 +411,13 @@ function normal(s) {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 async function search(keyword, page, filter) {
-  var _a, _b, _c, _d, _e;
+  var _a;
   const idioma = idiomaDe(filter);
   const preferido = await idiomaPreferido();
-  const estado = (_b = (_a = filter == null ? void 0 : filter["estado"]) == null ? void 0 : _a[0]) != null ? _b : "";
-  const genero = (_d = (_c = filter == null ? void 0 : filter["genero"]) == null ? void 0 : _c[0]) != null ? _d : "";
-  const orden = ((_e = filter == null ? void 0 : filter["orden"]) == null ? void 0 : _e[0]) || "popular";
-  const tipos = estado && ESTADOS[estado] ? [estado] : ["serializing", "completed", "one-shot"];
+  const estados = elegidos(filter, "estado").filter((e) => ESTADOS[e]);
+  const generos = elegidos(filter, "genero");
+  const orden = ((_a = filter == null ? void 0 : filter["orden"]) == null ? void 0 : _a[0]) || "popular";
+  const tipos = estados.length ? estados : ["serializing", "completed", "one-shot"];
   const vistos = /* @__PURE__ */ new Set();
   const obras = [];
   const buscado = normal(keyword);
@@ -415,7 +425,7 @@ async function search(keyword, page, filter) {
     for (const g of await catalogoGuardado(tipo, idioma || preferido)) {
       const o = idioma ? enIdioma(g.obras, idioma) : elegir(g.obras, (x) => x.idioma, preferido);
       if (!o || vistos.has(o.id)) continue;
-      if (genero && !g.etiquetas.includes(genero)) continue;
+      if (!generos.every((x) => g.etiquetas.includes(x))) continue;
       if (buscado) {
         const donde = normal(`${o.nombre} ${g.nombreOriginal} ${o.autor}`);
         if (!donde.includes(buscado)) continue;
@@ -448,8 +458,8 @@ async function createFilter() {
       min: 1,
       max: 1
     },
-    estado: { title: "Estado", options: ESTADOS, default: "", min: 1, max: 1 },
-    genero: { title: "G\xE9nero", options: generos, default: "", min: 1, max: 1 },
+    estado: { title: "Estado", options: ESTADOS, default: "", min: 1, max: 3, combina: "cualquiera" },
+    genero: { title: "G\xE9nero", options: generos, default: "", min: 1, max: 6, combina: "todos" },
     orden: { title: "Ordenar por", options: ORDENES, default: "popular", min: 1, max: 1 }
   };
 }

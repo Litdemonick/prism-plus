@@ -167,6 +167,8 @@ function _item(m: Obra, actualizacion?: string): PrismItem {
     update: actualizacion,
     year: typeof a.year === 'number' ? a.year : undefined,
     adult: _esAdulto(a.contentRating),
+    // Con esto la app sabe qué tapar si la persona no quiere ver un género.
+    tags: (a.tags ?? []).map((t: Obra) => t.attributes?.name?.['en'] ?? '').filter(Boolean),
   };
 }
 
@@ -432,15 +434,16 @@ export async function createFilter(): Promise<Record<string, unknown>> {
       min: 1,
       max: 1,
     },
-    tipo: { title: 'Tipo', options: _TIPOS, default: '', min: 1, max: 1 },
-    genero: { title: 'Género', options: _GENEROS, default: '', min: 1, max: 1 },
-    estado: { title: 'Estado', options: _ESTADOS, default: '', min: 1, max: 1 },
+    tipo: { title: 'Tipo', options: _TIPOS, default: '', min: 1, max: 3, combina: 'cualquiera' },
+    genero: { title: 'Género', options: _GENEROS, default: '', min: 1, max: 8, combina: 'todos' },
+    estado: { title: 'Estado', options: _ESTADOS, default: '', min: 1, max: 4, combina: 'cualquiera' },
     demografia: {
       title: 'Demografía',
       options: _DEMOGRAFIAS,
       default: '',
       min: 1,
-      max: 1,
+      max: 4,
+      combina: 'cualquiera',
     },
     orden: {
       title: 'Ordenar por',

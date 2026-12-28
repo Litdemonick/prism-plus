@@ -300,7 +300,7 @@ export async function createFilter(): Promise<Record<string, unknown>> {
     // exacto). Ojo, la forma con coma (`genre=mecha,vampiros`) el sitio la
     // IGNORA y devuelve el catálogo entero, así que hay que mandarlos
     // repetidos — es lo que hace _buildQuery con un array.
-    genero: { title: 'Género', options: _GENRE_OPTIONS, default: '', min: 1, max: 6 },
+    genero: { title: 'Género', options: _GENRE_OPTIONS, default: '', min: 1, max: 10, combina: 'cualquiera' },
     estado: { title: 'Estado', options: _STATUS_OPTIONS, default: '', min: 1, max: 1 },
     orden: { title: 'Orden', options: _ORDER_OPTIONS, default: '', min: 1, max: 1 },
     anio: { title: 'Año', options: _YEAR_OPTIONS, default: '', min: 1, max: 1 },

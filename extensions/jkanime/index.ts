@@ -1,6 +1,7 @@
 import { matchFirst, matchGroups, stripTags, decodeEntities } from '../../sdk/html';
 import { SERVIDORES, fichaDe, resolverServidor, resolverReproductorPropio, estaBorrado, filemoonListo, pedir } from './servidores';
 import type { PrismDetail, PrismItem, PrismWatch, PrismStream } from '../../sdk/types';
+import { cualquiera, conUno, elegidos, TOPE_DE_PEDIDOS } from '../../sdk/varios';
 
 // sendMessage("request", ...) usa el dio de PrismHub (con UA, cookies y redirecciones),
 // a diferencia de fetch() que usa http.Client básico.
@@ -208,7 +209,16 @@ export async function search(
   const kw = keyword.trim();
   // Sin palabra clave: usar el directorio filtrable (mismo endpoint que
   // latest(), pero con los filtros aplicados).
-  if (!kw) return latest(page, filter);
+  if (!kw) {
+    // El directorio acepta UN género: con varios separados por coma se queda
+    // con el primero (medido 2026-12-28). Se pide cada uno y se juntan.
+    const generos = elegidos(filter, 'genero');
+    if (generos.length <= 1) return latest(page, { ...filter, genero: generos });
+    const otros = JSON.stringify({ ...filter, genero: [] });
+    return cualquiera(otros, page, generos.slice(0, TOPE_DE_PEDIDOS), (g) =>
+      latest(page, conUno(filter, 'genero', g)),
+    );
+  }
 
   // /buscar NO soporta estos filtros — confirmado en vivo: la misma
   // búsqueda con y sin "genero" en la query devuelve exactamente el mismo
@@ -315,7 +325,8 @@ export async function createFilter(): Promise<Record<string, unknown>> {
       options: _GENRES,
       default: '',
       min: 1,
-      max: 1,
+      max: TOPE_DE_PEDIDOS,
+      combina: 'cualquiera',
     },
     letra: {
       title: 'Letra',

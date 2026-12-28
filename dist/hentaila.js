@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         HentaiLA
-// @version      1.0.12
+// @version      1.0.13
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -677,7 +677,7 @@ async function createFilter() {
     // con coma (`genre=milfs,anal`) el sitio la IGNORA y devuelve el catálogo
     // entero, así que hay que mandarlos repetidos — es lo que hace _buildQuery
     // con un array.
-    genero: { title: "G\xE9nero", options: _GENRE_OPTIONS, default: "", min: 1, max: 6 },
+    genero: { title: "G\xE9nero", options: _GENRE_OPTIONS, default: "", min: 1, max: 6, combina: "cualquiera" },
     censura: {
       title: "Censura",
       options: _CENSORSHIP_OPTIONS,

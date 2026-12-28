@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LaMovie
-// @version      1.5.8
+// @version      1.5.9
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -360,6 +360,16 @@ function portadaCorregida(id) {
   return ruta ? `https://image.tmdb.org/t/p/w500${ruta}` : void 0;
 }
 
+// sdk/varios.ts
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+
 // extensions/lamovie/index.ts
 var BASE = "https://lamovie.org";
 var API = `${BASE}/wp-api/v1`;
@@ -530,10 +540,10 @@ function _leerFiltro(filter) {
   return {
     kind,
     orden: o === "popular" || o === "views" ? "popular" : "recent",
-    genero: v("genero"),
-    anio: v("anio"),
-    pais: v("pais"),
-    plataforma: v("plataforma")
+    genero: elegidos(filter, "genero"),
+    anio: elegidos(filter, "anio"),
+    pais: elegidos(filter, "pais"),
+    plataforma: elegidos(filter, "plataforma")
   };
 }
 var GENERO_DE_SERIE = {
@@ -553,14 +563,17 @@ function _generosDeSerie(tax, id) {
 function _filtroApi(f) {
   const t = _taxonomias;
   const o = {};
-  const g = _idDe(t == null ? void 0 : t.genres, f.genero);
-  if (g) o.genres = [g, ..._generosDeSerie(t == null ? void 0 : t.genres, g)];
-  const y = _idDe(t == null ? void 0 : t.years, f.anio);
-  if (y) o.years = [y];
-  const c = _idDe(t == null ? void 0 : t.countries, f.pais);
-  if (c) o.countries = [c];
-  const p = _idDe(t == null ? void 0 : t.providers, f.plataforma);
-  if (p) o.providers = [p];
+  const ids = (tax, valores) => valores.map((x) => _idDe(tax, x)).filter((x) => !!x);
+  const g = ids(t == null ? void 0 : t.genres, f.genero);
+  if (g.length) {
+    o.genres = g.reduce((a, x) => a.concat(x, _generosDeSerie(t == null ? void 0 : t.genres, x)), []).filter((x, i, todos) => todos.indexOf(x) === i);
+  }
+  const y = ids(t == null ? void 0 : t.years, f.anio);
+  if (y.length) o.years = y;
+  const c = ids(t == null ? void 0 : t.countries, f.pais);
+  if (c.length) o.countries = c;
+  const p = ids(t == null ? void 0 : t.providers, f.plataforma);
+  if (p.length) o.providers = p;
   return Object.keys(o).length ? `&filter=${encodeURIComponent(JSON.stringify(o))}` : "";
 }
 function _opciones(tax, todos, orden) {
@@ -587,21 +600,23 @@ async function createFilter() {
       min: 1,
       max: 1
     },
-    genero: { title: "G\xE9nero", options: _opciones(tax == null ? void 0 : tax.genres, "Todos"), default: "", min: 1, max: 1 },
+    genero: { title: "G\xE9nero", options: _opciones(tax == null ? void 0 : tax.genres, "Todos"), default: "", min: 1, max: 8, combina: "cualquiera" },
     anio: {
       title: "A\xF1o",
       options: _opciones(tax == null ? void 0 : tax.years, "Todos", (a, b) => parseInt(b.name, 10) - parseInt(a.name, 10)),
       default: "",
       min: 1,
-      max: 1
+      max: 10,
+      combina: "cualquiera"
     },
-    pais: { title: "Pa\xEDs", options: _opciones(tax == null ? void 0 : tax.countries, "Todos"), default: "", min: 1, max: 1 },
+    pais: { title: "Pa\xEDs", options: _opciones(tax == null ? void 0 : tax.countries, "Todos"), default: "", min: 1, max: 8, combina: "cualquiera" },
     plataforma: {
       title: "Plataforma",
       options: _opciones(tax == null ? void 0 : tax.providers, "Todas"),
       default: "",
       min: 1,
-      max: 1
+      max: 8,
+      combina: "cualquiera"
     }
   };
 }

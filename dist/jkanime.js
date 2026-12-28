@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         JKAnime
-// @version      1.13.7
+// @version      1.13.8
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -518,6 +518,61 @@ async function resolverServidor(url, referer) {
 }
 var filemoonListo = estaListo;
 
+// sdk/varios.ts
+var TOPE_DE_PEDIDOS = 3;
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+function conUno(filter, clave, valor) {
+  return __spreadProps(__spreadValues({}, filter != null ? filter : {}), { [clave]: [valor] });
+}
+var _entregadas = /* @__PURE__ */ new Map();
+var _CONSULTAS_GUARDADAS = 6;
+async function cualquiera(consulta, page, valores, pedir2) {
+  var _a;
+  let fallo;
+  let fallaron = 0;
+  const listas = await Promise.all(
+    valores.map(
+      (v) => pedir2(v).catch((e) => {
+        fallo = e;
+        fallaron++;
+        return [];
+      })
+    )
+  );
+  if (fallaron === valores.length && fallaron > 0) throw fallo;
+  const clave = `${consulta}|${valores.join(",")}`;
+  let vistas = _entregadas.get(clave);
+  if (page <= 1 || !vistas) {
+    vistas = /* @__PURE__ */ new Set();
+    _entregadas.delete(clave);
+    _entregadas.set(clave, vistas);
+    while (_entregadas.size > _CONSULTAS_GUARDADAS) {
+      _entregadas.delete(_entregadas.keys().next().value);
+    }
+  }
+  const veces = {};
+  for (const l of listas) for (const it of l) veces[it.url] = ((_a = veces[it.url]) != null ? _a : 0) + 1;
+  const enVarias = [];
+  const resto = [];
+  const largo = Math.max(0, ...listas.map((l) => l.length));
+  for (let i = 0; i < largo; i++) {
+    for (const l of listas) {
+      const it = l[i];
+      if (!it || vistas.has(it.url)) continue;
+      vistas.add(it.url);
+      (veces[it.url] > 1 ? enVarias : resto).push(it);
+    }
+  }
+  return enVarias.concat(resto);
+}
+
 // extensions/jkanime/index.ts
 async function _get(url, headers = {}) {
   const raw = await sendMessage("request", JSON.stringify([url, { method: "get", headers }]));
@@ -636,7 +691,17 @@ async function latest(page, filter) {
 }
 async function search(keyword, page, filter) {
   const kw = keyword.trim();
-  if (!kw) return latest(page, filter);
+  if (!kw) {
+    const generos = elegidos(filter, "genero");
+    if (generos.length <= 1) return latest(page, __spreadProps(__spreadValues({}, filter), { genero: generos }));
+    const otros = JSON.stringify(__spreadProps(__spreadValues({}, filter), { genero: [] }));
+    return cualquiera(
+      otros,
+      page,
+      generos.slice(0, TOPE_DE_PEDIDOS),
+      (g) => latest(page, conUno(filter, "genero", g))
+    );
+  }
   if (page === 1) _searchSeen.delete(keyword);
   if (!_searchSeen.has(keyword)) _searchSeen.set(keyword, /* @__PURE__ */ new Set());
   const seen = _searchSeen.get(keyword);
@@ -763,7 +828,8 @@ async function createFilter() {
       options: _GENRES,
       default: "",
       min: 1,
-      max: 1
+      max: TOPE_DE_PEDIDOS,
+      combina: "cualquiera"
     },
     letra: {
       title: "Letra",

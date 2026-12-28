@@ -1,4 +1,5 @@
 import type { PrismItem, PrismDetail, PrismMangaWatch } from '../../sdk/types';
+import { elegidos } from '../../sdk/varios';
 
 // sendMessage("request", ...) usa el dio de PrismHub (con UA, cookies y redirecciones),
 // a diferencia de fetch() que usa http.Client básico.
@@ -167,8 +168,9 @@ function _consulta(
     if (tipo) partes.push(`tipos[]=${encodeURIComponent(tipo)}`);
   }
 
-  const genero = uno('genero');
-  if (genero) partes.push(`generos[]=${encodeURIComponent(genero)}`);
+  // Con varios, el sitio trae las obras que tienen TODOS (medido 2026-12-28:
+  // Acción 52 páginas, Comedia 37, las dos juntas 3).
+  for (const g of elegidos(filter, 'genero')) partes.push(`generos[]=${encodeURIComponent(g)}`);
 
   const ordenar = extra?.['ordenar'] ?? uno('ordenar');
   if (ordenar) partes.push(`ordenar=${encodeURIComponent(ordenar)}`);
@@ -562,8 +564,9 @@ export async function createFilter(): Promise<Record<string, unknown>> {
       default: '',
       min: 1,
       max: 3,
+      combina: 'cualquiera',
     },
-    genero: { title: 'Género', options: GENEROS, default: '', min: 1, max: 1 },
+    genero: { title: 'Género', options: GENEROS, default: '', min: 1, max: 6, combina: 'todos' },
     ordenar: {
       title: 'Ordenar por',
       options: {

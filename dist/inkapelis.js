@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.10
+// @version      1.0.11
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -635,6 +635,16 @@ async function conVideo(items) {
   return items.filter((_, i) => queda[i]);
 }
 
+// sdk/varios.ts
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+
 // extensions/inkapelis/catalogo.ts
 var GENEROS = [
   { slug: "accion", nombre: "Acci\xF3n", peli: 28, serie: 10759 },
@@ -658,14 +668,14 @@ var GENEROS = [
 ];
 var SIN_SERIES = "without_genres=10763,10767";
 function leerFiltro(filter) {
-  var _a, _b, _c;
+  var _a, _b;
   const tipo = (_a = filter == null ? void 0 : filter.tipo) == null ? void 0 : _a[0];
   const orden = (_b = filter == null ? void 0 : filter.orden) == null ? void 0 : _b[0];
-  const genero = (_c = filter == null ? void 0 : filter.genero) == null ? void 0 : _c[0];
+  const generos = elegidos(filter, "genero");
   return {
     clase: tipo === "movie" || tipo === "tv" ? tipo : void 0,
     orden: orden === "populares" || orden === "valoradas" ? orden : "recientes",
-    genero: GENEROS.find((g) => g.slug === genero)
+    generos: GENEROS.filter((g) => generos.indexOf(g.slug) >= 0)
   };
 }
 function filtros() {
@@ -686,14 +696,19 @@ function filtros() {
       min: 1,
       max: 1
     },
-    genero: { title: "G\xE9nero", options: generos, default: "", min: 1, max: 1 }
+    genero: { title: "G\xE9nero", options: generos, default: "", min: 1, max: 5, combina: "todos" }
   };
 }
 function pedidoDe(clase, f) {
   if (f.pedido) return f.pedido;
-  if (f.genero) {
-    const id = clase === "movie" ? f.genero.peli : f.genero.serie;
-    if (!id) return null;
+  if (f.generos.length) {
+    const ids = [];
+    for (const g of f.generos) {
+      const uno2 = clase === "movie" ? g.peli : g.serie;
+      if (!uno2) return null;
+      if (ids.indexOf(uno2) < 0) ids.push(uno2);
+    }
+    const id = ids.join(",");
     const orden = f.orden === "valoradas" ? "vote_average.desc&vote_count.gte=300" : f.orden === "recientes" ? (clase === "movie" ? "primary_release_date.desc" : "first_air_date.desc") + "&vote_count.gte=20" : "popularity.desc";
     return {
       ruta: `/discover/${clase}`,
@@ -790,7 +805,7 @@ function filtrosTop() {
 async function listaTop(filter, page = 1) {
   var _a;
   const t = TOPS[((_a = filter == null ? void 0 : filter.lista) == null ? void 0 : _a[0]) || "tendencia"] || TOPS.tendencia;
-  return listar(t.clase, page, { orden: "populares", pedido: { ruta: t.ruta, params: t.params } });
+  return listar(t.clase, page, { generos: [], orden: "populares", pedido: { ruta: t.ruta, params: t.params } });
 }
 function palabrasDe(t) {
   return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((p) => p.length >= 3);
@@ -824,8 +839,7 @@ async function buscar(texto, page, filter) {
     const item = itemDe(i, f.clase);
     return item ? conNombreLatino(item, nombreLatino.get(i.id), texto) : null;
   }).filter((x) => !!x);
-  if (f.genero) {
-    const nombre = f.genero.nombre;
+  for (const { nombre } of f.generos) {
     items = items.filter((i) => (i.tags || []).some((t) => t.indexOf(nombre) >= 0));
   }
   return conVideo(items);

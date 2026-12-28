@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         MangaDex
-// @version      1.0.12
+// @version      1.0.13
 // @author       PrismPlus
 // @lang         multi
 // @license      MIT
@@ -105,7 +105,7 @@ function _esAdulto(rating) {
   return rating === "erotica" || rating === "pornographic" ? true : void 0;
 }
 function _item(m, actualizacion) {
-  var _a;
+  var _a, _b;
   const a = (_a = m.attributes) != null ? _a : {};
   return {
     title: _titulo(a),
@@ -114,7 +114,12 @@ function _item(m, actualizacion) {
     headers: CABECERAS,
     update: actualizacion,
     year: typeof a.year === "number" ? a.year : void 0,
-    adult: _esAdulto(a.contentRating)
+    adult: _esAdulto(a.contentRating),
+    // Con esto la app sabe qué tapar si la persona no quiere ver un género.
+    tags: ((_b = a.tags) != null ? _b : []).map((t) => {
+      var _a2, _b2, _c;
+      return (_c = (_b2 = (_a2 = t.attributes) == null ? void 0 : _a2.name) == null ? void 0 : _b2["en"]) != null ? _c : "";
+    }).filter(Boolean)
   };
 }
 async function _obrasPorId(ids) {
@@ -296,15 +301,16 @@ async function createFilter() {
       min: 1,
       max: 1
     },
-    tipo: { title: "Tipo", options: _TIPOS, default: "", min: 1, max: 1 },
-    genero: { title: "G\xE9nero", options: _GENEROS, default: "", min: 1, max: 1 },
-    estado: { title: "Estado", options: _ESTADOS, default: "", min: 1, max: 1 },
+    tipo: { title: "Tipo", options: _TIPOS, default: "", min: 1, max: 3, combina: "cualquiera" },
+    genero: { title: "G\xE9nero", options: _GENEROS, default: "", min: 1, max: 8, combina: "todos" },
+    estado: { title: "Estado", options: _ESTADOS, default: "", min: 1, max: 4, combina: "cualquiera" },
     demografia: {
       title: "Demograf\xEDa",
       options: _DEMOGRAFIAS,
       default: "",
       min: 1,
-      max: 1
+      max: 4,
+      combina: "cualquiera"
     },
     orden: {
       title: "Ordenar por",

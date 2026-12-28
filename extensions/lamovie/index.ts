@@ -14,6 +14,7 @@ declare function sendMessage(channel: string, data: string): Promise<string>;
 import { resolver as resolverServidor, servidorDe, SERVIDORES } from './servidores';
 import { embedDeResuelta } from './servidores/vimeos';
 import { portadaCorregida } from './portadas';
+import { elegidos } from '../../sdk/varios';
 
 // ─── La API de WordPress, otra vez ──────────────────────────────────────────
 //
@@ -274,10 +275,10 @@ type Orden = 'recent' | 'popular';
 interface Filtro {
   kind?: Kind;
   orden: Orden;
-  genero?: string;
-  anio?: string;
-  pais?: string;
-  plataforma?: string;
+  genero: string[];
+  anio: string[];
+  pais: string[];
+  plataforma: string[];
 }
 
 // Los valores de versiones anteriores, por si la app los tiene guardados.
@@ -298,10 +299,10 @@ function _leerFiltro(filter?: Record<string, string[]>): Filtro {
   return {
     kind,
     orden: o === 'popular' || o === 'views' ? 'popular' : 'recent',
-    genero: v('genero'),
-    anio: v('anio'),
-    pais: v('pais'),
-    plataforma: v('plataforma'),
+    genero: elegidos(filter, 'genero'),
+    anio: elegidos(filter, 'anio'),
+    pais: elegidos(filter, 'pais'),
+    plataforma: elegidos(filter, 'plataforma'),
   };
 }
 
@@ -334,14 +335,21 @@ function _generosDeSerie(tax: Taxonomia | undefined, id: number): number[] {
 function _filtroApi(f: Filtro): string {
   const t = _taxonomias;
   const o: Record<string, number[]> = {};
-  const g = _idDe(t?.genres, f.genero);
-  if (g) o.genres = [g, ..._generosDeSerie(t?.genres, g)];
-  const y = _idDe(t?.years, f.anio);
-  if (y) o.years = [y];
-  const c = _idDe(t?.countries, f.pais);
-  if (c) o.countries = [c];
-  const p = _idDe(t?.providers, f.plataforma);
-  if (p) o.providers = [p];
+  // Con varios de una misma clase, la API trae los de cualquiera; entre clases
+  // distintas (género y año) tienen que cumplirse las dos.
+  const ids = (tax: Taxonomia | undefined, valores: string[]): number[] =>
+    valores.map((x) => _idDe(tax, x)).filter((x): x is number => !!x);
+  const g = ids(t?.genres, f.genero);
+  if (g.length) {
+    o.genres = g.reduce((a, x) => a.concat(x, _generosDeSerie(t?.genres, x)), [] as number[])
+      .filter((x, i, todos) => todos.indexOf(x) === i);
+  }
+  const y = ids(t?.years, f.anio);
+  if (y.length) o.years = y;
+  const c = ids(t?.countries, f.pais);
+  if (c.length) o.countries = c;
+  const p = ids(t?.providers, f.plataforma);
+  if (p.length) o.providers = p;
   return Object.keys(o).length ? `&filter=${encodeURIComponent(JSON.stringify(o))}` : '';
 }
 
@@ -370,16 +378,16 @@ export async function createFilter(): Promise<Record<string, unknown>> {
       options: { recent: 'Recientes', popular: 'Más vistos' },
       default: 'recent', min: 1, max: 1,
     },
-    genero: { title: 'Género', options: _opciones(tax?.genres, 'Todos'), default: '', min: 1, max: 1 },
+    genero: { title: 'Género', options: _opciones(tax?.genres, 'Todos'), default: '', min: 1, max: 8, combina: 'cualquiera' },
     anio: {
       title: 'Año',
       options: _opciones(tax?.years, 'Todos', (a, b) => parseInt(b.name, 10) - parseInt(a.name, 10)),
-      default: '', min: 1, max: 1,
+      default: '', min: 1, max: 10, combina: 'cualquiera',
     },
-    pais: { title: 'País', options: _opciones(tax?.countries, 'Todos'), default: '', min: 1, max: 1 },
+    pais: { title: 'País', options: _opciones(tax?.countries, 'Todos'), default: '', min: 1, max: 8, combina: 'cualquiera' },
     plataforma: {
       title: 'Plataforma',
-      options: _opciones(tax?.providers, 'Todas'), default: '', min: 1, max: 1,
+      options: _opciones(tax?.providers, 'Todas'), default: '', min: 1, max: 8, combina: 'cualquiera',
     },
   };
 }

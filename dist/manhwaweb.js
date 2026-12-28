@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ManhwaWeb
-// @version      1.4.9
+// @version      1.4.10
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -11,6 +11,81 @@
 // @webSite      https://manhwaweb.com
 // @description  Manhwa, manga y manhua en español, con filtros por tipo, género, demografía, estado y orden (incluye contenido +18).
 // ==/PrismHubExtension==
+var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+
+// sdk/varios.ts
+var TOPE_DE_PEDIDOS = 3;
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+function conUno(filter, clave, valor) {
+  return __spreadProps(__spreadValues({}, filter != null ? filter : {}), { [clave]: [valor] });
+}
+var _entregadas = /* @__PURE__ */ new Map();
+var _CONSULTAS_GUARDADAS = 6;
+async function cualquiera(consulta, page, valores, pedir) {
+  var _a;
+  let fallo;
+  let fallaron = 0;
+  const listas = await Promise.all(
+    valores.map(
+      (v) => pedir(v).catch((e) => {
+        fallo = e;
+        fallaron++;
+        return [];
+      })
+    )
+  );
+  if (fallaron === valores.length && fallaron > 0) throw fallo;
+  const clave = `${consulta}|${valores.join(",")}`;
+  let vistas = _entregadas.get(clave);
+  if (page <= 1 || !vistas) {
+    vistas = /* @__PURE__ */ new Set();
+    _entregadas.delete(clave);
+    _entregadas.set(clave, vistas);
+    while (_entregadas.size > _CONSULTAS_GUARDADAS) {
+      _entregadas.delete(_entregadas.keys().next().value);
+    }
+  }
+  const veces = {};
+  for (const l of listas) for (const it of l) veces[it.url] = ((_a = veces[it.url]) != null ? _a : 0) + 1;
+  const enVarias = [];
+  const resto = [];
+  const largo = Math.max(0, ...listas.map((l) => l.length));
+  for (let i = 0; i < largo; i++) {
+    for (const l of listas) {
+      const it = l[i];
+      if (!it || vistas.has(it.url)) continue;
+      vistas.add(it.url);
+      (veces[it.url] > 1 ? enVarias : resto).push(it);
+    }
+  }
+  return enVarias.concat(resto);
+}
+
 // extensions/manhwaweb/index.ts
 var API = "https://api.manhwaweb.com";
 var HEADERS = { "Referer": "https://manhwaweb.com" };
@@ -62,15 +137,15 @@ var GENRES = {
   "8": "Milf"
 };
 function _libraryQuery(page, buscar, filter) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
   const f = filter != null ? filter : {};
   const estado = (_b = (_a = f["estado"]) == null ? void 0 : _a[0]) != null ? _b : "";
-  const tipo = (_d = (_c = f["tipo"]) == null ? void 0 : _c[0]) != null ? _d : "";
-  const erotico = (_f = (_e = f["erotico"]) == null ? void 0 : _e[0]) != null ? _f : "no";
-  const demografia = (_h = (_g = f["demografia"]) == null ? void 0 : _g[0]) != null ? _h : "";
-  const orderItem = (_j = (_i = f["order_item"]) == null ? void 0 : _i[0]) != null ? _j : "alfabetico";
-  const orderDir = (_l = (_k = f["order_dir"]) == null ? void 0 : _k[0]) != null ? _l : "desc";
-  const generes = ((_m = f["generos"]) != null ? _m : []).filter((id) => id !== "").join("a");
+  const tipo = (_c = elegidos(f, "tipo")[0]) != null ? _c : "";
+  const erotico = (_e = (_d = f["erotico"]) == null ? void 0 : _d[0]) != null ? _e : "no";
+  const demografia = (_g = (_f = f["demografia"]) == null ? void 0 : _f[0]) != null ? _g : "";
+  const orderItem = (_i = (_h = f["order_item"]) == null ? void 0 : _h[0]) != null ? _i : "alfabetico";
+  const orderDir = (_k = (_j = f["order_dir"]) == null ? void 0 : _j[0]) != null ? _k : "desc";
+  const generes = ((_l = f["generos"]) != null ? _l : []).filter((id) => id !== "").join("a");
   return `buscar=${encodeURIComponent(buscar)}&estado=${estado}&tipo=${tipo}&erotico=${erotico}&demografia=${demografia}&order_item=${orderItem}&order_dir=${orderDir}&page=${page}&generes=${generes}`;
 }
 async function latest(page) {
@@ -92,6 +167,16 @@ async function latest(page) {
   return (d["data"] || []).map(_item);
 }
 async function search(keyword, page, filter) {
+  const tipos = elegidos(filter, "tipo");
+  if (tipos.length > 1) {
+    const otros = `${keyword}|${JSON.stringify(__spreadProps(__spreadValues({}, filter), { tipo: [] }))}`;
+    return cualquiera(
+      otros,
+      page,
+      tipos.slice(0, TOPE_DE_PEDIDOS),
+      (t) => search(keyword, page, conUno(filter, "tipo", t))
+    );
+  }
   const d = await _get(`/manhwa/library?${_libraryQuery(page - 1, keyword, filter)}`);
   return (d["data"] || []).map(_item);
 }
@@ -110,7 +195,8 @@ async function createFilter() {
       },
       default: "",
       min: 1,
-      max: 1
+      max: TOPE_DE_PEDIDOS,
+      combina: "cualquiera"
     },
     demografia: {
       title: "Demograf\xEDa",
@@ -183,7 +269,8 @@ async function createFilter() {
       options: GENRES,
       default: "",
       min: 0,
-      max: Object.keys(GENRES).length
+      max: Object.keys(GENRES).length,
+      combina: "todos"
     }
   };
 }

@@ -3,6 +3,7 @@ import { decodeEntities, stripTags } from '../../sdk/html';
 import { b64decode } from '../../sdk/embeds';
 import { borrados, fichaDe, motivoSinVideo, resolverServidor } from './servidores';
 import type { PrismDetail, PrismItem, PrismWatch, PrismStream, PrismEpisode } from '../../sdk/types';
+import { cualquiera, conUno, elegidos, TOPE_DE_PEDIDOS } from '../../sdk/varios';
 
 declare function sendMessage(channel: string, data: string): Promise<string>;
 
@@ -192,6 +193,14 @@ export async function search(
     if (page > 1) return [];
     return _parseCatalog(await _get(`${BASE}/buscar?q=${encodeURIComponent(kw)}`));
   }
+  // De Tipo acepta uno solo: con dos contesta un error (medido 2026-12-28).
+  const tipos = elegidos(filter, 'categoria');
+  if (tipos.length > 1) {
+    const otros = JSON.stringify({ ...filter, categoria: [] });
+    return cualquiera(otros, page, tipos.slice(0, TOPE_DE_PEDIDOS), (t) =>
+      search('', page, conUno(filter, 'categoria', t)),
+    );
+  }
   const partes: string[] = [];
   // Varios géneros se combinan como «cualquiera de estos» (medido: vampiros 59
   // + yuri 44 → los dos juntos, 103). Van repetidos, igual que el formulario.
@@ -199,7 +208,7 @@ export async function search(
     if (g) partes.push(`genero%5B%5D=${encodeURIComponent(g)}`);
   }
   for (const clave of ['categoria', 'fecha', 'letra']) {
-    const v = filter?.[clave]?.[0];
+    const v = elegidos(filter, clave)[0];
     if (v) partes.push(`${clave}=${encodeURIComponent(v)}`);
   }
   if (page > 1) partes.push(`p=${page}`);
@@ -287,8 +296,8 @@ for (let i = 0; i < 26; i++) {
 
 export async function createFilter(): Promise<Record<string, unknown>> {
   return {
-    genero: { title: 'Género', options: _GENERO_OPTIONS, default: '', min: 1, max: 6 },
-    categoria: { title: 'Tipo', options: _CATEGORIA_OPTIONS, default: '', min: 1, max: 1 },
+    genero: { title: 'Género', options: _GENERO_OPTIONS, default: '', min: 1, max: 10, combina: 'cualquiera' },
+    categoria: { title: 'Tipo', options: _CATEGORIA_OPTIONS, default: '', min: 1, max: TOPE_DE_PEDIDOS, combina: 'cualquiera' },
     fecha: { title: 'Año', options: _ANIO_OPTIONS, default: '', min: 1, max: 1 },
     letra: { title: 'Letra', options: _LETRA_OPTIONS, default: '', min: 1, max: 1 },
   };

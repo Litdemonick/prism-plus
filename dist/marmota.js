@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Marmota Comics
-// @version      1.0.3
+// @version      1.0.4
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -12,6 +12,16 @@
 // @webSite      https://marmota.me
 // @description  Cómics traducidos al español de 25 editoriales y sellos, como DC, Marvel, Image, IDW y Dark Horse. Filtros por editorial, estado y orden.
 // ==/PrismHubExtension==
+// sdk/varios.ts
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+
 // extensions/marmota/index.ts
 var BASE = "https://marmota.me";
 var CABECERAS = { Referer: `${BASE}/` };
@@ -107,7 +117,8 @@ async function createFilter() {
       options: EDITORIALES,
       default: "",
       min: 0,
-      max: Object.keys(EDITORIALES).length
+      max: Object.keys(EDITORIALES).length,
+      combina: "cualquiera"
     },
     estado: {
       title: "Estado",
@@ -120,19 +131,19 @@ async function createFilter() {
       },
       default: "",
       min: 1,
-      max: 1
+      max: 4,
+      combina: "cualquiera"
     }
   };
 }
 function _consulta(page, texto, filter) {
-  var _a, _b, _c;
+  var _a, _b;
   const partes = [`s=${encodeURIComponent(texto)}`, "post_type=wp-manga"];
   for (const g of (_a = filter == null ? void 0 : filter["editorial"]) != null ? _a : []) {
     if (g) partes.push(`genre%5B%5D=${encodeURIComponent(g)}`);
   }
-  const estado = (_b = filter == null ? void 0 : filter["estado"]) == null ? void 0 : _b[0];
-  if (estado) partes.push(`status%5B%5D=${encodeURIComponent(estado)}`);
-  const orden = ((_c = filter == null ? void 0 : filter["orden"]) == null ? void 0 : _c[0]) || (texto ? "" : "latest");
+  for (const estado of elegidos(filter, "estado")) partes.push(`status%5B%5D=${encodeURIComponent(estado)}`);
+  const orden = ((_b = filter == null ? void 0 : filter["orden"]) == null ? void 0 : _b[0]) || (texto ? "" : "latest");
   if (orden) partes.push(`m_orderby=${encodeURIComponent(orden)}`);
   const ruta = page > 1 ? `/page/${page}/` : "/";
   return `${BASE}${ruta}?${partes.join("&")}`;

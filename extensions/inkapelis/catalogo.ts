@@ -20,6 +20,7 @@
 import type { PrismItem } from '../../sdk/types';
 import { conVideo } from './disponibilidad';
 import { IDIOMA_LATINO, itemDe, tmdb, ULTIMA_PAGINA, type Clase, type TmdbPagina } from './tmdb';
+import { elegidos } from '../../sdk/varios';
 
 interface Genero {
   slug: string;
@@ -59,7 +60,8 @@ type Orden = 'recientes' | 'populares' | 'valoradas';
 interface Filtro {
   clase?: Clase;
   orden: Orden;
-  genero?: Genero;
+  /** Todos los elegidos: la obra tiene que tenerlos a todos. */
+  generos: Genero[];
   /** Un pedido fijo (las listas de Top), en vez del que sale del filtro. */
   pedido?: { ruta: string; params: string };
 }
@@ -67,11 +69,11 @@ interface Filtro {
 function leerFiltro(filter?: Record<string, string[]>): Filtro {
   const tipo = filter?.tipo?.[0];
   const orden = filter?.orden?.[0];
-  const genero = filter?.genero?.[0];
+  const generos = elegidos(filter, 'genero');
   return {
     clase: tipo === 'movie' || tipo === 'tv' ? tipo : undefined,
     orden: orden === 'populares' || orden === 'valoradas' ? orden : 'recientes',
-    genero: GENEROS.find((g) => g.slug === genero),
+    generos: GENEROS.filter((g) => generos.indexOf(g.slug) >= 0),
   };
 }
 
@@ -89,16 +91,23 @@ export function filtros(): Record<string, unknown> {
       options: { recientes: 'Últimas', populares: 'Populares', valoradas: 'Mejor valoradas' },
       default: 'recientes', min: 1, max: 1,
     },
-    genero: { title: 'Género', options: generos, default: '', min: 1, max: 1 },
+    genero: { title: 'Género', options: generos, default: '', min: 1, max: 5, combina: 'todos' },
   };
 }
 
 /** El pedido a TMDB de una lista, como lo hace el sitio. */
 function pedidoDe(clase: Clase, f: Filtro): { ruta: string; params: string } | null {
   if (f.pedido) return f.pedido;
-  if (f.genero) {
-    const id = clase === 'movie' ? f.genero.peli : f.genero.serie;
-    if (!id) return null;
+  if (f.generos.length) {
+    const ids: number[] = [];
+    for (const g of f.generos) {
+      const uno = clase === 'movie' ? g.peli : g.serie;
+      // Un género que las series no tienen: ninguna puede cumplir con todos.
+      if (!uno) return null;
+      if (ids.indexOf(uno) < 0) ids.push(uno);
+    }
+    // La coma es «y» en TMDB.
+    const id = ids.join(',');
     const orden = f.orden === 'valoradas'
       ? 'vote_average.desc&vote_count.gte=300'
       : f.orden === 'recientes'
@@ -234,7 +243,7 @@ export function filtrosTop(): Record<string, unknown> {
 export async function listaTop(filter?: Record<string, string[]>, page = 1): Promise<PrismItem[]> {
   const t = TOPS[filter?.lista?.[0] || 'tendencia'] || TOPS.tendencia;
   // Igual que una lista del catálogo, con su mismo pedido.
-  return listar(t.clase, page, { orden: 'populares', pedido: { ruta: t.ruta, params: t.params } });
+  return listar(t.clase, page, { generos: [], orden: 'populares', pedido: { ruta: t.ruta, params: t.params } });
 }
 
 // ─── Búsqueda ───────────────────────────────────────────────────────────────
@@ -295,8 +304,7 @@ export async function buscar(
       return item ? conNombreLatino(item, nombreLatino.get(i.id), texto) : null;
     })
     .filter((x): x is PrismItem => !!x);
-  if (f.genero) {
-    const nombre = f.genero.nombre;
+  for (const { nombre } of f.generos) {
     items = items.filter((i) => (i.tags || []).some((t) => t.indexOf(nombre) >= 0));
   }
   return conVideo(items);

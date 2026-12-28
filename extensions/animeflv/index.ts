@@ -8,6 +8,7 @@ import type {
   PrismStream,
   PrismWatch,
 } from '../../sdk/types';
+import { elegidos } from '../../sdk/varios';
 
 declare function sendMessage(channel: string, data: string): Promise<string>;
 
@@ -145,7 +146,7 @@ export async function search(
   filter?: Record<string, string[]>,
 ): Promise<PrismItem[]> {
   const q = keyword.trim();
-  const genero = filter?.['genero']?.[0];
+  const generos = elegidos(filter, 'genero');
   if (q) {
     // La búsqueda del sitio no pagina (la página 2 redirige): todo en la 1.
     if (page > 1) return [];
@@ -154,7 +155,7 @@ export async function search(
     if (tal.length) return tal;
     return _porPalabras(q);
   }
-  if (genero) return _porGenero(genero, page);
+  if (generos.length) return _porGeneros(generos, page);
   const html = await _get(page <= 1 ? `${BASE}/anime/` : `${BASE}/anime/page/${page}/`);
   return _parseTarjetasDeAnime(html);
 }
@@ -219,8 +220,18 @@ async function _seriesDelGenero(generoId: string): Promise<{ cat: number; media:
   return series;
 }
 
-async function _porGenero(generoId: string, page: number): Promise<PrismItem[]> {
-  const todas = await _seriesDelGenero(generoId);
+/**
+ * Con varios géneros, las series que están en TODOS: la API no los cruza, pero
+ * la lista entera de cada uno ya se tiene. De a una lista por vez, que cada
+ * una puede ser varias consultas.
+ */
+async function _porGeneros(generos: string[], page: number): Promise<PrismItem[]> {
+  let todas = await _seriesDelGenero(generos[0]);
+  for (const g of generos.slice(1)) {
+    const estan: Record<number, boolean> = {};
+    for (const s of await _seriesDelGenero(g)) estan[s.cat] = true;
+    todas = todas.filter((s) => estan[s.cat]);
+  }
   const tanda = todas.slice((page - 1) * _POR_PAGINA, page * _POR_PAGINA);
   if (!tanda.length) return [];
   const cats =
@@ -265,7 +276,7 @@ export async function createFilter(): Promise<Record<string, unknown>> {
     opciones[String(g.id)] = decodeEntities(g.name);
   }
   return {
-    genero: { title: 'Género', options: opciones, default: '', min: 1, max: 1 },
+    genero: { title: 'Género', options: opciones, default: '', min: 1, max: 4, combina: 'todos' },
   };
 }
 

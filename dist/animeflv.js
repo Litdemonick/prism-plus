@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         AnimeFLV
-// @version      1.0.6
+// @version      1.0.7
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -456,6 +456,16 @@ async function resolverServidor(url, referer) {
   return null;
 }
 
+// sdk/varios.ts
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+
 // extensions/animeflv/index.ts
 var BASE = "https://animeflv.or.at";
 async function _get(url) {
@@ -546,9 +556,8 @@ async function latest(page) {
   return _parseTarjetasDeAnime(html);
 }
 async function search(keyword, page, filter) {
-  var _a;
   const q = keyword.trim();
-  const genero = (_a = filter == null ? void 0 : filter["genero"]) == null ? void 0 : _a[0];
+  const generos = elegidos(filter, "genero");
   if (q) {
     if (page > 1) return [];
     const html2 = await _get(`${BASE}/?s=${encodeURIComponent(q)}`);
@@ -556,7 +565,7 @@ async function search(keyword, page, filter) {
     if (tal.length) return tal;
     return _porPalabras(q);
   }
-  if (genero) return _porGenero(genero, page);
+  if (generos.length) return _porGeneros(generos, page);
   const html = await _get(page <= 1 ? `${BASE}/anime/` : `${BASE}/anime/page/${page}/`);
   return _parseTarjetasDeAnime(html);
 }
@@ -596,9 +605,14 @@ async function _seriesDelGenero(generoId) {
   _seriesDeGenero[generoId] = { hasta: Date.now() + 10 * 60 * 1e3, series };
   return series;
 }
-async function _porGenero(generoId, page) {
+async function _porGeneros(generos, page) {
   var _a, _b;
-  const todas = await _seriesDelGenero(generoId);
+  let todas = await _seriesDelGenero(generos[0]);
+  for (const g of generos.slice(1)) {
+    const estan = {};
+    for (const s of await _seriesDelGenero(g)) estan[s.cat] = true;
+    todas = todas.filter((s) => estan[s.cat]);
+  }
   const tanda = todas.slice((page - 1) * _POR_PAGINA, page * _POR_PAGINA);
   if (!tanda.length) return [];
   const cats = (_a = await _getJson(
@@ -634,7 +648,7 @@ async function createFilter() {
     opciones[String(g.id)] = decodeEntities(g.name);
   }
   return {
-    genero: { title: "G\xE9nero", options: opciones, default: "", min: 1, max: 1 }
+    genero: { title: "G\xE9nero", options: opciones, default: "", min: 1, max: 4, combina: "todos" }
   };
 }
 async function _serieDelEpisodio(url) {

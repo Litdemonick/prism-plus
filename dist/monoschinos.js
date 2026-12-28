@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         MonosChinos
-// @version      1.0.4
+// @version      1.0.5
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -543,8 +543,8 @@ async function resolver6(url, referer) {
     if (claro) {
       const src = /"source"\s*:\s*"([^"]+\.m3u8[^"]*)"/.exec(claro);
       if (src) return { url: desescapar(src[1]) };
-      const cualquiera = /(https?:[^"'\s\\]+\.m3u8[^"'\s\\]*)/.exec(desescapar(claro));
-      if (cualquiera) return { url: cualquiera[1] };
+      const cualquiera2 = /(https?:[^"'\s\\]+\.m3u8[^"'\s\\]*)/.exec(desescapar(claro));
+      if (cualquiera2) return { url: cualquiera2[1] };
       const mp4 = /"direct_access_url"\s*:\s*"([^"]+\.mp4[^"]*)"/.exec(claro);
       if (mp4) return { url: desescapar(mp4[1]) };
     }
@@ -654,6 +654,61 @@ async function resolverServidor(url, referer) {
   if (!html) return null;
   const host = hostDe(url);
   return buscarDireccion(html, host ? { Referer: `https://${host}/` } : void 0);
+}
+
+// sdk/varios.ts
+var TOPE_DE_PEDIDOS = 3;
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+function conUno(filter, clave, valor) {
+  return __spreadProps(__spreadValues({}, filter != null ? filter : {}), { [clave]: [valor] });
+}
+var _entregadas = /* @__PURE__ */ new Map();
+var _CONSULTAS_GUARDADAS = 6;
+async function cualquiera(consulta, page, valores, pedir2) {
+  var _a;
+  let fallo;
+  let fallaron = 0;
+  const listas = await Promise.all(
+    valores.map(
+      (v) => pedir2(v).catch((e) => {
+        fallo = e;
+        fallaron++;
+        return [];
+      })
+    )
+  );
+  if (fallaron === valores.length && fallaron > 0) throw fallo;
+  const clave = `${consulta}|${valores.join(",")}`;
+  let vistas = _entregadas.get(clave);
+  if (page <= 1 || !vistas) {
+    vistas = /* @__PURE__ */ new Set();
+    _entregadas.delete(clave);
+    _entregadas.set(clave, vistas);
+    while (_entregadas.size > _CONSULTAS_GUARDADAS) {
+      _entregadas.delete(_entregadas.keys().next().value);
+    }
+  }
+  const veces = {};
+  for (const l of listas) for (const it of l) veces[it.url] = ((_a = veces[it.url]) != null ? _a : 0) + 1;
+  const enVarias = [];
+  const resto = [];
+  const largo = Math.max(0, ...listas.map((l) => l.length));
+  for (let i = 0; i < largo; i++) {
+    for (const l of listas) {
+      const it = l[i];
+      if (!it || vistas.has(it.url)) continue;
+      vistas.add(it.url);
+      (veces[it.url] > 1 ? enVarias : resto).push(it);
+    }
+  }
+  return enVarias.concat(resto);
 }
 
 // extensions/monoschinos/index.ts
@@ -793,18 +848,28 @@ async function latest(page) {
   return _parseCatalog(await _get(`${BASE}/animes${page > 1 ? `?p=${page}` : ""}`));
 }
 async function search(keyword, page, filter) {
-  var _a, _b;
+  var _a;
   const kw = keyword.trim();
   if (kw) {
     if (page > 1) return [];
     return _parseCatalog(await _get(`${BASE}/buscar?q=${encodeURIComponent(kw)}`));
+  }
+  const tipos = elegidos(filter, "categoria");
+  if (tipos.length > 1) {
+    const otros = JSON.stringify(__spreadProps(__spreadValues({}, filter), { categoria: [] }));
+    return cualquiera(
+      otros,
+      page,
+      tipos.slice(0, TOPE_DE_PEDIDOS),
+      (t) => search("", page, conUno(filter, "categoria", t))
+    );
   }
   const partes = [];
   for (const g of (_a = filter == null ? void 0 : filter.genero) != null ? _a : []) {
     if (g) partes.push(`genero%5B%5D=${encodeURIComponent(g)}`);
   }
   for (const clave of ["categoria", "fecha", "letra"]) {
-    const v = (_b = filter == null ? void 0 : filter[clave]) == null ? void 0 : _b[0];
+    const v = elegidos(filter, clave)[0];
     if (v) partes.push(`${clave}=${encodeURIComponent(v)}`);
   }
   if (page > 1) partes.push(`p=${page}`);
@@ -883,8 +948,8 @@ for (let i = 0; i < 26; i++) {
 }
 async function createFilter() {
   return {
-    genero: { title: "G\xE9nero", options: _GENERO_OPTIONS, default: "", min: 1, max: 6 },
-    categoria: { title: "Tipo", options: _CATEGORIA_OPTIONS, default: "", min: 1, max: 1 },
+    genero: { title: "G\xE9nero", options: _GENERO_OPTIONS, default: "", min: 1, max: 10, combina: "cualquiera" },
+    categoria: { title: "Tipo", options: _CATEGORIA_OPTIONS, default: "", min: 1, max: TOPE_DE_PEDIDOS, combina: "cualquiera" },
     fecha: { title: "A\xF1o", options: _ANIO_OPTIONS, default: "", min: 1, max: 1 },
     letra: { title: "Letra", options: _LETRA_OPTIONS, default: "", min: 1, max: 1 }
   };

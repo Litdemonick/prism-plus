@@ -1,6 +1,7 @@
 import { DESKTOP_UA } from '../../sdk/http';
 import { stripTags, decodeEntities } from '../../sdk/html';
 import type { PrismDetail, PrismItem, PrismMangaWatch, PrismEpisode } from '../../sdk/types';
+import { cualquiera, conUno, elegidos, TOPE_DE_PEDIDOS } from '../../sdk/varios';
 
 declare function sendMessage(channel: string, data: string): Promise<string>;
 
@@ -64,17 +65,31 @@ function _parseCatalog(html: string): PrismItem[] {
 let _finDelSemanal: number | null = null;
 const _yaEnElTop = new Set<string>();
 // Con qué modo se armó lo de arriba: si cambia, se empieza de cero.
-let _topConAdultos = false;
+let _topModo = '';
 
-/** Una página del top de la biblioteca; sin lo explícito, salvo [adultos]. */
+/**
+ * Los géneros que se le piden sacar al sitio: lo explícito, salvo que se quiera
+ * ver, más lo que la persona eligió no mostrar en la app (`sin`).
+ *
+ * El sitio respeta SOLO los primeros cinco (medido 2026-12-28: el mismo género
+ * en sexto lugar ya no se saca). Lo explícito son justo cinco y va siempre
+ * adelante; lo demás entra solo con esa puerta abierta. Lo que no entra lo tapa
+ * la app por su cuenta.
+ */
+function _aSacar(adultos: boolean, sin?: string[]): string[] {
+  const otros = (sin ?? []).filter((g) => /^\d+$/.test(g));
+  return (adultos ? otros : _GENEROS_ADULTOS).slice(0, 5);
+}
+
+/** Una página del top de la biblioteca, sin los géneros [excluidos]. */
 async function _top(
   orden: 'weekly' | 'monthly',
   page: number,
-  adultos: boolean,
+  excluidos: string[],
 ): Promise<PrismItem[]> {
   const query = _buildQuery({
     sort: orden,
-    'exclude_genders[]': adultos ? undefined : _GENEROS_ADULTOS,
+    'exclude_genders[]': excluidos,
     page: page > 1 ? String(page) : undefined,
   });
   return _parseCatalog(await _get(`${BASE}/biblioteca?${query}`));
@@ -82,7 +97,7 @@ async function _top(
 
 export async function latest(
   page: number,
-  opciones?: { adultos?: boolean },
+  opciones?: { adultos?: boolean; sin?: string[] },
 ): Promise<PrismItem[]> {
   // ── Con el modo para adultos de la app encendido, el top completo ───────
   //
@@ -90,6 +105,8 @@ export async function latest(
   // el del sitio tal cual, explícito incluido. Sin el dato —una app vieja o
   // el modo apagado— se queda en lo seguro.
   const adultos = opciones?.adultos === true;
+  const excluidos = _aSacar(adultos, opciones?.sin);
+  const modo = excluidos.join();
   // ── «Lo más leído»: primero el semanal y después el mensual ─────────────
   //
   // Pedido para el Inicio, en vez de lo último añadido. Es el «Lo más leído»
@@ -117,13 +134,13 @@ export async function latest(
   //
   // `/biblioteca` a secas devolvía el orden por defecto del sitio: por eso el
   // orden va puesto a mano.
-  if (page <= 1 || adultos !== _topConAdultos) {
+  if (page <= 1 || modo !== _topModo) {
     _finDelSemanal = null;
     _yaEnElTop.clear();
-    _topConAdultos = adultos;
+    _topModo = modo;
   }
   if (_finDelSemanal === null) {
-    const semanal = await _top('weekly', page, adultos);
+    const semanal = await _top('weekly', page, excluidos);
     if (semanal.length > 0) {
       for (const o of semanal) _yaEnElTop.add(o.url);
       return semanal;
@@ -134,7 +151,7 @@ export async function latest(
   // ya había salido, se mira la siguiente (hasta tres) para no devolver una
   // vacía: la app lo tomaría como que no hay más.
   for (let i = 0; i < 3; i++) {
-    const mensual = await _top('monthly', page - _finDelSemanal + i, adultos);
+    const mensual = await _top('monthly', page - _finDelSemanal + i, excluidos);
     if (mensual.length === 0) return [];
     const nuevas = mensual.filter((o) => !_yaEnElTop.has(o.url));
     for (const o of nuevas) _yaEnElTop.add(o.url);
@@ -148,17 +165,36 @@ export async function search(
   page: number,
   filter?: Record<string, string[]>,
 ): Promise<PrismItem[]> {
+  // Un tipo por pedido: con dos, el sitio se queda con el primero (medido
+  // 2026-12-28). Los géneros sí los cruza: trae los que tienen TODOS.
+  const tipos = elegidos(filter, 'tipo');
+  if (tipos.length > 1) {
+    const otros = `${keyword}|${JSON.stringify({ ...filter, tipo: [] })}`;
+    return cualquiera(otros, page, tipos.slice(0, TOPE_DE_PEDIDOS), (t) =>
+      search(keyword, page, conUno(filter, 'tipo', t)),
+    );
+  }
+  const orden = filter?.['orden']?.[0] || 'likes_count';
   const query = _buildQuery({
     title: keyword.trim() || undefined,
-    type: filter?.['tipo']?.[0],
+    type: tipos[0],
     demography: filter?.['demografia']?.[0],
     status: filter?.['estado']?.[0],
-    'genders[]': filter?.['genero']?.[0],
+    'genders[]': elegidos(filter, 'genero'),
     // Sin lo explícito, salvo que se pida a propósito. El defecto es 'no', y
     // se toma también cuando no viene filtro ninguno: ese es el caso del Home
     // y del buscador normal.
-    'exclude_genders[]':
-      filter?.['adulto']?.[0] === 'si' ? undefined : _GENEROS_ADULTOS,
+    'exclude_genders[]': _aSacar(
+      filter?.['adulto']?.[0] === 'si',
+      filter?.['__sin'],
+    ),
+    order_item: orden === 'likes_count' ? undefined : orden,
+    order_dir:
+      orden === 'likes_count'
+        ? undefined
+        : orden === 'alphabetically'
+          ? 'asc'
+          : 'desc',
     page: page > 1 ? String(page) : undefined,
   });
   const html = await _get(`${BASE}/biblioteca${query ? `?${query}` : ''}`);
@@ -224,6 +260,24 @@ const _GENRE_OPTIONS: Record<string, string> = {
   '102': 'Mystery', '104': 'Oneshot', '106': 'Manhwa', '107': 'Manga',
   '111': 'Academia', '114': 'Webtoon', '119': 'Reincarnation', '124': 'Viaje en el tiempo',
   '127': 'Time Travel',
+  // Los que el sitio fue sumando (formulario leído el 2026-12-28). Quedan
+  // afuera los que no son géneros: nombres de grupos, chistes y edades.
+  '63': 'Música', '79': 'Gender Bender', '82': 'Fantasía urbana', '85': 'Music',
+  '88': 'Mitología', '91': 'Gourmet', '94': 'Shonen-ai', '95': 'Shonen-ai (Yaoi Soft)',
+  '96': 'Yaoi (Soft)', '103': 'Vampire', '105': 'Vida Cotidiana', '108': 'School Life',
+  '110': 'Premiados', '112': 'Cultivo', '116': 'Videojuegos', '121': 'Fantasía oscura',
+  '122': 'Suspense', '128': 'Venganza', '129': 'Shounen Ai', '131': 'Sci-Fi',
+  '132': 'Omegaverse', '134': 'Antihéroe', '138': 'Murim', '147': 'Detective',
+  '152': 'Universitarios', '158': 'Oficina', '164': 'Mafia',
+};
+
+const _ORDER_OPTIONS: Record<string, string> = {
+  likes_count: 'Más gustados',
+  score: 'Mejor puntuados',
+  creation: 'Agregados hace poco',
+  release_date: 'Fecha de estreno',
+  num_chapters: 'Más capítulos',
+  alphabetically: 'A - Z',
 };
 
 // ─── La puerta a contenido para adultos ─────────────────────────────────────
@@ -255,10 +309,11 @@ export async function createFilter(): Promise<Record<string, unknown>> {
       min: 1,
       max: 1,
     },
-    tipo: { title: 'Tipo', options: _TYPE_OPTIONS, default: '', min: 1, max: 1 },
+    orden: { title: 'Orden', options: _ORDER_OPTIONS, default: 'likes_count', min: 1, max: 1 },
+    tipo: { title: 'Tipo', options: _TYPE_OPTIONS, default: '', min: 1, max: TOPE_DE_PEDIDOS, combina: 'cualquiera' },
     demografia: { title: 'Demografía', options: _DEMOGRAPHY_OPTIONS, default: '', min: 1, max: 1 },
     estado: { title: 'Estado', options: _STATUS_OPTIONS, default: '', min: 1, max: 1 },
-    genero: { title: 'Género', options: _GENRE_OPTIONS, default: '', min: 1, max: 1 },
+    genero: { title: 'Género', options: _GENRE_OPTIONS, default: '', min: 1, max: 6, combina: 'todos', excluye: true },
   };
 }
 

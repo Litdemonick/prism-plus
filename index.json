@@ -8,7 +8,7 @@
     {
       "name": "AnimeAV1",
       "package": "io.prismhub.animeav1",
-      "version": "1.0.18",
+      "version": "1.0.19",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -19,13 +19,13 @@
       "license": "MIT",
       "latestLabel": "recientemente-agregados",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/animeav1.js",
-      "sha256": "4d7c466f69d6cf8d381d6f2c4be3d9789fdfca3aba11df16e053bab123ef804c",
-      "signature": "EXnSwjfCVvIeauHZ+JhTH2qMROOTmRsT20NF1yb4cadbdWq6KKNZFFk/+IF6R8XJF7LBgNE2vHOwd5ExTYwvDg=="
+      "sha256": "1725317d95581db98e43da47db951d86df15110f7a86221963d321b5b7af0866",
+      "signature": "4l3oXVLwwWIZvA3NCh74VeGr/+hOvbpUwsmwkS1czIfTtRyfGhPO8mDF9I6CIuaIYjBCkIYb1EvRZHK4UBAWCA=="
     },
     {
       "name": "AnimeFLV",
       "package": "io.prismhub.animeflv",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -36,8 +36,8 @@
       "license": "MIT",
       "latestLabel": "ultimos-episodios",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/animeflv.js",
-      "sha256": "93c6e99db9b72b5c7b5be5fbce2a967864a74a7a40f0e4c97dcb4a0993267c5b",
-      "signature": "/gP5lnbfJyTm3woVv9fAAy2WMkvvHHgmguL3Pl7uuANmSy2I+2tKNj85F3IH72cWpO7n5iOHNaCXXVeuMVHZCw=="
+      "sha256": "d300f26f74e7801d7b1db9e365b245f14530d72c9d3b99861aa629a181fca52b",
+      "signature": "SZd7RBCuX+F911U4KIof3QhnnLOhJcJiPI1Xl4YS99UGGqJLb5rLc15c0nb4wM6PmDGK+MwhSvrb1PT96DwtDA=="
     },
     {
       "name": "Eporner",
@@ -75,7 +75,7 @@
     {
       "name": "HentaiLA",
       "package": "io.prismhub.hentaila",
-      "version": "1.0.12",
+      "version": "1.0.13",
       "author": "PrismPlus",
       "type": "bangumi",
       "icon": "",
@@ -86,13 +86,13 @@
       "nsfw": "true",
       "latestLabel": "ultimos-episodios",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/hentaila.js",
-      "sha256": "ff00e9debd461ca46c862fc5df380c0758baeef2b3d2cfab4e8b87faaf8ff47f",
-      "signature": "fSgi4LghzpQT3TPg3mU965LnBiRZeOqOQtL8VsA34svqgFMrUfl+mokLuR4ZOgb0Tb3e1cFnrJSWLdKbJupdCA=="
+      "sha256": "a954f2a52b49b382c9d72e69d051754994c2135d2d30fbae64c8e50c2bbc7133",
+      "signature": "t3DNMM6N3Kfq3pa6BkwdWv3Kgv4Cz0F65Q3iMvn3qiVpKWrzDS/7ku+D2QZ+PO+b3463N1QoMmVDZ081W8h1Dw=="
     },
     {
       "name": "Ikigai Mangas",
       "package": "io.prismhub.ikigai",
-      "version": "1.2.7",
+      "version": "1.2.8",
       "author": "PrismPlus",
       "type": "mixedReading",
       "icon": "",
@@ -102,13 +102,13 @@
       "license": "MIT",
       "latestLabel": "nuevos-capitulos",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/ikigai.js",
-      "sha256": "e747121b69ecce652d0ddcdd8fa4062e9844d457b72405ce7a18259b6b4863d9",
-      "signature": "hvXc3o2xQBzC8VUphBHbucn/wMaY3AFmfF1itoioECHpLfHK003kH8oNp2Bk7XGL+pagOQANzwhMa8pxp2QvAg=="
+      "sha256": "7a6a3b8528210c9a059e8f4e6a613bc335da3b729f3e455366ddf17e12bceab5",
+      "signature": "KSeB0ON8F0wshtOzhLWn/yrnTG8c+j29ASGHBuhvMlc5fd+uiCKur/YVBya5k3U+qh6og/DmLjdlVR1b+E8JCg=="
     },
     {
       "name": "JKAnime",
       "package": "io.prismhub.jkanime",
-      "version": "1.13.7",
+      "version": "1.13.8",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -119,13 +119,13 @@
       "license": "MIT",
       "latestLabel": "programacion",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/jkanime.js",
-      "sha256": "2f8c6e659f0f48d8558948f4c9d947289edf016204933aa0d6ad1b2933b4354c",
-      "signature": "h5IT0a0FdcRForicIdvHBbRSb8nGmTnvrfzefhum9ezaD7e8F8bN5DU0nSbQUn2NfKANBQNUhL8Mc9c/IGxtBg=="
+      "sha256": "70f9dd5ed5ee5a0b235b42a2e29bab1e25c0f3b8f8a04e44fc84f0d5a0816e8c",
+      "signature": "lv7wcHcGuaP1Iur+Bwhc13fn6Ub/PLv2vFNnD3UBPa056h9Q68FeQq0YG53eDonbB5jSs7Cv8U+zBO1qr9e0CA=="
     },
     {
       "name": "LaMovie",
       "package": "io.prismhub.lamovie",
-      "version": "1.5.8",
+      "version": "1.5.9",
       "author": "PrismHub",
       "type": "bangumi",
       "contentKind": "accion-real",
@@ -136,13 +136,13 @@
       "license": "MIT",
       "latestLabel": "recien-anadidas",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/lamovie.js",
-      "sha256": "a2dd0b6a396ddedf4536965b5c12318e158bb8941bbaaeee014ea9fda7e4809d",
-      "signature": "hQvrTlzYfe+VjlRBv4hL5fBbwnvj5hUbYlfVt3dt6ymkND9uwFoLgQViMWEVhxsPLUsXYoIUBVWPkmWcPgfCDA=="
+      "sha256": "f48e79fc2e4c93d36960b5eff67747650cd91a105b0bdbd957d3a86bb962f02b",
+      "signature": "rX2FaLgGfhiFiu/hAdMtgo2pNI1GK5kWLCCv7kY7jsA6gYtLg78ae8+gr9bhDO8Q5yh0bia25zfeGc23l8wfAQ=="
     },
     {
       "name": "MangaDex",
       "package": "io.prismhub.mangadex",
-      "version": "1.0.12",
+      "version": "1.0.13",
       "author": "PrismPlus",
       "type": "manga",
       "icon": "",
@@ -152,13 +152,13 @@
       "license": "MIT",
       "latestLabel": "ultimas-actualizaciones",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/mangadex.js",
-      "sha256": "a6eb61c7d08be6af423a9cafc59aff5db59ce0f83f0aefcf6516f3089ec48b2e",
-      "signature": "eoq+m43mbrxUWqdqbIho6tlCTjI06klq6UX+gO9FmutuUwO+qKxCnn5vcYn5Yoj/dELJbZfq+IKDVjqiErALDw=="
+      "sha256": "fee1258a5e0bada0f03c029d03c5f97349414555d97fed39c25cdf7c132c7f08",
+      "signature": "u9cWyCmaLXRW/Aofd150ApE/ViaxAMfUdu+M/AepQe4e9fhgwEIdpQCLLpNfYAs7EPgCE64Fm0dtuQlc4P7BCQ=="
     },
     {
       "name": "ManhwaWeb",
       "package": "io.prismhub.manhwaweb",
-      "version": "1.4.9",
+      "version": "1.4.10",
       "author": "PrismPlus",
       "type": "manga",
       "icon": "",
@@ -169,13 +169,13 @@
       "nsfw": "false",
       "latestLabel": "nuevos-capitulos",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/manhwaweb.js",
-      "sha256": "1715ef54d9811548dd0bf10bcb91fcd04824c8e274a5ee36e71ca9f197fc5c20",
-      "signature": "4DczcJywQnzwAAhSafb/RpyiFq2Qkob5thY4N6S5ISSmnbElHWcIivpP2qXDkxhaWGaqyWSDs49zqWlYpFDsBQ=="
+      "sha256": "a233e06f2f67c6b5b7cc9eb09aed6bf763b06346b7e571b507fbe6c0f92536ee",
+      "signature": "ja6bbsnLx3UM2aBV1aW+OPNpgFhTSCv1iDdurDbU+t+0dYFRDyG0VPknzUKcbva/7EN4WkQGm7QSRBm/ek+8BA=="
     },
     {
       "name": "Olympus",
       "package": "io.prismhub.olympus",
-      "version": "1.2.20",
+      "version": "1.2.21",
       "author": "PrismPlus",
       "type": "manga",
       "icon": "",
@@ -185,8 +185,8 @@
       "license": "MIT",
       "latestLabel": "nuevos-lanzamientos",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/olympus.js",
-      "sha256": "26b9ed0570c0551d5cb62cac4c4493421835df3130c73c5a7355e40ace7b5250",
-      "signature": "zy3BaPpKFVZty2f9xXzCIE/wFcw4Y8BRXJu2M6s3ElHJdNjm/3gzVDr9zMsid/UEidFIZTgLcE+GxcksteBSCg=="
+      "sha256": "313dada9775270272076674749f53140eb8bdbefde8d1b8f8ef757a220f9954c",
+      "signature": "ywF0z337a8/MLslLJ3yhBYfoNjc9mbLmiQWBR9qZb6jFfsD2ZnQ+g78lH55BGFhZmXJfyyaaX2+9R6Yf6EDTDA=="
     },
     {
       "name": "Pornhub",
@@ -209,7 +209,7 @@
     {
       "name": "ShadeManga",
       "package": "io.prismhub.shademanga",
-      "version": "1.4.16",
+      "version": "1.4.17",
       "author": "PrismPlus",
       "type": "mixed",
       "contentKind": "anime",
@@ -221,8 +221,8 @@
       "nsfw": "false",
       "latestLabel": "novedades",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/shademanga.js",
-      "sha256": "7cbd387d3102e82469b8caaca5b7ca3c886e0c869f998307ca4fe01ac92ce6af",
-      "signature": "5QtXIfEHnIXAQu66eBYYdNo/FjY3GoUIeM8+qu5RD0lC/lRnyGjxtl5WqJ9geY+iRnHo1wulPzuaR71uteORBA=="
+      "sha256": "ab79deadd98c43d18315861c8a93c060616210fbe7b3796d582dca3d16a09fb9",
+      "signature": "+8sPHNYhbNOwfAXdLyO8CjIq91ubCYl4fGZKmoEJDlkmmYLRxD6yQKYz/buCAgG1Y7WO1aSth35efeIDVbLvCQ=="
     },
     {
       "name": "TuDeporte",
@@ -242,7 +242,7 @@
     {
       "name": "TuMangaOnline",
       "package": "io.prismhub.tumangaonline",
-      "version": "1.1.8",
+      "version": "1.1.9",
       "author": "PrismPlus",
       "type": "manga",
       "icon": "",
@@ -252,8 +252,8 @@
       "license": "MIT",
       "latestLabel": "lo-mas-leido",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/tumangaonline.js",
-      "sha256": "fb0cea751efb59a8fce0e1aae65993f31c6dd307718c71041c191dffb41122f4",
-      "signature": "oiM6jYiSdeDFMiMyVF9ColZ+MrfjNsvHXkbciVBy7hZFuuqoDw6YSGX10rFzct1X8vgRG0tpNLQjiXxUaXewAw=="
+      "sha256": "5030c7e7f0be9927322bee08ec7e7600e67f076a1877346cf3e56a66bccb73bb",
+      "signature": "4AgooDmddX5qduVA7wu6uyCGd3Cqy4vCbCNm8xDGXLWp0CWyC7eqV3QlyBAXUbfcnK4QO8RmsuMi+T/2MnZmDg=="
     },
     {
       "name": "XVideos",
@@ -276,7 +276,7 @@
     {
       "name": "Marmota Comics",
       "package": "io.prismhub.marmota",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "author": "PrismPlus",
       "type": "manga",
       "contentKind": "comic",
@@ -287,13 +287,13 @@
       "license": "MIT",
       "latestLabel": "ultimas-actualizaciones",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/marmota.js",
-      "sha256": "6f5c132557708ef68869d328316b97765288fc14d3db13cad8763d95b6ae6891",
-      "signature": "NvxEL2v2RPIiwZymCA1/al3aYKyUHFn2pZebnyyWIdKZNDHsAwypVVTd+tmVvkLEBlnZ4psLopXkLYzZcdYuCQ=="
+      "sha256": "4a6b03aedc1f55513c3c75c76d114f7f996ce7498814c6e654b0e9b0e8730272",
+      "signature": "6wSVzwrPd6HbZeMshEWl6UbtJmXjVYqRQYrggRKRnzqn7BEPyqHNx8VUG3xbWA79vJ0JzvM08Ba1DYLW54SmAQ=="
     },
     {
       "name": "InkaPelis",
       "package": "io.prismhub.inkapelis",
-      "version": "1.0.10",
+      "version": "1.0.11",
       "author": "PrismHub",
       "type": "bangumi",
       "contentKind": "accion-real",
@@ -304,13 +304,13 @@
       "license": "MIT",
       "latestLabel": "lo-mas-reciente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/inkapelis.js",
-      "sha256": "ab54841538a6c687d817b354ac79e5bf3b486a16c2099c946b08b4de47297189",
-      "signature": "Fmy6+/TT+seI7lim3GZLhwuMyd5VsD5RdAB0H38WNaM2nq22piJyF3tkSqjepumLc99E8BNroBdThd/ZFydjCA=="
+      "sha256": "6514cbdf6f363cb11ece45c925fbb93c695ea38f600e6c0c03c7c4690ee462df",
+      "signature": "H5yzxkVCzflvKt4dAyo/pXwEG3OrxfYT0ikVX/c1qlDrr2+aAj9MRdK8AGINdSlIa98kD3iKXAd0RmEN5kjcBA=="
     },
     {
       "name": "MANGA Plus",
       "package": "io.prismhub.mangaplus",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "author": "PrismPlus",
       "type": "manga",
       "icon": "",
@@ -320,13 +320,13 @@
       "license": "MIT",
       "latestLabel": "ultimas-actualizaciones",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/mangaplus.js",
-      "sha256": "1ec3e854d56700454dd1eda509ac74d12cecd27f9d6165fa1ff63cb4bf7749eb",
-      "signature": "1UFBFitCmlz2saVDF7QJyaHp3FypioMPM4R+7A2oTMqOR5r8e13ikrW3biQEBo4LmjANEXe7Ysuhc7KzyNpRBw=="
+      "sha256": "87dc73e8dfdcbeb76a0bc56a339a66f130faa95bef800d429c7548ff8fc5f0f6",
+      "signature": "eyXB5Vs2QIXLgm60hOfQytGagpmjvDRzI79lX9QdOJqjBepEsrSnKFtIVM51y61SUosoajEAbOJFiWobX6bDCw=="
     },
     {
       "name": "LatAnime",
       "package": "io.prismhub.latanime",
-      "version": "1.1.11",
+      "version": "1.1.12",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -337,13 +337,13 @@
       "license": "MIT",
       "latestLabel": "anadidos-recientemente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/latanime.js",
-      "sha256": "c89fd451d05ca854acbb6c06fae4aa6cc28efc28c8bbc06bc49e8d7a6037e525",
-      "signature": "QbKDUhBu7hGTLuhGYGiyAa/sAcNMEASrW/8W5a+NvywHrbtBMaUP6M87NhTQDgS+F7AZMCEq+xRmixX0ikKOBg=="
+      "sha256": "78e863458e11a9d0bb3f9ffe5c23610fe144e0da4ec084f297c8bf84aeefa4e5",
+      "signature": "Lfve9zV9mPTe025qLaTZifqJ3SPJ38FI+w9TCU5DX9UiNi7HlPe9PWndw+iwbn78EPo6TvSjFTCODEyyO/R/Bg=="
     },
     {
       "name": "MonosChinos",
       "package": "io.prismhub.monoschinos",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -354,8 +354,8 @@
       "license": "MIT",
       "latestLabel": "ultimos-episodios",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/monoschinos.js",
-      "sha256": "3e92c31dbcfa9db85cafc6bbae72cc8eb1a8d4cc54a663d9c318bce42c82bc31",
-      "signature": "MAeAVtqzODU18nkTW1kONpkRfi0P/+AY/4hmHbBhFJK0BOKCoCb12dKwuM+EkQ8mWOUp8bIPvzxfLNpTS5siDA=="
+      "sha256": "b2a69cf9283838b983d454e55c732e24d068900bd08fae3be9759f9e71b0a660",
+      "signature": "hgIlDQEvTBCfEFGJun0lbN0RfAJ+syyRKnaTQB4VccwTXm/pbQnlJAfZPSxeHDgwH/UR6Ltdav322v4n/NvdDw=="
     },
     {
       "name": "FreePornVideos",

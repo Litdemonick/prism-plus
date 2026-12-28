@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LatAnime
-// @version      1.1.11
+// @version      1.1.12
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -652,6 +652,16 @@ async function resolverServidor(url, referer) {
   return buscarDireccion(html, host ? { Referer: `https://${host}/` } : void 0);
 }
 
+// sdk/varios.ts
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+
 // extensions/latanime/index.ts
 var BASE = "https://latanime.org";
 async function _get(url) {
@@ -787,11 +797,11 @@ async function latest(page) {
 }
 var _SIN_FILTRO = "false";
 function _valorFiltro(filter, clave) {
-  var _a;
-  const v = (_a = filter == null ? void 0 : filter[clave]) == null ? void 0 : _a[0];
+  const v = elegidos(filter, clave, _SIN_FILTRO)[0];
   return v && v.length > 0 ? v : _SIN_FILTRO;
 }
 async function search(keyword, page, filter) {
+  var _a;
   const kw = keyword.trim();
   if (kw) {
     const html2 = await _get(
@@ -799,12 +809,18 @@ async function search(keyword, page, filter) {
     );
     return _parseCatalog(html2);
   }
+  const varios = (clave) => elegidos(filter, clave, _SIN_FILTRO).map(
+    (v) => `${clave}[]=${encodeURIComponent(v)}`
+  );
   const partes = [
-    `fecha=${encodeURIComponent(_valorFiltro(filter, "fecha"))}`,
-    `genero=${encodeURIComponent(_valorFiltro(filter, "genero"))}`,
-    `letra=${encodeURIComponent(_valorFiltro(filter, "letra"))}`,
-    `categoria=${encodeURIComponent(_valorFiltro(filter, "categoria"))}`
+    ...varios("genero"),
+    ...varios("categoria"),
+    ...varios("fecha"),
+    ...varios("estado"),
+    `letra=${encodeURIComponent(_valorFiltro(filter, "letra"))}`
   ];
+  const orden = (_a = filter == null ? void 0 : filter["orden"]) == null ? void 0 : _a[0];
+  if (orden) partes.push(`orden=${encodeURIComponent(orden)}`);
   if (page > 1) partes.push(`p=${page}`);
   const html = await _get(`${BASE}/animes?${partes.join("&")}`);
   return _parseCatalog(html);
@@ -890,17 +906,32 @@ var _CATEGORIA_OPTIONS = {
   "Cartoon": "Cartoon",
   "catalan": "Catal\xE1n"
 };
+var _ESTADO_OPTIONS = {
+  [_SIN_FILTRO]: "Todos",
+  "1": "En emisi\xF3n",
+  "2": "Finalizado"
+};
+var _ORDEN_OPTIONS = {
+  "": "El del sitio",
+  nuevos: "M\xE1s nuevos",
+  antiguos: "M\xE1s antiguos",
+  nombre: "A - Z",
+  "nombre-desc": "Z - A"
+};
 async function createFilter() {
   return {
-    genero: { title: "G\xE9nero", options: _GENERO_OPTIONS, default: _SIN_FILTRO, min: 1, max: 1 },
+    genero: { title: "G\xE9nero", options: _GENERO_OPTIONS, default: _SIN_FILTRO, min: 1, max: 5, combina: "todos" },
     categoria: {
       title: "Categor\xEDa",
       options: _CATEGORIA_OPTIONS,
       default: _SIN_FILTRO,
       min: 1,
-      max: 1
+      max: 5,
+      combina: "cualquiera"
     },
-    fecha: { title: "A\xF1o", options: _ANIO_OPTIONS, default: _SIN_FILTRO, min: 1, max: 1 },
+    estado: { title: "Estado", options: _ESTADO_OPTIONS, default: _SIN_FILTRO, min: 1, max: 1 },
+    orden: { title: "Orden", options: _ORDEN_OPTIONS, default: "", min: 1, max: 1 },
+    fecha: { title: "A\xF1o", options: _ANIO_OPTIONS, default: _SIN_FILTRO, min: 1, max: 5, combina: "cualquiera" },
     letra: { title: "Letra", options: _LETRA_OPTIONS, default: _SIN_FILTRO, min: 1, max: 1 }
   };
 }

@@ -1,4 +1,5 @@
 import type { PrismDetail, PrismEpisode, PrismItem, PrismMangaWatch } from '../../sdk/types';
+import { elegidos } from '../../sdk/varios';
 
 declare function sendMessage(channel: string, data: string): Promise<string>;
 
@@ -143,6 +144,7 @@ export async function createFilter(): Promise<Record<string, unknown>> {
       default: '',
       min: 0,
       max: Object.keys(EDITORIALES).length,
+      combina: 'cualquiera',
     },
     estado: {
       title: 'Estado',
@@ -155,7 +157,8 @@ export async function createFilter(): Promise<Record<string, unknown>> {
       },
       default: '',
       min: 1,
-      max: 1,
+      max: 4,
+      combina: 'cualquiera',
     },
   };
 }
@@ -165,8 +168,7 @@ function _consulta(page: number, texto: string, filter?: Record<string, string[]
   for (const g of filter?.['editorial'] ?? []) {
     if (g) partes.push(`genre%5B%5D=${encodeURIComponent(g)}`);
   }
-  const estado = filter?.['estado']?.[0];
-  if (estado) partes.push(`status%5B%5D=${encodeURIComponent(estado)}`);
+  for (const estado of elegidos(filter, 'estado')) partes.push(`status%5B%5D=${encodeURIComponent(estado)}`);
   // Con texto, el sitio ordena por parecido si no se le pide otra cosa: es lo
   // que conviene al buscar. Sin texto, por los últimos números.
   const orden = filter?.['orden']?.[0] || (texto ? '' : 'latest');

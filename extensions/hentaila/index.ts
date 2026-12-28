@@ -247,7 +247,7 @@ export async function createFilter(): Promise<Record<string, unknown>> {
     // con coma (`genre=milfs,anal`) el sitio la IGNORA y devuelve el catálogo
     // entero, así que hay que mandarlos repetidos — es lo que hace _buildQuery
     // con un array.
-    genero: { title: 'Género', options: _GENRE_OPTIONS, default: '', min: 1, max: 6 },
+    genero: { title: 'Género', options: _GENRE_OPTIONS, default: '', min: 1, max: 6, combina: 'cualquiera' },
     censura: {
       title: 'Censura',
       options: _CENSORSHIP_OPTIONS,

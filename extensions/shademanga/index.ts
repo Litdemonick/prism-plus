@@ -9,6 +9,9 @@ import type {
   PrismEpisode,
   ContentStatus,
 } from '../../sdk/types';
+import { elegidos } from '../../sdk/varios';
+import { porPaginas } from '../../sdk/por_paginas';
+import { conTodos, type Fuente } from './varios_generos';
 
 declare function sendMessage(channel: string, data: string): Promise<string>;
 
@@ -733,7 +736,8 @@ export async function createFilter(
       options: generoOptions,
       default: '',
       min: 1,
-      max: 1,
+      max: 5,
+      combina: 'todos',
     },
     adultos: {
       title: 'Adultos',
@@ -769,6 +773,48 @@ async function _animePorFamilia(genero: string, page: number): Promise<PrismItem
   return _porFamilia(nombres, (n) => _animeByGenero(n, page));
 }
 
+// Pedidos de a 100: el sitio los acepta y son cinco veces menos consultas.
+const _MANGA_POR_TRAMO = 100;
+
+function _fuenteDeManga(privado: boolean): Fuente {
+  return {
+    nombre: privado ? 'manga-privado' : 'manga',
+    // En +18 los géneros son los medidos del endpoint, sin variantes.
+    nombresDe: async (g) => (privado ? [g] : variantesDe(g, await _fetchMangaGenres(), false)),
+    tramo: async (nombres, n) => {
+      const json = await _get(
+        `${BASE}/api/series-locales?genero=${encodeURIComponent(nombres.join(','))}` +
+          `&page=${n}&pageSize=${_MANGA_POR_TRAMO}&includeAdult=${privado}`,
+      );
+      const items: _MangaListItem[] = Array.isArray(json) ? json : (json?.items ?? []);
+      return {
+        obras: items.filter((m) => privado || !m.esMayorDeEdad).map(_mangaItemToPrismItem),
+        total: Number(json?.total ?? items.length),
+        ultimo: items.length === 0 || n >= Number(json?.totalPages ?? n),
+      };
+    },
+  };
+}
+
+const _fuenteDeAnime: Fuente = {
+  nombre: 'anime',
+  nombresDe: async (g) => variantesDe(g, await _fetchAnimeGenres(), true),
+  tramo: async (nombres, n) => {
+    const partes = await Promise.all(
+      nombres.map((g) => _get(`${BASE}/api/anime?genero=${encodeURIComponent(g)}&page=${n}`)),
+    );
+    const listas = partes.map((j) => (j && typeof j !== 'string' ? j : {}));
+    const items: _AnimeListItem[] = [].concat(...listas.map((j) => j.items ?? []));
+    return {
+      obras: items.filter((a) => !a.esMayorDeEdad).map(_animeItemToPrismItem),
+      total: listas.reduce((s, j) => s + Number(j.total ?? 0), 0),
+      ultimo: items.length === 0,
+    };
+  },
+};
+
+const _PRIVADAS_POR_PAGINA = 60;
+
 export async function search(
   keyword: string,
   page: number,
@@ -776,7 +822,8 @@ export async function search(
 ): Promise<PrismItem[]> {
   const tipo = filter?.['tipo']?.[0];
   const orden = filter?.['orden']?.[0] ?? 'populares';
-  const genero = filter?.['genero']?.[0];
+  const generos = elegidos(filter, 'genero');
+  const genero = generos[0];
   const includeAdult = filter?.['adultos']?.[0] === 'si';
   const kw = keyword.trim();
 
@@ -788,6 +835,17 @@ export async function search(
     if (tipo === 'manga') return _searchManga(kw, false);
     if (tipo === 'anime') return _searchAnime(kw);
     const [manga, anime] = await Promise.all([_searchManga(kw, false), _searchAnime(kw)]);
+    return _interleave(manga, anime);
+  }
+
+  if (generos.length > 1) {
+    if (includeAdult) return tipo === 'anime' ? [] : conTodos(_fuenteDeManga(true), generos, page);
+    if (tipo === 'manga') return conTodos(_fuenteDeManga(false), generos, page);
+    if (tipo === 'anime') return conTodos(_fuenteDeAnime, generos, page);
+    const [manga, anime] = await Promise.all([
+      conTodos(_fuenteDeManga(false), generos, page),
+      conTodos(_fuenteDeAnime, generos, page),
+    ]);
     return _interleave(manga, anime);
   }
 
@@ -804,10 +862,13 @@ export async function search(
   }
 
   if (includeAdult) {
-    if (tipo === 'manga') return _latestMangaAdult(page);
-    if (tipo === 'anime') return _latestAnimeAdult(page);
-    const [manga, anime] = await Promise.all([_latestMangaAdult(page), _latestAnimeAdult(page)]);
-    return _interleave(manga, anime);
+    // El sitio entrega más de mil juntas: van de a páginas (ver por_paginas).
+    return porPaginas(`privado-${tipo ?? ''}`, page, _PRIVADAS_POR_PAGINA, async (n) => {
+      if (tipo === 'manga') return _latestMangaAdult(n);
+      if (tipo === 'anime') return _latestAnimeAdult(n);
+      const [manga, anime] = await Promise.all([_latestMangaAdult(n), _latestAnimeAdult(n)]);
+      return _interleave(manga, anime);
+    });
   }
 
   const mangaFetch = orden === 'novedades' ? _mangaNovedades(page, false) : _latestManga(page);

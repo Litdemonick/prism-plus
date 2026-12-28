@@ -3,6 +3,7 @@ import { decodeEntities, stripTags } from '../../sdk/html';
 import { b64decode } from '../../sdk/embeds';
 import { borrados, fichaDe, motivoSinVideo, resolverServidor } from './servidores';
 import type { PrismDetail, PrismItem, PrismWatch, PrismStream, PrismEpisode } from '../../sdk/types';
+import { elegidos } from '../../sdk/varios';
 
 declare function sendMessage(channel: string, data: string): Promise<string>;
 
@@ -229,7 +230,7 @@ export async function latest(page: number): Promise<PrismItem[]> {
 const _SIN_FILTRO = 'false';
 
 function _valorFiltro(filter: Record<string, string[]> | undefined, clave: string): string {
-  const v = filter?.[clave]?.[0];
+  const v = elegidos(filter, clave, _SIN_FILTRO)[0];
   return v && v.length > 0 ? v : _SIN_FILTRO;
 }
 
@@ -248,12 +249,21 @@ export async function search(
     );
     return _parseCatalog(html);
   }
+  // El directorio acepta varios valores juntos (`genero[]`, formulario nuevo
+  // medido el 2026-12-28): los géneros los cruza, categorías y años los suma.
+  const varios = (clave: string): string[] =>
+    elegidos(filter, clave, _SIN_FILTRO).map(
+      (v) => `${clave}[]=${encodeURIComponent(v)}`,
+    );
   const partes = [
-    `fecha=${encodeURIComponent(_valorFiltro(filter, 'fecha'))}`,
-    `genero=${encodeURIComponent(_valorFiltro(filter, 'genero'))}`,
+    ...varios('genero'),
+    ...varios('categoria'),
+    ...varios('fecha'),
+    ...varios('estado'),
     `letra=${encodeURIComponent(_valorFiltro(filter, 'letra'))}`,
-    `categoria=${encodeURIComponent(_valorFiltro(filter, 'categoria'))}`,
   ];
+  const orden = filter?.['orden']?.[0];
+  if (orden) partes.push(`orden=${encodeURIComponent(orden)}`);
   if (page > 1) partes.push(`p=${page}`);
   const html = await _get(`${BASE}/animes?${partes.join('&')}`);
   return _parseCatalog(html);
@@ -349,17 +359,35 @@ const _CATEGORIA_OPTIONS: Record<string, string> = {
   'catalan': 'Catalán',
 };
 
+// «Próximamente» también está en el sitio, pero no trae ninguna obra.
+const _ESTADO_OPTIONS: Record<string, string> = {
+  [_SIN_FILTRO]: 'Todos',
+  '1': 'En emisión',
+  '2': 'Finalizado',
+};
+
+const _ORDEN_OPTIONS: Record<string, string> = {
+  '': 'El del sitio',
+  nuevos: 'Más nuevos',
+  antiguos: 'Más antiguos',
+  nombre: 'A - Z',
+  'nombre-desc': 'Z - A',
+};
+
 export async function createFilter(): Promise<Record<string, unknown>> {
   return {
-    genero: { title: 'Género', options: _GENERO_OPTIONS, default: _SIN_FILTRO, min: 1, max: 1 },
+    genero: { title: 'Género', options: _GENERO_OPTIONS, default: _SIN_FILTRO, min: 1, max: 5, combina: 'todos' },
     categoria: {
       title: 'Categoría',
       options: _CATEGORIA_OPTIONS,
       default: _SIN_FILTRO,
       min: 1,
-      max: 1,
+      max: 5,
+      combina: 'cualquiera',
     },
-    fecha: { title: 'Año', options: _ANIO_OPTIONS, default: _SIN_FILTRO, min: 1, max: 1 },
+    estado: { title: 'Estado', options: _ESTADO_OPTIONS, default: _SIN_FILTRO, min: 1, max: 1 },
+    orden: { title: 'Orden', options: _ORDEN_OPTIONS, default: '', min: 1, max: 1 },
+    fecha: { title: 'Año', options: _ANIO_OPTIONS, default: _SIN_FILTRO, min: 1, max: 5, combina: 'cualquiera' },
     letra: { title: 'Letra', options: _LETRA_OPTIONS, default: _SIN_FILTRO, min: 1, max: 1 },
   };
 }

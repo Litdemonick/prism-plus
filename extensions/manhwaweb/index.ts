@@ -1,4 +1,5 @@
 import type { PrismItem, PrismDetail, PrismMangaWatch } from '../../sdk/types';
+import { cualquiera, conUno, elegidos, TOPE_DE_PEDIDOS } from '../../sdk/varios';
 
 declare function sendMessage(channel: string, data: string): Promise<string>;
 
@@ -54,7 +55,7 @@ const GENRES: Record<string, string> = {
 function _libraryQuery(page: number, buscar: string, filter?: Record<string, string[]>): string {
   const f = filter ?? {};
   const estado = f['estado']?.[0] ?? '';
-  const tipo = f['tipo']?.[0] ?? '';
+  const tipo = elegidos(f, 'tipo')[0] ?? '';
   // Default 'no' (no '') a propósito: latest() llama acá SIN filter
   // (f={}), y sin este default explícito el query mandaba erotico=
   // (vacío) al backend — que server-side se comporta como "sin filtro",
@@ -116,6 +117,15 @@ export async function search(
   page: number,
   filter?: Record<string, string[]>,
 ): Promise<PrismItem[]> {
+  // El sitio acepta un tipo por pedido: con dos separados no devuelve nada
+  // (medido 2026-12-28). Se pide cada uno y se juntan.
+  const tipos = elegidos(filter, 'tipo');
+  if (tipos.length > 1) {
+    const otros = `${keyword}|${JSON.stringify({ ...filter, tipo: [] })}`;
+    return cualquiera(otros, page, tipos.slice(0, TOPE_DE_PEDIDOS), (t) =>
+      search(keyword, page, conUno(filter, 'tipo', t)),
+    );
+  }
   const d = await _get<Record<string, unknown>>(`/manhwa/library?${_libraryQuery(page - 1, keyword, filter)}`);
   return ((d['data'] as Record<string, unknown>[]) || []).map(_item);
 }
@@ -135,7 +145,8 @@ export async function createFilter(): Promise<Record<string, unknown>> {
       },
       default: '',
       min: 1,
-      max: 1,
+      max: TOPE_DE_PEDIDOS,
+      combina: 'cualquiera',
     },
     demografia: {
       title: 'Demografía',
@@ -209,6 +220,7 @@ export async function createFilter(): Promise<Record<string, unknown>> {
       default: '',
       min: 0,
       max: Object.keys(GENRES).length,
+      combina: 'todos',
     },
   };
 }

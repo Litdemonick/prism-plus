@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Ikigai Mangas
-// @version      1.2.7
+// @version      1.2.8
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -11,6 +11,16 @@
 // @webSite      https://visualikigai.cmpunjabrashancard.pk
 // @description  Manga, cómics y novelas en español, con filtros por tipo y género y seis formas de ordenar: por actualización, vistas, valoración y más.
 // ==/PrismHubExtension==
+// sdk/varios.ts
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+
 // extensions/ikigai/index.ts
 var DOMINIOS = [
   "https://visualikigai.cmpunjabrashancard.pk",
@@ -95,8 +105,7 @@ function _consulta(page, filter, extra) {
   for (const tipo of (_a = filter == null ? void 0 : filter["tipo"]) != null ? _a : []) {
     if (tipo) partes.push(`tipos[]=${encodeURIComponent(tipo)}`);
   }
-  const genero = uno("genero");
-  if (genero) partes.push(`generos[]=${encodeURIComponent(genero)}`);
+  for (const g of elegidos(filter, "genero")) partes.push(`generos[]=${encodeURIComponent(g)}`);
   const ordenar = (_b = extra == null ? void 0 : extra["ordenar"]) != null ? _b : uno("ordenar");
   if (ordenar) partes.push(`ordenar=${encodeURIComponent(ordenar)}`);
   const direccion = (_c = extra == null ? void 0 : extra["direccion"]) != null ? _c : uno("direccion");
@@ -296,9 +305,10 @@ async function createFilter() {
       options: { "": "Todos", manga: "Manga", novel: "Novela", comic: "C\xF3mic" },
       default: "",
       min: 1,
-      max: 3
+      max: 3,
+      combina: "cualquiera"
     },
-    genero: { title: "G\xE9nero", options: GENEROS, default: "", min: 1, max: 1 },
+    genero: { title: "G\xE9nero", options: GENEROS, default: "", min: 1, max: 6, combina: "todos" },
     ordenar: {
       title: "Ordenar por",
       options: {

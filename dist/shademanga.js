@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ShadeManga
-// @version      1.4.16
+// @version      1.4.17
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -408,6 +408,94 @@ async function resolverServidor(url, referer) {
   if (!html) return null;
   const host = hostDe(url);
   return buscarDireccion(html, host ? { Referer: `https://${host}/` } : void 0);
+}
+
+// sdk/varios.ts
+function elegidos(filter, clave, sinElegir = "") {
+  var _a;
+  const salida = [];
+  for (const v of (_a = filter == null ? void 0 : filter[clave]) != null ? _a : []) {
+    if (v && v !== sinElegir && salida.indexOf(v) < 0) salida.push(v);
+  }
+  return salida;
+}
+
+// sdk/por_paginas.ts
+var _reservas = /* @__PURE__ */ new Map();
+var _CONSULTAS_GUARDADAS = 4;
+var _TRAMOS_POR_PEDIDO = 6;
+async function porPaginas(consulta, page, porPagina, tramo) {
+  const n = page < 1 ? 1 : page;
+  let r = _reservas.get(consulta);
+  if (n === 1 || !r) {
+    r = { obras: [], vistas: /* @__PURE__ */ new Set(), sigue: 1, termino: false };
+    _reservas.delete(consulta);
+    _reservas.set(consulta, r);
+    while (_reservas.size > _CONSULTAS_GUARDADAS) {
+      _reservas.delete(_reservas.keys().next().value);
+    }
+  }
+  const hasta = n * porPagina;
+  for (let i = 0; !r.termino && r.obras.length < hasta && i < _TRAMOS_POR_PEDIDO; i++) {
+    const nuevas = await tramo(r.sigue);
+    r.sigue++;
+    if (nuevas.length === 0) r.termino = true;
+    for (const o of nuevas) {
+      if (r.vistas.has(o.url)) continue;
+      r.vistas.add(o.url);
+      r.obras.push(o);
+    }
+  }
+  return r.obras.slice(hasta - porPagina, hasta);
+}
+
+// extensions/shademanga/varios_generos.ts
+var OBRAS_POR_PAGINA = 18;
+var TRAMOS_POR_PAGINA = 9;
+var A_LA_VEZ = 3;
+var _totales = {};
+var _marcas = /* @__PURE__ */ new Map();
+async function conTodos(fuente, generos, page) {
+  var _a;
+  const nombres = await Promise.all(generos.map((g) => fuente.nombresDe(g)));
+  if (nombres.some((n) => n.length === 0)) return [];
+  const totales = await Promise.all(
+    nombres.map(async (n) => {
+      const k = `${fuente.nombre}|${n.join(",")}`;
+      if (_totales[k] === void 0) _totales[k] = (await fuente.tramo(n, 1)).total;
+      return _totales[k];
+    })
+  );
+  const menor = totales.indexOf(Math.min(...totales));
+  const otros = nombres.filter((_, i) => i !== menor);
+  const clave = `${fuente.nombre}|${generos.join(",")}`;
+  let marca = _marcas.get(clave);
+  if (page <= 1 || !marca) {
+    marca = { sigue: page <= 1 ? 1 : (page - 1) * TRAMOS_POR_PAGINA + 1, vistas: /* @__PURE__ */ new Set() };
+    _marcas.delete(clave);
+    _marcas.set(clave, marca);
+    while (_marcas.size > 6) _marcas.delete(_marcas.keys().next().value);
+  }
+  const salida = [];
+  for (let mirados = 0; marca.sigue > 0; mirados += A_LA_VEZ) {
+    if (salida.length >= OBRAS_POR_PAGINA) break;
+    if (mirados >= TRAMOS_POR_PAGINA * (salida.length ? 1 : 2)) break;
+    const desde = marca.sigue;
+    const tramos = await Promise.all(
+      Array.from({ length: A_LA_VEZ }, (_, i) => fuente.tramo(nombres[menor], desde + i))
+    );
+    marca.sigue = tramos.some((t) => t.ultimo) ? 0 : desde + A_LA_VEZ;
+    for (const t of tramos) {
+      for (const o of t.obras) {
+        if (marca.vistas.has(o.url)) continue;
+        const suyos = (_a = o.tags) != null ? _a : [];
+        if (!otros.every((formas) => formas.some((f) => suyos.indexOf(f) >= 0))) continue;
+        marca.vistas.add(o.url);
+        salida.push(o);
+      }
+    }
+  }
+  return salida;
 }
 
 // extensions/shademanga/index.ts
@@ -843,7 +931,8 @@ async function createFilter(filter) {
       options: generoOptions,
       default: "",
       min: 1,
-      max: 1
+      max: 5,
+      combina: "todos"
     },
     adultos: {
       title: "Adultos",
@@ -868,18 +957,72 @@ async function _animePorFamilia(genero, page) {
   const nombres = variantesDe(genero, await _fetchAnimeGenres(), true);
   return _porFamilia(nombres, (n) => _animeByGenero(n, page));
 }
+var _MANGA_POR_TRAMO = 100;
+function _fuenteDeManga(privado) {
+  return {
+    nombre: privado ? "manga-privado" : "manga",
+    // En +18 los géneros son los medidos del endpoint, sin variantes.
+    nombresDe: async (g) => privado ? [g] : variantesDe(g, await _fetchMangaGenres(), false),
+    tramo: async (nombres, n) => {
+      var _a, _b, _c;
+      const json = await _get(
+        `${BASE}/api/series-locales?genero=${encodeURIComponent(nombres.join(","))}&page=${n}&pageSize=${_MANGA_POR_TRAMO}&includeAdult=${privado}`
+      );
+      const items = Array.isArray(json) ? json : (_a = json == null ? void 0 : json.items) != null ? _a : [];
+      return {
+        obras: items.filter((m) => privado || !m.esMayorDeEdad).map(_mangaItemToPrismItem),
+        total: Number((_b = json == null ? void 0 : json.total) != null ? _b : items.length),
+        ultimo: items.length === 0 || n >= Number((_c = json == null ? void 0 : json.totalPages) != null ? _c : n)
+      };
+    }
+  };
+}
+var _fuenteDeAnime = {
+  nombre: "anime",
+  nombresDe: async (g) => variantesDe(g, await _fetchAnimeGenres(), true),
+  tramo: async (nombres, n) => {
+    const partes = await Promise.all(
+      nombres.map((g) => _get(`${BASE}/api/anime?genero=${encodeURIComponent(g)}&page=${n}`))
+    );
+    const listas = partes.map((j) => j && typeof j !== "string" ? j : {});
+    const items = [].concat(...listas.map((j) => {
+      var _a;
+      return (_a = j.items) != null ? _a : [];
+    }));
+    return {
+      obras: items.filter((a) => !a.esMayorDeEdad).map(_animeItemToPrismItem),
+      total: listas.reduce((s, j) => {
+        var _a;
+        return s + Number((_a = j.total) != null ? _a : 0);
+      }, 0),
+      ultimo: items.length === 0
+    };
+  }
+};
+var _PRIVADAS_POR_PAGINA = 60;
 async function search(keyword, page, filter) {
-  var _a, _b, _c, _d, _e;
+  var _a, _b, _c, _d;
   const tipo = (_a = filter == null ? void 0 : filter["tipo"]) == null ? void 0 : _a[0];
   const orden = (_c = (_b = filter == null ? void 0 : filter["orden"]) == null ? void 0 : _b[0]) != null ? _c : "populares";
-  const genero = (_d = filter == null ? void 0 : filter["genero"]) == null ? void 0 : _d[0];
-  const includeAdult = ((_e = filter == null ? void 0 : filter["adultos"]) == null ? void 0 : _e[0]) === "si";
+  const generos = elegidos(filter, "genero");
+  const genero = generos[0];
+  const includeAdult = ((_d = filter == null ? void 0 : filter["adultos"]) == null ? void 0 : _d[0]) === "si";
   const kw = keyword.trim();
   if (kw) {
     if (includeAdult) return _searchManga(kw, true);
     if (tipo === "manga") return _searchManga(kw, false);
     if (tipo === "anime") return _searchAnime(kw);
     const [manga2, anime2] = await Promise.all([_searchManga(kw, false), _searchAnime(kw)]);
+    return _interleave(manga2, anime2);
+  }
+  if (generos.length > 1) {
+    if (includeAdult) return tipo === "anime" ? [] : conTodos(_fuenteDeManga(true), generos, page);
+    if (tipo === "manga") return conTodos(_fuenteDeManga(false), generos, page);
+    if (tipo === "anime") return conTodos(_fuenteDeAnime, generos, page);
+    const [manga2, anime2] = await Promise.all([
+      conTodos(_fuenteDeManga(false), generos, page),
+      conTodos(_fuenteDeAnime, generos, page)
+    ]);
     return _interleave(manga2, anime2);
   }
   if (genero) {
@@ -893,10 +1036,12 @@ async function search(keyword, page, filter) {
     return _interleave(manga2, anime2);
   }
   if (includeAdult) {
-    if (tipo === "manga") return _latestMangaAdult(page);
-    if (tipo === "anime") return _latestAnimeAdult(page);
-    const [manga2, anime2] = await Promise.all([_latestMangaAdult(page), _latestAnimeAdult(page)]);
-    return _interleave(manga2, anime2);
+    return porPaginas(`privado-${tipo != null ? tipo : ""}`, page, _PRIVADAS_POR_PAGINA, async (n) => {
+      if (tipo === "manga") return _latestMangaAdult(n);
+      if (tipo === "anime") return _latestAnimeAdult(n);
+      const [manga2, anime2] = await Promise.all([_latestMangaAdult(n), _latestAnimeAdult(n)]);
+      return _interleave(manga2, anime2);
+    });
   }
   const mangaFetch = orden === "novedades" ? _mangaNovedades(page, false) : _latestManga(page);
   if (tipo === "manga") return mangaFetch;

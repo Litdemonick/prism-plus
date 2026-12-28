@@ -8,6 +8,7 @@ import {
   CABECERAS, catalogo, etiquetas, ficha, idiomaDeLaInterfaz, ranking,
   recientes, visor, WEB, type Ficha, type Grupo, type Obra,
 } from './api';
+import { elegidos } from '../../sdk/varios';
 
 // ─── MANGA Plus (Shueisha) ──────────────────────────────────────────────────
 //
@@ -185,10 +186,10 @@ export async function search(
   // «Todos», cada obra una vez, en el idioma de la app si lo tiene.
   const idioma = idiomaDe(filter);
   const preferido = await idiomaPreferido();
-  const estado = filter?.['estado']?.[0] ?? '';
-  const genero = filter?.['genero']?.[0] ?? '';
+  const estados = elegidos(filter, 'estado').filter((e) => ESTADOS[e]);
+  const generos = elegidos(filter, 'genero');
   const orden = filter?.['orden']?.[0] || 'popular';
-  const tipos = estado && ESTADOS[estado] ? [estado] : ['serializing', 'completed', 'one-shot'];
+  const tipos = estados.length ? estados : ['serializing', 'completed', 'one-shot'];
 
   // Una obra puede estar en dos listas (un one-shot que además es serie): se
   // cuenta una vez.
@@ -199,7 +200,7 @@ export async function search(
     for (const g of await catalogoGuardado(tipo, idioma || preferido)) {
       const o = idioma ? enIdioma(g.obras, idioma) : elegir(g.obras, (x) => x.idioma, preferido);
       if (!o || vistos.has(o.id)) continue;
-      if (genero && !g.etiquetas.includes(genero)) continue;
+      if (!generos.every((x) => g.etiquetas.includes(x))) continue;
       if (buscado) {
         const donde = normal(`${o.nombre} ${g.nombreOriginal} ${o.autor}`);
         if (!donde.includes(buscado)) continue;
@@ -238,8 +239,8 @@ export async function createFilter(): Promise<Record<string, unknown>> {
       min: 1,
       max: 1,
     },
-    estado: { title: 'Estado', options: ESTADOS, default: '', min: 1, max: 1 },
-    genero: { title: 'Género', options: generos, default: '', min: 1, max: 1 },
+    estado: { title: 'Estado', options: ESTADOS, default: '', min: 1, max: 3, combina: 'cualquiera' },
+    genero: { title: 'Género', options: generos, default: '', min: 1, max: 6, combina: 'todos' },
     orden: { title: 'Ordenar por', options: ORDENES, default: 'popular', min: 1, max: 1 },
   };
 }
