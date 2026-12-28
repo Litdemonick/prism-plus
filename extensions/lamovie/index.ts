@@ -13,6 +13,7 @@ declare function sendMessage(channel: string, data: string): Promise<string>;
 
 import { resolver as resolverServidor, servidorDe, SERVIDORES } from './servidores';
 import { embedDeResuelta } from './servidores/vimeos';
+import { portadaCorregida } from './portadas';
 
 // ─── La API de WordPress, otra vez ──────────────────────────────────────────
 //
@@ -189,7 +190,7 @@ function _itemDe(i: LMItem): PrismItem | null {
   return {
     title: _titulo(i.title),
     url: _itemUrl(kind, i._id, i.slug),
-    cover: _img(i.images?.poster),
+    cover: portadaCorregida(i._id) ?? _img(i.images?.poster),
     description: i.overview || undefined,
     tags: _generos(i),
     year: _anio(i),
@@ -619,7 +620,7 @@ export async function detail(url: string): Promise<PrismDetail> {
   const rating = _numero(i.rating);
   return {
     title: _titulo(i.title),
-    cover: _img(i.images?.poster),
+    cover: portadaCorregida(i._id) ?? _img(i.images?.poster),
     description: i.overview || undefined,
     episodes: episodios,
     seasons,

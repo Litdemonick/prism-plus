@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LaMovie
-// @version      1.5.7
+// @version      1.5.8
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -331,6 +331,35 @@ async function resolver2(url, referer) {
   }
 }
 
+// extensions/lamovie/portadas.ts
+var PORTADAS = {
+  // Series
+  "46182": "/ng3cMtxYKt1OSQYqFlnKWnVsqNO.jpg",
+  // The Walking Dead
+  "22119": "/mIKfKo2uDk3itzAPYIcSeYr4KtF.jpg",
+  // Matabot
+  "1577": "/2urdwqEL9FRkGMKAkhfvWTALG00.jpg",
+  // El Continental
+  "48": "/At5aZIKkN8zHTAXOnQR9D3b7usW.jpg",
+  // X-Men: Evolution
+  "105524": "/by2GTFpd2BQ5uJxWPlfcmfrNrfB.jpg",
+  // Las aventuras de Jackie Chan
+  "82661": "/468mmhMd21pY4Yx0S0woqeEcxtL.jpg",
+  // Las chicas superpoderosas
+  // Películas
+  "44242": "/aqfeqtqnuCk2zCG7QxVkvm7kf1O.jpg",
+  // Los infiltrados
+  // Animes
+  "724": "/onCLyCOgszTIyyVs2XKYSkKPOPG.jpg",
+  // Dragon Ball
+  "7674": "/AsfCVSHnFnUnbepLucvIB1N30Il.jpg"
+  // Fairy Tail
+};
+function portadaCorregida(id) {
+  const ruta = PORTADAS[String(id)];
+  return ruta ? `https://image.tmdb.org/t/p/w500${ruta}` : void 0;
+}
+
 // extensions/lamovie/index.ts
 var BASE = "https://lamovie.org";
 var API = `${BASE}/wp-api/v1`;
@@ -419,7 +448,7 @@ function _generos(i) {
   return nombres.length ? nombres : void 0;
 }
 function _itemDe(i) {
-  var _a;
+  var _a, _b;
   const kind = KIND_DE_POST[i.type];
   if (!kind || !i.slug) return null;
   const u = i.latest_episode;
@@ -427,7 +456,7 @@ function _itemDe(i) {
   return {
     title: _titulo(i.title),
     url: _itemUrl(kind, i._id, i.slug),
-    cover: _img((_a = i.images) == null ? void 0 : _a.poster),
+    cover: (_b = portadaCorregida(i._id)) != null ? _b : _img((_a = i.images) == null ? void 0 : _a.poster),
     description: i.overview || void 0,
     tags: _generos(i),
     year: _anio(i),
@@ -718,7 +747,7 @@ async function _temporadas(kind, i) {
   return temporadas;
 }
 async function detail(url) {
-  var _a;
+  var _a, _b;
   await _leerTaxonomias();
   const ref = _referenciaDe(url);
   const i = await _ficha(ref);
@@ -748,7 +777,7 @@ async function detail(url) {
   const rating = _numero(i.rating);
   return {
     title: _titulo(i.title),
-    cover: _img((_a = i.images) == null ? void 0 : _a.poster),
+    cover: (_b = portadaCorregida(i._id)) != null ? _b : _img((_a = i.images) == null ? void 0 : _a.poster),
     description: i.overview || void 0,
     episodes: episodios,
     seasons,
