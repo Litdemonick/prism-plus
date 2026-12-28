@@ -42,7 +42,7 @@
     {
       "name": "Eporner",
       "package": "io.prismhub.eporner",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "author": "PrismPlus",
       "type": "bangumi",
       "icon": "",
@@ -51,10 +51,11 @@
       "webSite": "https://www.eporner.com",
       "license": "MIT",
       "nsfw": "true",
+      "coverShape": "wide",
       "latestLabel": "lo-mas-reciente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/eporner.js",
-      "sha256": "8c2fe55373ac69a4807bfc3197f9e292de449795401eb5f29df7e1a65cffc215",
-      "signature": "H/cXJJc6wvj5B36X+mrhV/o0GggU3d77wv9rE47J0aPKhKIMSX9hFqBDl8vQQc6oSh3IMaep4y+aL89zOO/4AA=="
+      "sha256": "21c37c98285c02f4cf10365d36697c848ffc16a88e5bdea3c7cc81f6b03dc2ef",
+      "signature": "l4ZVfnfuYUJtlsFTwcuhbytbND0iMOWaBfT9ARWJF08TzLGMY1iExU1z1lJXZ8qV4VvXD03Qd1Jgukgx72H1DA=="
     },
     {
       "name": "Fútbol Libre",
@@ -190,7 +191,7 @@
     {
       "name": "Pornhub",
       "package": "io.prismhub.pornhub",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "author": "PrismPlus",
       "type": "bangumi",
       "icon": "",
@@ -199,10 +200,11 @@
       "webSite": "https://es.pornhub.com",
       "license": "MIT",
       "nsfw": "true",
+      "coverShape": "wide",
       "latestLabel": "lo-mas-reciente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/pornhub.js",
-      "sha256": "b0d57439fe10d7265d58fbb4e60fd54b05f990db57be7f2a6de13d47ff16616c",
-      "signature": "m1B0+Byg0UxbF9ZayMFLdtjqAVW7+ieVP+zeKa44DYfic8HOQ4v64GM1tYdmv09WpftsMJI/9HWUL25odOAIDQ=="
+      "sha256": "656273acd991cd643ee4c310755d9629d7fccecaa83529af150f04430ca96373",
+      "signature": "rfVJhfgkIxTgwci6LJHp2Nen59d0oqoSwDbwlelL8dftDj1lSYUtGOu7Fc9IRovY2jDxhNh9y1BHQA/zRRdZDA=="
     },
     {
       "name": "ShadeManga",
@@ -256,7 +258,7 @@
     {
       "name": "XVideos",
       "package": "io.prismhub.xvideos",
-      "version": "1.1.6",
+      "version": "1.1.7",
       "author": "PrismPlus",
       "type": "bangumi",
       "icon": "",
@@ -265,10 +267,11 @@
       "webSite": "https://www.xvideos.com",
       "license": "MIT",
       "nsfw": "true",
+      "coverShape": "wide",
       "latestLabel": "lo-mas-reciente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/xvideos.js",
-      "sha256": "e9efa4ed8dafcf614020a0342c5ad4d4714eacf22fd693901290c1fa8fb34d4d",
-      "signature": "Cm+/7V2SCLZbucodlZMpOAL5Zct4/HymaEGdUI41tFU/gpv54t8L+iht+4vf5JuiHzfdkGb5aYTL/yVjXSeSDQ=="
+      "sha256": "25cb630961cf0589277df072d3cd0e5cbca1bcbdc5fbf64fb3bea048569b4a9e",
+      "signature": "KO/rzpct2hGRZB+/xL+f/aEImWD5l2doeYXkEEKDn13XwPrIhmnW6S9N47jmkWXcCHFaT6Qg2VllAG4qFn7pCA=="
     },
     {
       "name": "Marmota Comics",
@@ -357,7 +360,7 @@
     {
       "name": "FreePornVideos",
       "package": "io.prismhub.freepornvideos",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "PrismPlus",
       "type": "bangumi",
       "icon": "",
@@ -366,10 +369,11 @@
       "webSite": "https://www.freepornvideos.xxx",
       "license": "MIT",
       "nsfw": "true",
+      "coverShape": "wide",
       "latestLabel": "lo-mas-reciente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/freepornvideos.js",
-      "sha256": "94ae827ed1ccbf195491a760782b14b5c8584e7f305e4563e065c16c75a9273a",
-      "signature": "nYN3LCHusGgYpBnV3gvU3Qhddsw3DPNn+MIm/0x7ScbSHdvnPp8i6icMdZvszZXVoBPvuo50pm6n/DiKTGbuBA=="
+      "sha256": "c12c2d2b0484a06c469ef1593c09a912e4664e24b4e7a22c3c1abc25d2300e8a",
+      "signature": "yMCLL8fSIB84ZXN2r6wQAG9auNXTM8jbCiAeDsGPx32L6MV2dwTeu+PrKU+SLyXDrANl/YgPTOUfe7pZVkDxAw=="
     }
   ]
 }

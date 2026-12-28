@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         FreePornVideos
-// @version      1.0.1
+// @version      1.0.2
 // @author       PrismPlus
 // @lang         en
 // @license      MIT
@@ -8,6 +8,7 @@
 // @type         bangumi
 // @nsfw         true
 // @latestLabel  lo-mas-reciente
+// @coverShape  wide
 // @webSite      https://www.freepornvideos.xxx
 // @description  Más de 149 000 vídeos completos para adultos, con buscador por título, actriz o estudio (en inglés), 75 categorías, orden y duración. Se ven y se descargan directo en 480p y 720p, y muchos también en 1080p. Títulos y audio originales, sin traducir (contenido +18).
 // ==/PrismHubExtension==

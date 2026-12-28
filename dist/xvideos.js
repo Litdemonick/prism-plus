@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         XVideos
-// @version      1.1.6
+// @version      1.1.7
 // @author       PrismPlus
 // @lang         multi
 // @license      MIT
@@ -8,6 +8,7 @@
 // @type         bangumi
 // @nsfw         true
 // @latestLabel  lo-mas-reciente
+// @coverShape  wide
 // @webSite      https://www.xvideos.com
 // @description  Vídeos para adultos con buscador y filtros de categoría, orden, duración y calidad. Títulos y audio originales, en varios idiomas (contenido +18).
 // ==/PrismHubExtension==

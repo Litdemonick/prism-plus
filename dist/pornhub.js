@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Pornhub
-// @version      1.0.7
+// @version      1.0.8
 // @author       PrismPlus
 // @lang         multi
 // @license      MIT
@@ -8,6 +8,7 @@
 // @type         bangumi
 // @nsfw         true
 // @latestLabel  lo-mas-reciente
+// @coverShape  wide
 // @webSite      https://es.pornhub.com
 // @description  Vídeos para adultos con buscador, 97 categorías y seis formas de ordenar. Se elige la calidad de cada vídeo, casi siempre hasta 1080p. Títulos en español y en otros idiomas; el audio es el original (contenido +18).
 // ==/PrismHubExtension==

@@ -1,7 +1,7 @@
 {
   "name": "Pornhub",
   "package": "io.prismhub.pornhub",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "author": "PrismPlus",
   "type": "video",
   "icon": "",
@@ -10,5 +10,6 @@
   "webSite": "https://es.pornhub.com",
   "license": "MIT",
   "nsfw": "true",
+  "coverShape": "wide",
   "latestLabel": "lo-mas-reciente"
 }

@@ -187,6 +187,9 @@ function makeHeader(m) {
     //
     // Opcional: sin esto, el Home dice «Lo mas reciente».
     ...(m.latestLabel ? [`// @latestLabel  ${m.latestLabel}`] : []),
+    // Miniaturas de vídeo (16:9) en vez de pósters: la app las muestra
+    // enteras. Sin declararlo, verticales. Ver Extension.coverShape.
+    ...(m.coverShape ? [`// @coverShape  ${m.coverShape}`] : []),
     `// @webSite      ${m.webSite ?? ''}`,
     `// @description  ${m.description ?? ''}`,
     '// ==/PrismHubExtension==',

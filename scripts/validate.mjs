@@ -89,6 +89,9 @@ for (const name of entries) {
           `manifest: contentKind '${manifest.contentKind}' no válido — usa uno de: ${VALID_CONTENT_KINDS.join(', ')}`,
         );
       }
+      if (manifest.coverShape && manifest.coverShape !== 'wide') {
+        issues.push(`manifest: coverShape '${manifest.coverShape}' no válido — solo 'wide'`);
+      }
       // Nunca junto con nsfw:true — una extensión +18 de punta a punta no
       // tiene que entrar a ninguna zona normal, jamás. build.mjs ya no lo
       // emitiría igual (ver makeHeader()), pero fallar acá avisa ANTES de

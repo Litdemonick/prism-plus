@@ -1,7 +1,7 @@
 {
   "name": "FreePornVideos",
   "package": "io.prismhub.freepornvideos",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "PrismPlus",
   "type": "video",
   "icon": "",
@@ -10,5 +10,6 @@
   "webSite": "https://www.freepornvideos.xxx",
   "license": "MIT",
   "nsfw": "true",
+  "coverShape": "wide",
   "latestLabel": "lo-mas-reciente"
 }

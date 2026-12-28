@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Eporner
-// @version      1.0.6
+// @version      1.0.7
 // @author       PrismPlus
 // @lang         en
 // @license      MIT
@@ -8,6 +8,7 @@
 // @type         bangumi
 // @nsfw         true
 // @latestLabel  lo-mas-reciente
+// @coverShape  wide
 // @webSite      https://www.eporner.com
 // @description  Vídeos para adultos con buscador, 87 categorías y filtros de calidad, duración y orden. Se elige la calidad de cada vídeo: casi todos llegan a 1080p y algunos a más. Títulos y audio originales, casi siempre en inglés (contenido +18).
 // ==/PrismHubExtension==

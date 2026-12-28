@@ -1,7 +1,7 @@
 {
   "name": "Eporner",
   "package": "io.prismhub.eporner",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "author": "PrismPlus",
   "type": "video",
   "icon": "",
@@ -10,5 +10,6 @@
   "webSite": "https://www.eporner.com",
   "license": "MIT",
   "nsfw": "true",
+  "coverShape": "wide",
   "latestLabel": "lo-mas-reciente"
 }
