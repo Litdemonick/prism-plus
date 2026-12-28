@@ -813,7 +813,7 @@ const _fuenteDeAnime: Fuente = {
   },
 };
 
-const _PRIVADAS_POR_PAGINA = 60;
+const _PRIVADAS_POR_PAGINA = 300;
 
 export async function search(
   keyword: string,

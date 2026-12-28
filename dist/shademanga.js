@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ShadeManga
-// @version      1.4.17
+// @version      1.4.18
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -999,7 +999,7 @@ var _fuenteDeAnime = {
     };
   }
 };
-var _PRIVADAS_POR_PAGINA = 60;
+var _PRIVADAS_POR_PAGINA = 300;
 async function search(keyword, page, filter) {
   var _a, _b, _c, _d;
   const tipo = (_a = filter == null ? void 0 : filter["tipo"]) == null ? void 0 : _a[0];
