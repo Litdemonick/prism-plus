@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ShadeManga
-// @version      1.4.15
+// @version      1.4.16
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -247,11 +247,15 @@ async function _meta(url) {
   }
 }
 async function resolver3(url) {
-  var _a, _b;
+  var _a;
   const meta = await _meta(url);
   const videos = ((_a = meta == null ? void 0 : meta.videos) != null ? _a : []).filter((v) => v.url);
   if (!videos.length) return null;
-  const elegido = (_b = videos.find((v) => v.key === "720p")) != null ? _b : videos[0];
+  const alto = (v) => {
+    var _a2;
+    return parseInt((_a2 = v.key) != null ? _a2 : "0", 10) || 0;
+  };
+  const elegido = videos.reduce((a, b) => alto(b) > alto(a) ? b : a);
   const dir = elegido.url.startsWith("//") ? `https:${elegido.url}` : elegido.url;
   return { url: dir };
 }

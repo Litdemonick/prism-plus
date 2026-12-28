@@ -40,8 +40,9 @@ export async function resolver(url: string): Promise<ServidorResuelto | null> {
   const meta = await _meta(url);
   const videos = (meta?.videos ?? []).filter((v) => v.url);
   if (!videos.length) return null;
-  // 720p primero (el que abre la app), si no el primero que haya.
-  const elegido = videos.find((v) => v.key === '720p') ?? videos[0];
+  // La más alta que traiga. Antes pedía 720p fijo: con una de 1080p se perdía.
+  const alto = (v: { key?: string }) => parseInt(v.key ?? '0', 10) || 0;
+  const elegido = videos.reduce((a, b) => (alto(b) > alto(a) ? b : a));
   const dir = elegido.url!.startsWith('//') ? `https:${elegido.url}` : elegido.url!;
   return { url: dir };
 }
