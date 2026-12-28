@@ -1,3 +1,4 @@
+import { opcionesDeGenero, variantesDe } from './generos';
 import { fichaDe, resolverServidor, SERVIDORES, type Servidor } from './servidores';
 import type {
   PrismDetail,
@@ -719,9 +720,7 @@ export async function createFilter(
       _fetchMangaGenres(),
       _fetchAnimeGenres(),
     ]);
-    const generoSet = new Set<string>([...mangaGenres, ...animeGenres]);
-    generoOptions = { '': 'Todos' };
-    for (const g of [...generoSet].sort((a, b) => a.localeCompare(b))) generoOptions[g] = g;
+    generoOptions = opcionesDeGenero([...mangaGenres, ...animeGenres]);
   }
 
   return {
@@ -747,6 +746,29 @@ export async function createFilter(
   };
 }
 
+// Todas las formas en que cada lado del sitio escribe el género, juntas y sin
+// repetir obras. Ver generos.ts.
+async function _porFamilia(
+  nombres: string[],
+  pedir: (nombre: string) => Promise<PrismItem[]>,
+): Promise<PrismItem[]> {
+  const listas = await Promise.all(nombres.map(pedir));
+  const vistas = new Set<string>();
+  return listas
+    .reduce((a, b) => _interleave(a, b), [] as PrismItem[])
+    .filter((i) => !vistas.has(i.url) && !!vistas.add(i.url));
+}
+
+async function _mangaPorFamilia(genero: string, page: number): Promise<PrismItem[]> {
+  const nombres = variantesDe(genero, await _fetchMangaGenres(), false);
+  return _porFamilia(nombres, (n) => _mangaByGenero(n, page, false));
+}
+
+async function _animePorFamilia(genero: string, page: number): Promise<PrismItem[]> {
+  const nombres = variantesDe(genero, await _fetchAnimeGenres(), true);
+  return _porFamilia(nombres, (n) => _animeByGenero(n, page));
+}
+
 export async function search(
   keyword: string,
   page: number,
@@ -770,11 +792,13 @@ export async function search(
   }
 
   if (genero) {
-    if (tipo === 'anime') return _animeByGenero(genero, page);
-    if (tipo === 'manga' || includeAdult) return _mangaByGenero(genero, page, includeAdult);
+    // En +18 los géneros son los medidos del endpoint, sin variantes.
+    if (includeAdult && tipo !== 'anime') return _mangaByGenero(genero, page, true);
+    if (tipo === 'anime') return _animePorFamilia(genero, page);
+    if (tipo === 'manga') return _mangaPorFamilia(genero, page);
     const [manga, anime] = await Promise.all([
-      _mangaByGenero(genero, page, includeAdult),
-      _animeByGenero(genero, page),
+      _mangaPorFamilia(genero, page),
+      _animePorFamilia(genero, page),
     ]);
     return _interleave(manga, anime);
   }

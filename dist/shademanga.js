@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         ShadeManga
-// @version      1.4.14
+// @version      1.4.15
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -28,6 +28,72 @@ var __spreadValues = (a, b) => {
     }
   return a;
 };
+
+// extensions/shademanga/generos.ts
+var FAMILIAS = [
+  ["Acci\xF3n", "Action"],
+  ["Artes Marciales", "Artes marciales", "Martial Arts", "Martial"],
+  ["Aventura", "Aventuras", "Adventure"],
+  ["Boys Love", "BL (Boys Love)"],
+  ["Carreras", "Racing"],
+  ["Ciberpunk", "Cyberpunk"],
+  ["Ciencia Ficci\xF3n", "Sci-Fi"],
+  ["Comedia", "Comedy"],
+  ["Crimen", "Crime", "Organized Crime"],
+  ["Deportes", "Deporte", "Sports", "Team Sports"],
+  ["Detectives", "Detective"],
+  ["Elenco Adulto", "Adult Cast"],
+  ["Escolar", "Escolares", "Vida escolar", "School", "School Life"],
+  ["Fantas\xEDa", "Fantasy"],
+  ["Girls Love", "GL (Girls love)"],
+  ["Gourmet", "Cocina"],
+  ["Guerra", "War"],
+  ["Hist\xF3rico", "Historico", "Historia", "Historical"],
+  ["Infantil", "Ni\xF1os", "Kids", "Kodomo / Kids"],
+  ["Mahou Shoujo", "Magical Girls"],
+  ["Militar", "Military"],
+  ["Misterio", "Mystery"],
+  ["M\xFAsica", "Music"],
+  ["Parodia", "Parody"],
+  ["Polic\xEDa", "Policiaco", "Policial", "Police"],
+  ["Psicol\xF3gico", "Psychological", "Psicol\xF3gica"],
+  ["Recuentos de la Vida", "Slice of Life", "Vida Cotidiana", "Historias cotidianas"],
+  ["Reencarnaci\xF3n", "Reincarnation"],
+  ["Shoujo", "Shojo", "Sh\u014Djo"],
+  ["Shoujo Ai", "Shoujo-ai", "Shojo Ai", "Shojo-ai (Yuri soft)"],
+  ["Shounen", "Shonen", "Sh\u014Dnen"],
+  ["Shounen Ai", "Shonen Ai", "Shonen-ai", "Shonen-ai (Yaoi Soft)"],
+  ["Sobrenatural", "Supernatural", "Super Natural"],
+  ["Superpoderes", "Super Poderes", "Super Power"],
+  ["Supervivencia", "Survival"],
+  ["Suspenso", "Suspense", "Thriller"],
+  ["Tragedia", "Tragedy"],
+  ["Vampiros", "Vampire"]
+];
+var SOLO_EN_ANIME = { "Boys Love": "Yaoi", "Girls Love": "Yuri" };
+var _familia = {};
+for (const f of FAMILIAS) for (const n of f) _familia[n] = f;
+var MAX_VARIANTES = 3;
+function variantesDe(genero, disponibles, esAnime) {
+  var _a;
+  if (disponibles.length === 0) return [genero];
+  const familia = (_a = _familia[genero]) != null ? _a : [genero];
+  const elegidas = disponibles.filter((n) => familia.includes(n)).slice(0, MAX_VARIANTES);
+  if (elegidas.length === 0 && esAnime) {
+    const otro = SOLO_EN_ANIME[familia[0]];
+    if (otro && disponibles.includes(otro)) return [otro];
+  }
+  return elegidas;
+}
+function opcionesDeGenero(nombres) {
+  const unicos = new Set(nombres.map((n) => {
+    var _a, _b;
+    return (_b = (_a = _familia[n]) == null ? void 0 : _a[0]) != null ? _b : n;
+  }));
+  const opciones = { "": "Todos" };
+  for (const g of [...unicos].sort((a, b) => a.localeCompare(b))) opciones[g] = g;
+  return opciones;
+}
 
 // extensions/shademanga/servidores/comun.ts
 async function pedir(url, referer, headers) {
@@ -761,9 +827,7 @@ async function createFilter(filter) {
       _fetchMangaGenres(),
       _fetchAnimeGenres()
     ]);
-    const generoSet = /* @__PURE__ */ new Set([...mangaGenres, ...animeGenres]);
-    generoOptions = { "": "Todos" };
-    for (const g of [...generoSet].sort((a, b) => a.localeCompare(b))) generoOptions[g] = g;
+    generoOptions = opcionesDeGenero([...mangaGenres, ...animeGenres]);
   }
   return {
     tipo: { title: "Tipo", options: _TYPE_OPTIONS, default: "", min: 1, max: 1 },
@@ -787,6 +851,19 @@ async function createFilter(filter) {
     }
   };
 }
+async function _porFamilia(nombres, pedir2) {
+  const listas = await Promise.all(nombres.map(pedir2));
+  const vistas = /* @__PURE__ */ new Set();
+  return listas.reduce((a, b) => _interleave(a, b), []).filter((i) => !vistas.has(i.url) && !!vistas.add(i.url));
+}
+async function _mangaPorFamilia(genero, page) {
+  const nombres = variantesDe(genero, await _fetchMangaGenres(), false);
+  return _porFamilia(nombres, (n) => _mangaByGenero(n, page, false));
+}
+async function _animePorFamilia(genero, page) {
+  const nombres = variantesDe(genero, await _fetchAnimeGenres(), true);
+  return _porFamilia(nombres, (n) => _animeByGenero(n, page));
+}
 async function search(keyword, page, filter) {
   var _a, _b, _c, _d, _e;
   const tipo = (_a = filter == null ? void 0 : filter["tipo"]) == null ? void 0 : _a[0];
@@ -802,11 +879,12 @@ async function search(keyword, page, filter) {
     return _interleave(manga2, anime2);
   }
   if (genero) {
-    if (tipo === "anime") return _animeByGenero(genero, page);
-    if (tipo === "manga" || includeAdult) return _mangaByGenero(genero, page, includeAdult);
+    if (includeAdult && tipo !== "anime") return _mangaByGenero(genero, page, true);
+    if (tipo === "anime") return _animePorFamilia(genero, page);
+    if (tipo === "manga") return _mangaPorFamilia(genero, page);
     const [manga2, anime2] = await Promise.all([
-      _mangaByGenero(genero, page, includeAdult),
-      _animeByGenero(genero, page)
+      _mangaPorFamilia(genero, page),
+      _animePorFamilia(genero, page)
     ]);
     return _interleave(manga2, anime2);
   }
