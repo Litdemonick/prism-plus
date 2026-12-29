@@ -15,7 +15,7 @@
 <br>
 
 [![Licencia MIT](https://img.shields.io/github/license/Litdemonick/prism-plus?style=flat-square)](LICENSE)
-[![Extensiones](https://img.shields.io/badge/extensiones-21_en_el_cat%C3%A1logo-6f42c1?style=flat-square)](#catalogo)
+[![Extensiones](https://img.shields.io/badge/extensiones-22_en_el_cat%C3%A1logo-6f42c1?style=flat-square)](#catalogo)
 [![Firma](https://img.shields.io/badge/firma-Ed25519-2ea043?style=flat-square)](#seguridad)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript)](tsconfig.json)
 
