@@ -432,8 +432,10 @@ export async function detail(url: string): Promise<PrismDetail> {
   // catálogo), dentro del bloque `serieimgficha`.
   const coverM = /class="serieimgficha"[\s\S]{0,200}?<img[^>]*src="([^"]+)"/i.exec(html)?.[1];
 
+  // Por el comienzo de la clase: en 2026-12 le sumaron « sinopsis» y un id, y
+  // la sinopsis salía vacía en todas las obras.
   const description = decodeEntities(
-    stripTags(/<p class="my-2 opacity-75">([\s\S]*?)<\/p>/i.exec(html)?.[1] ?? '').trim(),
+    stripTags(/<p class="my-2 opacity-75[^"]*"[^>]*>([\s\S]*?)<\/p>/i.exec(html)?.[1] ?? '').trim(),
   );
 
   // El texto va dentro de un <div> propio: <a href="/genero/x"><div class="btn">

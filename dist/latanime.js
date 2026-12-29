@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LatAnime
-// @version      1.1.12
+// @version      1.1.13
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -956,7 +956,7 @@ async function detail(url) {
   );
   const coverM = (_e = /class="serieimgficha"[\s\S]{0,200}?<img[^>]*src="([^"]+)"/i.exec(html)) == null ? void 0 : _e[1];
   const description = decodeEntities(
-    stripTags((_g = (_f = /<p class="my-2 opacity-75">([\s\S]*?)<\/p>/i.exec(html)) == null ? void 0 : _f[1]) != null ? _g : "").trim()
+    stripTags((_g = (_f = /<p class="my-2 opacity-75[^"]*"[^>]*>([\s\S]*?)<\/p>/i.exec(html)) == null ? void 0 : _f[1]) != null ? _g : "").trim()
   );
   const genres = [];
   for (const m of html.matchAll(
