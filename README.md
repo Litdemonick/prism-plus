@@ -662,7 +662,7 @@ Cada vez que modifiques el código de una extensión, incrementa el `version` en
 { "version": "1.0.1" }
 ```
 
-El cliente compara la versión del índice remoto con la versión local — si difieren, reinstala automáticamente. Sin bump de versión, los usuarios existentes no reciben el fix.
+El cliente compara la versión del índice remoto con la instalada: si la del índice es más nueva, la app lo avisa y se actualiza con un botón. Sin bump de versión, los usuarios existentes no reciben el fix.
 
 ```bash
 npm run build   # validate + typecheck + esbuild + test
