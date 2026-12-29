@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         HentaiLA
-// @version      1.0.13
+// @version      1.0.14
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -9,7 +9,7 @@
 // @nsfw         true
 // @latestLabel  ultimos-episodios
 // @webSite      https://hentaila.com
-// @description  Hentai subtitulado en español, con filtros por género, censura, estado, año y letra. Varios servidores por episodio: YourUpload, VIP, VidHide, MP4Upload y Voe (contenido +18).
+// @description  Hentai subtitulado en español, con filtros por género, censura, estado, año y letra. Varios servidores por episodio: YourUpload, Voe, MP4Upload y VIP (contenido +18).
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -295,8 +295,11 @@ function _resolver(rel, base) {
   return sinConsulta.slice(0, sinConsulta.lastIndexOf("/") + 1) + rel;
 }
 async function estaVivo2(url, referer) {
-  const r = await resolver4(url, referer);
-  if (!r) return null;
+  const html = await pedir(url, referer);
+  if (!html) return null;
+  const host = hostDe(url);
+  const r = buscarDireccion(html, host ? { Referer: `https://${host}/` } : void 0);
+  if (!r) return false;
   const cab = r.headers;
   let lista = await pedir(r.url, referer, cab);
   if (!lista || lista.indexOf("#EXTM3U") === -1) return null;

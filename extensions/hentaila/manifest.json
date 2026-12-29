@@ -1,11 +1,11 @@
 {
   "name": "HentaiLA",
   "package": "io.prismhub.hentaila",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "author": "PrismPlus",
   "type": "anime",
   "icon": "",
-  "description": "Hentai subtitulado en español, con filtros por género, censura, estado, año y letra. Varios servidores por episodio: YourUpload, VIP, VidHide, MP4Upload y Voe (contenido +18).",
+  "description": "Hentai subtitulado en español, con filtros por género, censura, estado, año y letra. Varios servidores por episodio: YourUpload, Voe, MP4Upload y VIP (contenido +18).",
   "lang": "es",
   "webSite": "https://hentaila.com",
   "license": "MIT",

@@ -75,19 +75,19 @@
     {
       "name": "HentaiLA",
       "package": "io.prismhub.hentaila",
-      "version": "1.0.13",
+      "version": "1.0.14",
       "author": "PrismPlus",
       "type": "bangumi",
       "icon": "",
-      "description": "Hentai subtitulado en español, con filtros por género, censura, estado, año y letra. Varios servidores por episodio: YourUpload, VIP, VidHide, MP4Upload y Voe (contenido +18).",
+      "description": "Hentai subtitulado en español, con filtros por género, censura, estado, año y letra. Varios servidores por episodio: YourUpload, Voe, MP4Upload y VIP (contenido +18).",
       "lang": "es",
       "webSite": "https://hentaila.com",
       "license": "MIT",
       "nsfw": "true",
       "latestLabel": "ultimos-episodios",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/hentaila.js",
-      "sha256": "a954f2a52b49b382c9d72e69d051754994c2135d2d30fbae64c8e50c2bbc7133",
-      "signature": "t3DNMM6N3Kfq3pa6BkwdWv3Kgv4Cz0F65Q3iMvn3qiVpKWrzDS/7ku+D2QZ+PO+b3463N1QoMmVDZ081W8h1Dw=="
+      "sha256": "097cf14e9eaa3f152dd6ae1fd9d21215fbe02f1f68060eb48c54868f759e60bd",
+      "signature": "JBeEyBiEciu2jAWo9Q+M8ksxBtnQxXXBZOvgpiMXYJcg5C8jYJyfwOhDb0I6CJLXXb3ain/JctD65rt+suLmBQ=="
     },
     {
       "name": "Ikigai Mangas",

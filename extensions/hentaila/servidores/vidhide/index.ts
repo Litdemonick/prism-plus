@@ -54,8 +54,14 @@ function _resolver(rel: string, base: string): string {
  * pedazo: 403 es «no está».
  */
 export async function estaVivo(url: string, referer: string): Promise<boolean | null> {
-  const r = await resolver(url, referer);
-  if (!r) return null;
+  // Desde el 2026-12-29 la dirección lleva a otro reproductor (FileSunny), que
+  // entrega el vídeo cifrado: la página llega bien y no trae ninguno. Se ofrecía
+  // y no abría nunca. Sin página no se sabe; con página y sin vídeo, no está.
+  const html = await pedir(url, referer);
+  if (!html) return null;
+  const host = hostDe(url);
+  const r = buscarDireccion(html, host ? { Referer: `https://${host}/` } : undefined);
+  if (!r) return false;
   const cab = r.headers;
   let lista = await pedir(r.url, referer, cab);
   if (!lista || lista.indexOf('#EXTM3U') === -1) return null;
