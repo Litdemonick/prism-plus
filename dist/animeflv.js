@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         AnimeFLV
-// @version      1.0.7
+// @version      1.0.8
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -518,7 +518,7 @@ function _desdeBase64(b64) {
 function _parseTarjetasDeAnime(html) {
   const items = [];
   const vistos = {};
-  const re = /<a class="thumbnail-link" href="(https:\/\/animeflv\.or\.at\/anime\/[^"]+\/)"[\s\S]*?<img class="anime-image" src="([^"]+)" alt="([^"]*)"/g;
+  const re = /<a class="thumbnail-link" href="(https:\/\/animeflv\.or\.at\/anime\/[^"]+\/)"[\s\S]*?<img class="anime-image"[^>]*? src="([^"]+)"[^>]*? alt="([^"]*)"/g;
   for (const m of html.matchAll(re)) {
     if (vistos[m[1]]) continue;
     vistos[m[1]] = true;
@@ -532,7 +532,7 @@ function _parseTarjetasDeAnime(html) {
 }
 function _parseUltimosEpisodios(html) {
   const items = [];
-  const re = /<div class="Episode">\s*<a href="([^"]+)">[\s\S]*?<img[^>]+src="([^"]+)"[\s\S]*?<h2 class="Title">([^<]+)<\/h2>/g;
+  const re = /<div class="Episode">\s*<a href="([^"]+)">[\s\S]*?<img[^>]+src="([^"]+)"[\s\S]*?<h\d class="Title">([^<]+)<\/h\d>/g;
   for (const m of html.matchAll(re)) {
     const crudo = decodeEntities(m[3].trim());
     const conNumero = /^(.*?)\s+Episodio\s+([\d.]+)\s*$/i.exec(crudo);

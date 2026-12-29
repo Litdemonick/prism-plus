@@ -25,7 +25,7 @@
     {
       "name": "AnimeFLV",
       "package": "io.prismhub.animeflv",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "author": "PrismPlus",
       "type": "bangumi",
       "contentKind": "anime",
@@ -36,8 +36,8 @@
       "license": "MIT",
       "latestLabel": "ultimos-episodios",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/animeflv.js",
-      "sha256": "d300f26f74e7801d7b1db9e365b245f14530d72c9d3b99861aa629a181fca52b",
-      "signature": "SZd7RBCuX+F911U4KIof3QhnnLOhJcJiPI1Xl4YS99UGGqJLb5rLc15c0nb4wM6PmDGK+MwhSvrb1PT96DwtDA=="
+      "sha256": "cba22dd7b648e231ddbb3a2cee3f31b3e9e7a091fae1f1c28d7da33f3803b43a",
+      "signature": "l1Oxk1oDWGc+eKTtacxWpBqEfkRUZnZfNxWKWk/whq60raQ+b+jrcsTw5QSEZmGXNoq8Ozu+rPp3U0OCk1PLCA=="
     },
     {
       "name": "Eporner",

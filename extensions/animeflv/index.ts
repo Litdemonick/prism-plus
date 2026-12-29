@@ -92,7 +92,7 @@ function _parseTarjetasDeAnime(html: string): PrismItem[] {
   const items: PrismItem[] = [];
   const vistos: Record<string, boolean> = {};
   const re =
-    /<a class="thumbnail-link" href="(https:\/\/animeflv\.or\.at\/anime\/[^"]+\/)"[\s\S]*?<img class="anime-image" src="([^"]+)" alt="([^"]*)"/g;
+    /<a class="thumbnail-link" href="(https:\/\/animeflv\.or\.at\/anime\/[^"]+\/)"[\s\S]*?<img class="anime-image"[^>]*? src="([^"]+)"[^>]*? alt="([^"]*)"/g;
   for (const m of html.matchAll(re)) {
     if (vistos[m[1]]) continue;
     vistos[m[1]] = true;
@@ -113,7 +113,7 @@ function _parseTarjetasDeAnime(html: string): PrismItem[] {
 function _parseUltimosEpisodios(html: string): PrismItem[] {
   const items: PrismItem[] = [];
   const re =
-    /<div class="Episode">\s*<a href="([^"]+)">[\s\S]*?<img[^>]+src="([^"]+)"[\s\S]*?<h2 class="Title">([^<]+)<\/h2>/g;
+    /<div class="Episode">\s*<a href="([^"]+)">[\s\S]*?<img[^>]+src="([^"]+)"[\s\S]*?<h\d class="Title">([^<]+)<\/h\d>/g;
   for (const m of html.matchAll(re)) {
     const crudo = decodeEntities(m[3].trim());
     const conNumero = /^(.*?)\s+Episodio\s+([\d.]+)\s*$/i.exec(crudo);
