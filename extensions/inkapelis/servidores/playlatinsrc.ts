@@ -5,7 +5,7 @@
 // `{ type, id (tt…), token }` ya firmado. Ese cuerpo se manda tal cual a
 // `POST /api/embed-links` (sin cookies: medido 2026-12-24) y vuelve la lista.
 //
-// Películas: `/movie/<tmdb>` → `sources[{url, version}]`, con latino,
+// Películas: `/movie/<imdb>` → `sources[{url, version}]`, con latino,
 // castellano y subtitulado según el título (Interstellar: los tres).
 //
 // Series: `/serial/<imdb>` → `tv.version` (el idioma de toda la serie) y
@@ -14,6 +14,12 @@
 // PlayLatinSRC lo lee como otra cosa («Mi amor: Seis grandes historias de
 // amor», sin vídeo). Por eso el sitio parece no tener la serie. Con el código
 // de IMDb sí: Dexter en latino, 96 de 96 episodios (medido 2026-12-24).
+//
+// **Con las películas pasa lo mismo.** Medido el 2026-12-29: `/movie/601` (E.T.
+// en TMDB) firma `tt0085811`, que es «Krull»: los dos servidores daban esa
+// película, de una duración casi igual. Con `/movie/tt0083866` da la correcta.
+// Por eso todo se pide por IMDb y se compara el código que firma la página: si
+// es de otro título, es como si no lo tuviera.
 //
 // Servidores que trae: dropload, supervideo, mixdrop (solo películas) y
 // doodstream. De esos la app ofrece solo los de `index.ts` (hoy, Dropload): un
@@ -35,27 +41,28 @@ function idiomaDe(version: string | undefined): string {
   return v ? v.charAt(0).toUpperCase() + v.slice(1) : 'Latino';
 }
 
-// ─── El código de IMDb de una serie ─────────────────────────────────────────
-// Se guarda: no cambia, y cada lista de series lo pide por cada tarjeta. Tope
-// para que no crezca sin fin.
-const imdbDeSerie = new Map<number, string | null>();
+// ─── El código de IMDb de un título ─────────────────────────────────────────
+// Se guarda: no cambia, y cada lista lo pide por cada tarjeta. Tope para que
+// no crezca sin fin.
+const imdbDeTitulo = new Map<string, string | null>();
 const TOPE_IMDB = 3000;
 
-async function imdbDe(id: number): Promise<string | null> {
-  if (imdbDeSerie.has(id)) return imdbDeSerie.get(id) ?? null;
+async function imdbDe(clase: Clase, id: number): Promise<string | null> {
+  const clave = `${clase}/${id}`;
+  if (imdbDeTitulo.has(clave)) return imdbDeTitulo.get(clave) ?? null;
   let tt: string | null = null;
   try {
-    const r = await tmdb<{ imdb_id?: string | null }>(`/tv/${id}/external_ids`);
+    const r = await tmdb<{ imdb_id?: string | null }>(`/${clase}/${id}/external_ids`);
     tt = r.imdb_id && /^tt\d+$/.test(r.imdb_id) ? r.imdb_id : null;
   } catch {
     // Sin respuesta de TMDB: no se guarda, se vuelve a preguntar la próxima.
     return null;
   }
-  if (imdbDeSerie.size >= TOPE_IMDB) {
-    const viejo = imdbDeSerie.keys().next().value;
-    if (viejo !== undefined) imdbDeSerie.delete(viejo);
+  if (imdbDeTitulo.size >= TOPE_IMDB) {
+    const viejo = imdbDeTitulo.keys().next().value;
+    if (viejo !== undefined) imdbDeTitulo.delete(viejo);
   }
-  imdbDeSerie.set(id, tt);
+  imdbDeTitulo.set(clave, tt);
   return tt;
 }
 
@@ -79,7 +86,7 @@ interface Datos {
  * contestó). Una serie trae TODAS sus temporadas en una sola respuesta.
  */
 async function datosDe(clase: Clase, id: number): Promise<Datos | null> {
-  const clave = clase === 'tv' ? await imdbDe(id) : String(id);
+  const clave = await imdbDe(clase, id);
   if (!clave) return null;
   const pagina = `${BASE}/${clase === 'tv' ? 'serial' : 'movie'}/${clave}`;
   const html = await pedir(pagina, 'https://inkapelis.cyou/');
@@ -92,6 +99,10 @@ async function datosDe(clase: Clase, id: number): Promise<Datos | null> {
   const tt = campo('id');
   const token = campo('token');
   if (!tipo || !tt || !token) return null;
+  if (tt !== clave) {
+    console.log(`[inkapelis] PlayLatinSRC contestó con otro título (${tt} por ${clave}): no se ofrece`);
+    return null;
+  }
 
   const r = await enviar(
     `${BASE}/api/embed-links`,

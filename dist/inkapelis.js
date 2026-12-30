@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.11
+// @version      1.0.12
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -524,28 +524,29 @@ function idiomaDe2(version) {
   if (v.indexOf("sub") === 0) return "Subtitulado";
   return v ? v.charAt(0).toUpperCase() + v.slice(1) : "Latino";
 }
-var imdbDeSerie = /* @__PURE__ */ new Map();
+var imdbDeTitulo = /* @__PURE__ */ new Map();
 var TOPE_IMDB = 3e3;
-async function imdbDe(id) {
+async function imdbDe(clase, id) {
   var _a;
-  if (imdbDeSerie.has(id)) return (_a = imdbDeSerie.get(id)) != null ? _a : null;
+  const clave = `${clase}/${id}`;
+  if (imdbDeTitulo.has(clave)) return (_a = imdbDeTitulo.get(clave)) != null ? _a : null;
   let tt = null;
   try {
-    const r = await tmdb(`/tv/${id}/external_ids`);
+    const r = await tmdb(`/${clase}/${id}/external_ids`);
     tt = r.imdb_id && /^tt\d+$/.test(r.imdb_id) ? r.imdb_id : null;
   } catch (e) {
     return null;
   }
-  if (imdbDeSerie.size >= TOPE_IMDB) {
-    const viejo = imdbDeSerie.keys().next().value;
-    if (viejo !== void 0) imdbDeSerie.delete(viejo);
+  if (imdbDeTitulo.size >= TOPE_IMDB) {
+    const viejo = imdbDeTitulo.keys().next().value;
+    if (viejo !== void 0) imdbDeTitulo.delete(viejo);
   }
-  imdbDeSerie.set(id, tt);
+  imdbDeTitulo.set(clave, tt);
   return tt;
 }
 async function datosDe(clase, id) {
   var _a;
-  const clave = clase === "tv" ? await imdbDe(id) : String(id);
+  const clave = await imdbDe(clase, id);
   if (!clave) return null;
   const pagina = `${BASE2}/${clase === "tv" ? "serial" : "movie"}/${clave}`;
   const html = await pedir(pagina, "https://inkapelis.cyou/");
@@ -560,6 +561,10 @@ async function datosDe(clase, id) {
   const tt = campo("id");
   const token = campo("token");
   if (!tipo || !tt || !token) return null;
+  if (tt !== clave) {
+    console.log(`[inkapelis] PlayLatinSRC contest\xF3 con otro t\xEDtulo (${tt} por ${clave}): no se ofrece`);
+    return null;
+  }
   const r = await enviar(
     `${BASE2}/api/embed-links`,
     pagina,
