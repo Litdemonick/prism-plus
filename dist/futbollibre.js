@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         Fútbol Libre
-// @version      1.0.5
+// @version      1.0.6
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -10,6 +10,143 @@
 // @webSite      https://futbollibrefullhd.org
 // @description  Agenda deportiva del día (fútbol, NBA, NFL, NHL y más) con varias señales por partido, y canales fijos en vivo como ESPN, DSports o Telemundo. Se ve directo en la app.
 // ==/PrismHubExtension==
+// sdk/en_vivo.ts
+var _ABSOLUTA = /^https?:\/\/[^\s/?#]+/i;
+var _TOPE_DE_PEDIDOS = 8;
+var _MAX_SALTOS = 4;
+function _fromB64(s) {
+  return CryptoJS.enc.Base64.parse(s).toString(CryptoJS.enc.Utf8);
+}
+function resolverUrl(relativa, base) {
+  const r = relativa.trim();
+  if (_ABSOLUTA.test(r)) return r;
+  const origen = _ABSOLUTA.exec(base);
+  if (!origen || !r || /^(about|javascript|data|blob):/i.test(r)) return null;
+  if (r.startsWith("//")) return base.slice(0, base.indexOf(":") + 1) + r;
+  if (r.startsWith("/")) return origen[0] + r;
+  const sinQuery = base.split(/[?#]/)[0];
+  if (sinQuery === origen[0]) return origen[0] + "/" + r;
+  return sinQuery.slice(0, sinQuery.lastIndexOf("/") + 1) + r;
+}
+function _playbackDirecto(html) {
+  const m = /playbackURL\s*=\s*"([^"]+)"/.exec(html);
+  return m ? m[1].replace(/\\\//g, "/") : null;
+}
+var _LISTA = /(\w+)\s*=\s*(\[\[\s*\d+\s*,\s*"[A-Za-z0-9+/=]+"\s*\](?:\s*,\s*\[\s*\d+\s*,\s*"[A-Za-z0-9+/=]+"\s*\])*\s*\])/g;
+function _kDespuesDe(html, desde) {
+  const resto = html.slice(desde, desde + 4e3);
+  const enLinea = /k\s*=\s*\(function\s*\w*\s*\(\)\s*\{\s*return\s+(\d+)\s*;?\s*\}\)\(\)\s*\+\s*\(function\s*\w*\s*\(\)\s*\{\s*return\s+(\d+)\s*;?\s*\}\)\(\)/.exec(
+    resto
+  );
+  if (enLinea) return parseInt(enLinea[1], 10) + parseInt(enLinea[2], 10);
+  const llamadas = /k\s*=\s*(\w+)\(\)\s*\+\s*(\w+)\(\)/.exec(resto);
+  if (!llamadas) return null;
+  const numeroDe = (nombre) => {
+    const m = new RegExp(
+      "function\\s+" + nombre + "\\s*\\(\\)\\s*\\{\\s*return\\s+(\\d+)"
+    ).exec(html);
+    return m ? parseInt(m[1], 10) : null;
+  };
+  const a = numeroDe(llamadas[1]);
+  const b = numeroDe(llamadas[2]);
+  return a === null || b === null ? null : a + b;
+}
+function _descifrar(lista, k) {
+  let pares;
+  try {
+    pares = JSON.parse(lista);
+  } catch (e) {
+    return null;
+  }
+  pares.sort((a, b) => a[0] - b[0]);
+  let salida = "";
+  for (const [, v] of pares) {
+    const digitos = _fromB64(v).replace(/\D/g, "");
+    if (!digitos) return null;
+    salida += String.fromCharCode(parseInt(digitos, 10) - k);
+  }
+  return salida;
+}
+function _m3u8De(texto) {
+  const t = texto.trim();
+  if (/^https?:\/\/\S+\.m3u8/i.test(t)) return t;
+  if (!t.startsWith("{")) return null;
+  try {
+    const cfg = JSON.parse(t);
+    for (const clave of ["src", "source", "file", "url"]) {
+      const v = cfg[clave];
+      if (typeof v === "string" && /\.m3u8/i.test(v)) return v;
+    }
+  } catch (e) {
+    return null;
+  }
+  return null;
+}
+function _playbackOfuscado(html) {
+  _LISTA.lastIndex = 0;
+  let m;
+  while ((m = _LISTA.exec(html)) !== null) {
+    const k = _kDespuesDe(html, m.index + m[0].length);
+    if (k === null) continue;
+    const texto = _descifrar(m[2], k);
+    const url = texto ? _m3u8De(texto) : null;
+    if (url) return url;
+  }
+  return null;
+}
+function _candidatas(html) {
+  var _a;
+  const limpio = html.replace(/\\\//g, "/").replace(/&amp;/g, "&");
+  const salida = [];
+  const sumar = (u) => {
+    if (u && !salida.includes(u)) salida.push(u);
+  };
+  sumar(_playbackDirecto(html));
+  sumar(_playbackOfuscado(html));
+  for (const m of (_a = limpio.match(/https?:\/\/[^'"<>\s\\]+\.m3u8[^'"<>\s\\]*/g)) != null ? _a : []) sumar(m);
+  return salida.slice(0, 3);
+}
+function _adentro(html, base) {
+  const salida = [];
+  const re = /<iframe[^>]+src=["']([^"']+)["']/gi;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    const u = resolverUrl(m[1].replace(/&amp;/g, "&"), base);
+    if (u && u !== base && !salida.includes(u)) salida.push(u);
+  }
+  return salida.slice(0, 3);
+}
+async function buscarVideo(pedir, url, desde, refererDe = (p) => p) {
+  let quedan = _TOPE_DE_PEDIDOS;
+  const vistas = [];
+  const traer = async (u, r) => {
+    if (quedan-- <= 0) return null;
+    try {
+      return await pedir(u, r);
+    } catch (e) {
+      return null;
+    }
+  };
+  const mirar = async (pagina, de, saltos) => {
+    if (saltos <= 0 || vistas.includes(pagina)) return null;
+    vistas.push(pagina);
+    const html = await traer(pagina, de);
+    if (html === null) return null;
+    const referer = refererDe(pagina);
+    if (html.trimStart().startsWith("#EXTM3U")) return { url: pagina, referer: de };
+    for (const c of _candidatas(html)) {
+      const cuerpo = await traer(c, referer);
+      if (cuerpo == null ? void 0 : cuerpo.trimStart().startsWith("#EXTM3U")) return { url: c, referer };
+    }
+    for (const otra of _adentro(html, pagina)) {
+      const v = await mirar(otra, pagina, saltos - 1);
+      if (v) return v;
+    }
+    return null;
+  };
+  return mirar(url, desde, _MAX_SALTOS);
+}
+
 // extensions/futbollibre/index.ts
 var BASE = "https://futbollibrefullhd.org";
 var AGENDA_URL = "https://api.wqxag.com/diaries.json";
@@ -29,7 +166,7 @@ async function _get(url, referer = BASE + "/") {
 function _b64(s) {
   return CryptoJS.enc.Utf8.parse(s).toString(CryptoJS.enc.Base64);
 }
-function _fromB64(s) {
+function _fromB642(s) {
   return CryptoJS.enc.Base64.parse(s).toString(CryptoJS.enc.Utf8);
 }
 var _LOGOS = BASE + "/img/logo-canal/";
@@ -59,11 +196,15 @@ async function channels() {
 var _cacheAgenda = null;
 var _AGENDA_TTL_MS = 9e4;
 function _signalsDe(embeds) {
+  var _a;
   const salida = [];
   for (const e of embeds) {
-    const m = /[?&]r=([^&]+)/.exec(e.attributes.embed_iframe || "");
-    if (!m) continue;
-    salida.push({ id: decodeURIComponent(m[1]), label: e.attributes.embed_name || "Se\xF1al" });
+    const enlace = (e.attributes.embed_iframe || "").trim();
+    const m = /[?&]r=([^&]+)/.exec(enlace);
+    const suelta = m ? null : resolverUrl(enlace, BASE + "/");
+    const id = m ? decodeURIComponent(m[1]) : suelta ? _b64(suelta) : null;
+    if (!id || salida.some((x) => x.id === id)) continue;
+    salida.push({ id, label: ((_a = e.attributes.embed_name) == null ? void 0 : _a.trim()) || `Se\xF1al ${salida.length + 1}` });
   }
   return salida;
 }
@@ -100,61 +241,23 @@ async function schedule() {
   _cacheAgenda = { hasta: ahora + _AGENDA_TTL_MS, eventos };
   return eventos;
 }
-var _MAX_SALTOS = 4;
-async function _seguirHastaM3u8(url, referer, saltos = _MAX_SALTOS) {
-  if (saltos <= 0) return null;
-  let html;
-  try {
-    html = await _get(url, referer);
-  } catch (e) {
-    return null;
-  }
-  const m3u8 = /https?:\/\/[^'"<>\s]+\.m3u8[^'"<>\s]*/.exec(html);
-  if (m3u8) {
-    let cuerpo;
-    try {
-      cuerpo = await _get(m3u8[0], url);
-    } catch (e) {
-      return null;
-    }
-    if (!cuerpo.trimStart().startsWith("#EXTM3U")) return null;
-    return { url: m3u8[0], referer: url };
-  }
-  const ifr = /<iframe[^>]+src=["']([^"']+)["']/i.exec(html);
-  if (!ifr) return null;
-  const siguiente = _resolverUrl(ifr[1], url);
-  if (!siguiente) return null;
-  return _seguirHastaM3u8(siguiente, url, saltos - 1);
-}
-var _ABSOLUTA = /^https?:\/\/[^\s/?#]+/i;
-function _resolverUrl(relativa, base) {
-  const r = relativa.trim();
-  if (_ABSOLUTA.test(r)) return r;
-  const origen = _ABSOLUTA.exec(base);
-  if (!origen) return null;
-  if (r.startsWith("//")) return base.slice(0, base.indexOf(":") + 1) + r;
-  if (r.startsWith("/")) return origen[0] + r;
-  const sinQuery = base.split(/[?#]/)[0];
-  return sinQuery.slice(0, sinQuery.lastIndexOf("/") + 1) + r;
-}
+var _ABSOLUTA2 = /^https?:\/\/[^\s/?#]+/i;
 async function resolveSignal(id) {
   let inicial;
   try {
-    inicial = _fromB64(id).trim();
+    inicial = _fromB642(id).trim();
   } catch (e) {
     return [];
   }
-  if (!_ABSOLUTA.test(inicial)) return [];
-  const resuelto = await _seguirHastaM3u8(inicial, BASE + "/");
-  if (!resuelto) return [];
+  if (!_ABSOLUTA2.test(inicial)) return [];
+  const video = await buscarVideo(_get, inicial, BASE + "/");
+  if (!video) return [];
   return [
     {
-      url: resuelto.url,
+      url: video.url,
       mimeType: "application/x-mpegURL",
-      headers: { Referer: resuelto.referer },
-      // Medido, no supuesto: esta familia (ftlly.com vía /5.php) responde
-      // directo sin cabeceras de navegador — el motor nativo la reproduce
-      // igual que cualquier HLS común. Ver el comentario largo de arriba.
+      headers: { Referer: video.referer },
+      // Medido, no supuesto: la lista se cargó recién.
       nativo: true
     }
   ];

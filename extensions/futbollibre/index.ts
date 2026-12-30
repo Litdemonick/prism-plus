@@ -1,4 +1,5 @@
 import type { PrismLiveEvent, PrismLiveChannel, PrismLiveSignal, PrismStream } from '../../sdk/types';
+import { buscarVideo, resolverUrl } from '../../sdk/en_vivo';
 
 // sendMessage("request", ...) usa el dio de PrismHub (con UA, cookies y
 // redirecciones), a diferencia de fetch() que usa http.Client básico.
@@ -120,9 +121,14 @@ function _signalsDe(embeds: { attributes: { embed_name: string; embed_iframe: st
     // la página del reproductor (ej. "https://tvf90.com/1.php?stream=x") —
     // se reusa tal cual como id de la señal: no hace falta inventar uno
     // propio, y resolveSignal ya sabe decodificar exactamente esta forma.
-    const m = /[?&]r=([^&]+)/.exec(e.attributes.embed_iframe || '');
-    if (!m) continue;
-    salida.push({ id: decodeURIComponent(m[1]), label: e.attributes.embed_name || 'Señal' });
+    const enlace = (e.attributes.embed_iframe || '').trim();
+    const m = /[?&]r=([^&]+)/.exec(enlace);
+    // Con otra forma también es una señal: la página que diga el enlace. Antes
+    // se descartaba, y lo que el sitio sumaba así no llegaba nunca.
+    const suelta = m ? null : resolverUrl(enlace, BASE + '/');
+    const id = m ? decodeURIComponent(m[1]) : suelta ? _b64(suelta) : null;
+    if (!id || salida.some((x) => x.id === id)) continue;
+    salida.push({ id, label: e.attributes.embed_name?.trim() || `Señal ${salida.length + 1}` });
   }
   return salida;
 }
@@ -188,65 +194,7 @@ export async function schedule(): Promise<PrismLiveEvent[]> {
 // No se adivina cuál es cuál por el nombre: se sigue la cadena real de
 // iframes hasta encontrar un .m3u8 o hasta agotar los saltos, y si no
 // aparece ninguno se devuelve la lista vacía — nunca un stream inventado.
-const _MAX_SALTOS = 4;
-
-async function _seguirHastaM3u8(
-  url: string,
-  referer: string,
-  saltos = _MAX_SALTOS,
-): Promise<{ url: string; referer: string } | null> {
-  if (saltos <= 0) return null;
-  let html: string;
-  try {
-    html = await _get(url, referer);
-  } catch {
-    return null;
-  }
-  const m3u8 = /https?:\/\/[^'"<>\s]+\.m3u8[^'"<>\s]*/.exec(html);
-  if (m3u8) {
-    // ── No alcanza con ENCONTRAR el texto de la URL — hay que CARGARLA ──
-    //
-    // Medido en vivo: la familia "1.php/2.php/3.php/plus1.php" (servidor
-    // *.ftlly.com) resuelve así de directo. Pero la familia "hd.php" de un
-    // evento (servidor *.fubo18.com, distinta de los canales fijos de
-    // arriba) rechaza la conexión segura desde esta red — el texto de la
-    // URL aparece en la página igual, pegarla sin probarla devolvía un
-    // stream que no carga, "nativo" mintiendo. Se pide la URL de verdad y
-    // se exige el encabezado real de un m3u8 antes de darla por buena.
-    let cuerpo: string;
-    try {
-      cuerpo = await _get(m3u8[0], url);
-    } catch {
-      return null;
-    }
-    if (!cuerpo.trimStart().startsWith('#EXTM3U')) return null;
-    return { url: m3u8[0], referer: url };
-  }
-
-  const ifr = /<iframe[^>]+src=["']([^"']+)["']/i.exec(html);
-  if (!ifr) return null;
-  const siguiente = _resolverUrl(ifr[1], url);
-  if (!siguiente) return null;
-  return _seguirHastaM3u8(siguiente, url, saltos - 1);
-}
-
-// ─── URLs a mano ────────────────────────────────────────────────────────────
-//
-// Sin `new URL(...)`: igual que `Buffer`, no es seguro contar con él en el
-// motor de la app — y como estaba dentro de un try que devolvía vacío, su
-// falta se hubiera visto como "sin señales" en vez de como un error.
 const _ABSOLUTA = /^https?:\/\/[^\s/?#]+/i;
-
-function _resolverUrl(relativa: string, base: string): string | null {
-  const r = relativa.trim();
-  if (_ABSOLUTA.test(r)) return r;
-  const origen = _ABSOLUTA.exec(base);
-  if (!origen) return null;
-  if (r.startsWith('//')) return base.slice(0, base.indexOf(':') + 1) + r;
-  if (r.startsWith('/')) return origen[0] + r;
-  const sinQuery = base.split(/[?#]/)[0];
-  return sinQuery.slice(0, sinQuery.lastIndexOf('/') + 1) + r;
-}
 
 export async function resolveSignal(id: string): Promise<PrismStream[]> {
   let inicial: string;
@@ -258,17 +206,15 @@ export async function resolveSignal(id: string): Promise<PrismStream[]> {
   // Valida que de verdad sea una URL antes de pedirle nada.
   if (!_ABSOLUTA.test(inicial)) return [];
 
-  const resuelto = await _seguirHastaM3u8(inicial, BASE + '/');
-  if (!resuelto) return [];
+  const video = await buscarVideo(_get, inicial, BASE + '/');
+  if (!video) return [];
 
   return [
     {
-      url: resuelto.url,
+      url: video.url,
       mimeType: 'application/x-mpegURL',
-      headers: { Referer: resuelto.referer },
-      // Medido, no supuesto: esta familia (ftlly.com vía /5.php) responde
-      // directo sin cabeceras de navegador — el motor nativo la reproduce
-      // igual que cualquier HLS común. Ver el comentario largo de arriba.
+      headers: { Referer: video.referer },
+      // Medido, no supuesto: la lista se cargó recién.
       nativo: true,
     },
   ];

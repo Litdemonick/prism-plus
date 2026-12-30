@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         TuDeporte
-// @version      1.0.3
+// @version      1.0.4
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -11,6 +11,8 @@
 // @description  Agenda deportiva del día (fútbol, NBA, NFL, NHL y más) con las señales de cada partido, que se ven directo en la app. No tiene canales fijos.
 // ==/PrismHubExtension==
 var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
 var __getOwnPropSymbols = Object.getOwnPropertySymbols;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __propIsEnum = Object.prototype.propertyIsEnumerable;
@@ -26,88 +28,25 @@ var __spreadValues = (a, b) => {
     }
   return a;
 };
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 
-// extensions/tudeporte/index.ts
-var BASE = "https://tudeporte.lat";
-var AGENDA_URL = BASE + "/agenda.json";
-async function _get(url, referer = BASE + "/", extra = {}) {
-  return sendMessage(
-    "request",
-    JSON.stringify([url, { method: "get", headers: __spreadValues({ Referer: referer }, extra) }])
-  );
-}
-function _b64(s) {
-  return CryptoJS.enc.Utf8.parse(s).toString(CryptoJS.enc.Base64);
-}
+// sdk/en_vivo.ts
+var _ABSOLUTA = /^https?:\/\/[^\s/?#]+/i;
+var _TOPE_DE_PEDIDOS = 8;
+var _MAX_SALTOS = 4;
 function _fromB64(s) {
   return CryptoJS.enc.Base64.parse(s).toString(CryptoJS.enc.Utf8);
 }
-var _ABSOLUTA = /^https?:\/\/[^\s/?#]+/i;
-function _origen(url) {
-  const m = _ABSOLUTA.exec(url);
-  return m ? m[0] + "/" : url;
-}
-async function channels() {
-  return [];
-}
-var _cacheAgenda = null;
-var _AGENDA_TTL_MS = 9e4;
-function _objetivoDe(link) {
-  const m = /[?&](?:iframe|get)=([^&]+)/.exec(link);
-  if (!m) return null;
-  try {
-    return decodeURIComponent(m[1]);
-  } catch (e) {
-    return m[1];
-  }
-}
-function _inicioDe(dia, hora) {
-  const h = (hora || "").trim();
-  if (/^\d{4}-\d{2}-\d{2}T/.test(h)) return h;
-  const d = (dia || "").trim() || new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10);
-  return `${d}T${h}:00-05:00`;
-}
-async function schedule() {
-  const ahora = Date.now();
-  if (_cacheAgenda && _cacheAgenda.hasta > ahora) return _cacheAgenda.eventos;
-  const cruda = await _get(AGENDA_URL);
-  const lista = JSON.parse(cruda);
-  const grupos = /* @__PURE__ */ new Map();
-  for (const e of lista) {
-    const objetivo = _objetivoDe(e.link);
-    if (!objetivo) continue;
-    if (/\/drm\//i.test(objetivo)) continue;
-    const clave = `${e.category}|${e.title}|${e.date}|${e.time}`;
-    let g = grupos.get(clave);
-    if (!g) {
-      g = { entrada: e, signals: [] };
-      grupos.set(clave, g);
-    }
-    g.signals.push({
-      id: _b64(objetivo),
-      label: `Se\xF1al ${g.signals.length + 1}`
-    });
-  }
-  const eventos = [];
-  for (const { entrada: e, signals } of grupos.values()) {
-    if (signals.length === 0) continue;
-    const startsAt = _inicioDe(e.date, e.time);
-    const categoria = e.category.trim();
-    eventos.push({
-      // La clave ENTERA. Cortada a 32 caracteres alcanzaba solo para la
-      // categoría y el principio del título: dos partidos a la misma hora del
-      // mismo torneo chocaban (medido 2026-10-28: «DFB Pokal: Borussia
-      // Dortmund…» y «DFB Pokal: Borussia M'gladbach…»), y la app abría o
-      // refrescaba las señales del otro.
-      id: _b64(`${categoria}|${e.title}|${e.date}|${e.time}`),
-      title: e.title.trim(),
-      league: categoria || void 0,
-      startsAt,
-      signals
-    });
-  }
-  _cacheAgenda = { hasta: ahora + _AGENDA_TTL_MS, eventos };
-  return eventos;
+function resolverUrl(relativa, base) {
+  const r = relativa.trim();
+  if (_ABSOLUTA.test(r)) return r;
+  const origen = _ABSOLUTA.exec(base);
+  if (!origen || !r || /^(about|javascript|data|blob):/i.test(r)) return null;
+  if (r.startsWith("//")) return base.slice(0, base.indexOf(":") + 1) + r;
+  if (r.startsWith("/")) return origen[0] + r;
+  const sinQuery = base.split(/[?#]/)[0];
+  if (sinQuery === origen[0]) return origen[0] + "/" + r;
+  return sinQuery.slice(0, sinQuery.lastIndexOf("/") + 1) + r;
 }
 function _playbackDirecto(html) {
   const m = /playbackURL\s*=\s*"([^"]+)"/.exec(html);
@@ -175,39 +114,200 @@ function _playbackOfuscado(html) {
   }
   return null;
 }
-function _m3u8Suelto(html) {
-  const m = /https?:\/\/[^'"<>\s]+\.m3u8[^'"<>\s]*/.exec(html);
-  return m ? m[0] : null;
+function _candidatas(html) {
+  var _a;
+  const limpio = html.replace(/\\\//g, "/").replace(/&amp;/g, "&");
+  const salida = [];
+  const sumar = (u) => {
+    if (u && !salida.includes(u)) salida.push(u);
+  };
+  sumar(_playbackDirecto(html));
+  sumar(_playbackOfuscado(html));
+  for (const m of (_a = limpio.match(/https?:\/\/[^'"<>\s\\]+\.m3u8[^'"<>\s\\]*/g)) != null ? _a : []) sumar(m);
+  return salida.slice(0, 3);
+}
+function _adentro(html, base) {
+  const salida = [];
+  const re = /<iframe[^>]+src=["']([^"']+)["']/gi;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    const u = resolverUrl(m[1].replace(/&amp;/g, "&"), base);
+    if (u && u !== base && !salida.includes(u)) salida.push(u);
+  }
+  return salida.slice(0, 3);
+}
+async function buscarVideo(pedir, url, desde, refererDe = (p) => p) {
+  let quedan = _TOPE_DE_PEDIDOS;
+  const vistas = [];
+  const traer = async (u, r) => {
+    if (quedan-- <= 0) return null;
+    try {
+      return await pedir(u, r);
+    } catch (e) {
+      return null;
+    }
+  };
+  const mirar = async (pagina, de, saltos) => {
+    if (saltos <= 0 || vistas.includes(pagina)) return null;
+    vistas.push(pagina);
+    const html = await traer(pagina, de);
+    if (html === null) return null;
+    const referer = refererDe(pagina);
+    if (html.trimStart().startsWith("#EXTM3U")) return { url: pagina, referer: de };
+    for (const c of _candidatas(html)) {
+      const cuerpo = await traer(c, referer);
+      if (cuerpo == null ? void 0 : cuerpo.trimStart().startsWith("#EXTM3U")) return { url: c, referer };
+    }
+    for (const otra of _adentro(html, pagina)) {
+      const v = await mirar(otra, pagina, saltos - 1);
+      if (v) return v;
+    }
+    return null;
+  };
+  return mirar(url, desde, _MAX_SALTOS);
+}
+
+// extensions/tudeporte/index.ts
+var BASE = "https://tudeporte.lat";
+var AGENDA_URL = BASE + "/agenda.json";
+async function _get(url, referer = BASE + "/", extra = {}) {
+  return sendMessage(
+    "request",
+    JSON.stringify([url, { method: "get", headers: __spreadValues({ Referer: referer }, extra) }])
+  );
+}
+function _b64(s) {
+  return CryptoJS.enc.Utf8.parse(s).toString(CryptoJS.enc.Base64);
+}
+function _fromB642(s) {
+  return CryptoJS.enc.Base64.parse(s).toString(CryptoJS.enc.Utf8);
+}
+var _ABSOLUTA2 = /^https?:\/\/[^\s/?#]+/i;
+function _origen(url) {
+  const m = _ABSOLUTA2.exec(url);
+  return m ? m[0] + "/" : url;
+}
+async function channels() {
+  return [];
+}
+var _cacheAgenda = null;
+var _AGENDA_TTL_MS = 9e4;
+function _objetivoDe(link) {
+  const m = /[?&](?:iframe|get)=([^&]+)/.exec(link);
+  if (!m) return _ABSOLUTA2.test(link) ? link : null;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch (e) {
+    return m[1];
+  }
+}
+function _inicioDe(dia, hora) {
+  const h = (hora || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(h)) return h;
+  const d = (dia || "").trim() || new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10);
+  return `${d}T${h}:00-05:00`;
+}
+function _equipos(titulo) {
+  const lados = titulo.split(/\s+vs\.?\s+/i);
+  if (lados.length !== 2) return null;
+  lados[0] = lados[0].slice(lados[0].lastIndexOf(":") + 1);
+  const salida = lados.map(
+    (l) => l.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\blos angeles\b/g, "la").split(/[^a-z0-9]+/).filter((p) => p.length > 1 && !_DE_RELLENO.includes(p))
+  );
+  return salida.some((p) => p.length === 0) ? null : salida;
+}
+var _DE_RELLENO = ["fc", "cf", "sc", "cd", "ac", "club", "de", "del", "the"];
+function _mismoEquipo(a, b) {
+  const [corto, largo] = a.length <= b.length ? [a, b] : [b, a];
+  return corto.every((p) => largo.includes(p));
+}
+function _mismoPartido(a, b) {
+  return _mismoEquipo(a[0], b[0]) && _mismoEquipo(a[1], b[1]) || _mismoEquipo(a[0], b[1]) && _mismoEquipo(a[1], b[0]);
+}
+function _juntarRepetidos(grupos) {
+  const salida = [];
+  for (const g of grupos) {
+    if (g.signals.length === 0) continue;
+    const hora = Date.parse(_inicioDe(g.entrada.date, g.entrada.time));
+    const equipos = _equipos(g.entrada.title);
+    const ya = equipos && salida.find((o) => o.hora === hora && o.equipos && _mismoPartido(o.equipos, equipos));
+    if (!ya) {
+      salida.push(__spreadProps(__spreadValues({}, g), { signals: [...g.signals], hora, equipos }));
+      continue;
+    }
+    for (const s of g.signals) {
+      if (!ya.signals.some((x) => x.id === s.id)) ya.signals.push(s);
+    }
+    if (g.entrada.title.length > ya.entrada.title.length) {
+      ya.entrada = g.entrada;
+      ya.equipos = equipos;
+    }
+  }
+  return salida;
+}
+async function schedule() {
+  const ahora = Date.now();
+  if (_cacheAgenda && _cacheAgenda.hasta > ahora) return _cacheAgenda.eventos;
+  const cruda = await _get(AGENDA_URL);
+  const lista = JSON.parse(cruda);
+  const grupos = /* @__PURE__ */ new Map();
+  for (const e of lista) {
+    const objetivo = _objetivoDe(e.link);
+    if (!objetivo) continue;
+    if (/\/drm\//i.test(objetivo)) continue;
+    if (/^https?:\/\/la18tv\.su\//i.test(objetivo)) continue;
+    const clave = `${e.category}|${e.title}|${e.date}|${e.time}`;
+    let g = grupos.get(clave);
+    if (!g) {
+      g = { entrada: e, signals: [] };
+      grupos.set(clave, g);
+    }
+    const id = _b64(objetivo);
+    if (g.signals.some((s) => s.id === id)) continue;
+    g.signals.push({ id, label: "" });
+  }
+  const eventos = [];
+  for (const { entrada: e, signals } of _juntarRepetidos([...grupos.values()])) {
+    if (signals.length === 0) continue;
+    signals.forEach((s, i) => s.label = `Se\xF1al ${i + 1}`);
+    const startsAt = _inicioDe(e.date, e.time);
+    const categoria = e.category.trim();
+    eventos.push({
+      // La clave ENTERA. Cortada a 32 caracteres alcanzaba solo para la
+      // categoría y el principio del título: dos partidos a la misma hora del
+      // mismo torneo chocaban (medido 2026-10-28: «DFB Pokal: Borussia
+      // Dortmund…» y «DFB Pokal: Borussia M'gladbach…»), y la app abría o
+      // refrescaba las señales del otro.
+      id: _b64(`${categoria}|${e.title}|${e.date}|${e.time}`),
+      title: e.title.trim(),
+      league: categoria || void 0,
+      startsAt,
+      signals
+    });
+  }
+  _cacheAgenda = { hasta: ahora + _AGENDA_TTL_MS, eventos };
+  return eventos;
 }
 async function resolveSignal(id) {
-  var _a, _b;
   let objetivo;
   try {
-    objetivo = _fromB64(id).trim();
+    objetivo = _fromB642(id).trim();
   } catch (e) {
     return [];
   }
-  if (!_ABSOLUTA.test(objetivo)) return [];
-  let html;
-  try {
-    html = await _get(objetivo, BASE + "/", { "Sec-Fetch-Dest": "iframe" });
-  } catch (e) {
-    return [];
-  }
-  const m3u8 = (_b = (_a = _playbackDirecto(html)) != null ? _a : _playbackOfuscado(html)) != null ? _b : _m3u8Suelto(html);
-  if (!m3u8) return [];
-  let cuerpo;
-  try {
-    cuerpo = await _get(m3u8, _origen(objetivo));
-  } catch (e) {
-    return [];
-  }
-  if (!cuerpo.trimStart().startsWith("#EXTM3U")) return [];
+  if (!_ABSOLUTA2.test(objetivo)) return [];
+  const video = await buscarVideo(
+    (url, desde) => _get(url, desde, { "Sec-Fetch-Dest": "iframe" }),
+    objetivo,
+    BASE + "/",
+    _origen
+  );
+  if (!video) return [];
   return [
     {
-      url: m3u8,
+      url: video.url,
       mimeType: "application/x-mpegURL",
-      headers: { Referer: _origen(objetivo) },
+      headers: { Referer: video.referer },
       nativo: true
     }
   ];

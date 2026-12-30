@@ -60,7 +60,7 @@
     {
       "name": "Fútbol Libre",
       "package": "io.prismhub.futbollibre",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "author": "PrismPlus",
       "type": "live",
       "icon": "",
@@ -69,8 +69,8 @@
       "webSite": "https://futbollibrefullhd.org",
       "license": "MIT",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/futbollibre.js",
-      "sha256": "078ee096cee8c81bd7af442ca3e2ca4a0584474c2e8c5d2a4b6aab2251891a39",
-      "signature": "wTH3RqcIPoE/00bSPWuXgT+Fhxlv6dulT4Iwua/gUwoug7HGzB7osXLG+asBOEWK7ZwM0wBY1CAuj/S0IJsyCg=="
+      "sha256": "23bd8a3a8aa100d22e94b6499c1a43f909af3cfc8e30be88d067383d70e5fb6a",
+      "signature": "g5p7s5qGVRQop2MRGI0MgovXAoRn1Ua6LKoADEWpX5eyG0oGwg0gs65YKa2TGZV1/Y5jgEWodeEhkQQ0kqkgAQ=="
     },
     {
       "name": "HentaiLA",
@@ -227,7 +227,7 @@
     {
       "name": "TuDeporte",
       "package": "io.prismhub.tudeporte",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "author": "PrismPlus",
       "type": "live",
       "icon": "",
@@ -236,8 +236,8 @@
       "webSite": "https://tudeporte.lat",
       "license": "MIT",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/tudeporte.js",
-      "sha256": "de5c37a9535a4e05ab3e8748b879aa2c92e9f784d3722a1a3e00d34387db5230",
-      "signature": "WQ3DceoS6Bp4EN6YNjOD9jDFSq/4d0De/96RCr57IX6+OJdLASR796qFuPPN1cJPib4DIbrTVTXx5W+GAu7sBw=="
+      "sha256": "ec3f436fa1de15727425457fcb8a3dd6335b49d940bb8ae27bad539d41293810",
+      "signature": "0yuRj9DddOF4tUtY/5nXKrbKXaNPHhXGsQUwgNQR7XaM5qVf+CbqcMsiNRj/SQ5yc/0zXcMURAgq8BQJaZIrDg=="
     },
     {
       "name": "TuMangaOnline",

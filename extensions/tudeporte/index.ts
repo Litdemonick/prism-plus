@@ -1,4 +1,5 @@
 import type { PrismLiveEvent, PrismLiveChannel, PrismLiveSignal, PrismStream } from '../../sdk/types';
+import { buscarVideo } from '../../sdk/en_vivo';
 
 // sendMessage("request", ...) usa el dio de PrismHub (con UA, cookies y
 // redirecciones), a diferencia de fetch() que usa http.Client básico.
@@ -73,7 +74,8 @@ interface _Entrada {
 // va directo al objetivo real que ya viene en el parámetro.
 function _objetivoDe(link: string): string | null {
   const m = /[?&](?:iframe|get)=([^&]+)/.exec(link);
-  if (!m) return null;
+  // Sin envoltorio, el enlace ya es la página del reproductor.
+  if (!m) return _ABSOLUTA.test(link) ? link : null;
   try {
     return decodeURIComponent(m[1]);
   } catch {
@@ -91,6 +93,69 @@ function _inicioDe(dia: string, hora: string): string {
   if (/^\d{4}-\d{2}-\d{2}T/.test(h)) return h;
   const d = (dia || '').trim() || new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
   return `${d}T${h}:00-05:00`;
+}
+
+// ─── El mismo partido con otro nombre ───────────────────────────────────────
+//
+// Medido 2026-12-29: la agenda junta varias fuentes y cada una lo escribe a su
+// manera («NBA: Bucks vs Thunder» y «NBA: Oklahoma City Thunder vs Milwaukee
+// Bucks»). Salía dos veces, cada una con la mitad de las señales: si una se
+// caía, las otras estaban en el otro. Son el mismo si empiezan a la misma hora y
+// los DOS equipos coinciden, en cualquier orden.
+interface _Grupo { entrada: _Entrada; signals: PrismLiveSignal[] }
+
+function _equipos(titulo: string): string[][] | null {
+  const lados = titulo.split(/\s+vs\.?\s+/i);
+  if (lados.length !== 2) return null;
+  lados[0] = lados[0].slice(lados[0].lastIndexOf(':') + 1);
+  const salida = lados.map((l) =>
+    l
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\blos angeles\b/g, 'la')
+      .split(/[^a-z0-9]+/)
+      .filter((p) => p.length > 1 && !_DE_RELLENO.includes(p)),
+  );
+  return salida.some((p) => p.length === 0) ? null : salida;
+}
+const _DE_RELLENO = ['fc', 'cf', 'sc', 'cd', 'ac', 'club', 'de', 'del', 'the'];
+
+function _mismoEquipo(a: string[], b: string[]): boolean {
+  const [corto, largo] = a.length <= b.length ? [a, b] : [b, a];
+  return corto.every((p) => largo.includes(p));
+}
+
+function _mismoPartido(a: string[][], b: string[][]): boolean {
+  return (
+    (_mismoEquipo(a[0], b[0]) && _mismoEquipo(a[1], b[1])) ||
+    (_mismoEquipo(a[0], b[1]) && _mismoEquipo(a[1], b[0]))
+  );
+}
+
+function _juntarRepetidos(grupos: _Grupo[]): _Grupo[] {
+  const salida: (_Grupo & { hora: number; equipos: string[][] | null })[] = [];
+  for (const g of grupos) {
+    if (g.signals.length === 0) continue;
+    const hora = Date.parse(_inicioDe(g.entrada.date, g.entrada.time));
+    const equipos = _equipos(g.entrada.title);
+    const ya =
+      equipos &&
+      salida.find((o) => o.hora === hora && o.equipos && _mismoPartido(o.equipos, equipos));
+    if (!ya) {
+      salida.push({ ...g, signals: [...g.signals], hora, equipos });
+      continue;
+    }
+    for (const s of g.signals) {
+      if (!ya.signals.some((x) => x.id === s.id)) ya.signals.push(s);
+    }
+    // El nombre más completo es el que mejor dice quiénes juegan.
+    if (g.entrada.title.length > ya.entrada.title.length) {
+      ya.entrada = g.entrada;
+      ya.equipos = equipos;
+    }
+  }
+  return salida;
 }
 
 export async function schedule(): Promise<PrismLiveEvent[]> {
@@ -113,21 +178,24 @@ export async function schedule(): Promise<PrismLiveEvent[]> {
     // app. Ofrecerlas era mostrar señales que nunca arrancan: se dejan fuera,
     // y un partido que solo tenía esas no aparece.
     if (/\/drm\//i.test(objetivo)) continue;
+    // Medido 2026-12-29: la18tv.su solo entrega el vídeo dentro de su propia
+    // página, después de comprobar al navegador. Acá no abre nunca.
+    if (/^https?:\/\/la18tv\.su\//i.test(objetivo)) continue;
     const clave = `${e.category}|${e.title}|${e.date}|${e.time}`;
     let g = grupos.get(clave);
     if (!g) {
       g = { entrada: e, signals: [] };
       grupos.set(clave, g);
     }
-    g.signals.push({
-      id: _b64(objetivo),
-      label: `Señal ${g.signals.length + 1}`,
-    });
+    const id = _b64(objetivo);
+    if (g.signals.some((s) => s.id === id)) continue;
+    g.signals.push({ id, label: '' });
   }
 
   const eventos: PrismLiveEvent[] = [];
-  for (const { entrada: e, signals } of grupos.values()) {
+  for (const { entrada: e, signals } of _juntarRepetidos([...grupos.values()])) {
     if (signals.length === 0) continue;
+    signals.forEach((s, i) => (s.label = `Señal ${i + 1}`));
     // Hora del sitio: America/Bogota (UTC-5, sin horario de verano) —
     // medido en el propio JS de su página "multiscreen"
     // (convertirHoraAZonaLocal usa ese huso para pasarla a la del usuario).
@@ -186,102 +254,6 @@ export async function schedule(): Promise<PrismLiveEvent[]> {
 // iframe` — sin ella devuelven un 403 "Access Restricted" explícito,
 // pidiendo justamente eso.
 
-function _playbackDirecto(html: string): string | null {
-  const m = /playbackURL\s*=\s*"([^"]+)"/.exec(html);
-  return m ? m[1].replace(/\\\//g, '/') : null;
-}
-
-// ─── El cifrado de los reproductores (medido de nuevo 2026-12-20) ─────────
-//
-// Todos usan la misma idea con distinta ropa: una lista de pares
-// [orden, base64]; cada base64 da una cadena con dígitos, a ese número se le
-// resta `k` (la suma de dos funciones que devuelven un número) y sale UN
-// carácter. Dos formas vistas:
-//
-//   · streamxhd1.com  → `ok=[[...]]; var k=AbC()+DeF();` con
-//     `function AbC(){return 65626;}` aparte. La página trae TRES listas así
-//     (la del vídeo y dos de publicidad): se prueban todas y vale la que da
-//     una dirección .m3u8.
-//   · streamtp99a.sbs → `var data=[[...]],k=(function X(){return N})()+
-//     (function Y(){return M})();` y lo que sale no es la dirección sino un
-//     JSON de configuración del reproductor con la dirección en `src`.
-//
-// Los nombres cambian en cada respuesta: se busca la FORMA, no el nombre.
-const _LISTA = /(\w+)\s*=\s*(\[\[\s*\d+\s*,\s*"[A-Za-z0-9+/=]+"\s*\](?:\s*,\s*\[\s*\d+\s*,\s*"[A-Za-z0-9+/=]+"\s*\])*\s*\])/g;
-
-function _kDespuesDe(html: string, desde: number): number | null {
-  const resto = html.slice(desde, desde + 4000);
-  const enLinea =
-    /k\s*=\s*\(function\s*\w*\s*\(\)\s*\{\s*return\s+(\d+)\s*;?\s*\}\)\(\)\s*\+\s*\(function\s*\w*\s*\(\)\s*\{\s*return\s+(\d+)\s*;?\s*\}\)\(\)/.exec(
-      resto,
-    );
-  if (enLinea) return parseInt(enLinea[1], 10) + parseInt(enLinea[2], 10);
-  const llamadas = /k\s*=\s*(\w+)\(\)\s*\+\s*(\w+)\(\)/.exec(resto);
-  if (!llamadas) return null;
-  const numeroDe = (nombre: string): number | null => {
-    const m = new RegExp(
-      'function\\s+' + nombre + '\\s*\\(\\)\\s*\\{\\s*return\\s+(\\d+)',
-    ).exec(html);
-    return m ? parseInt(m[1], 10) : null;
-  };
-  const a = numeroDe(llamadas[1]);
-  const b = numeroDe(llamadas[2]);
-  return a === null || b === null ? null : a + b;
-}
-
-function _descifrar(lista: string, k: number): string | null {
-  let pares: [number, string][];
-  try {
-    pares = JSON.parse(lista);
-  } catch {
-    return null;
-  }
-  pares.sort((a, b) => a[0] - b[0]);
-  let salida = '';
-  for (const [, v] of pares) {
-    const digitos = _fromB64(v).replace(/\D/g, '');
-    if (!digitos) return null;
-    salida += String.fromCharCode(parseInt(digitos, 10) - k);
-  }
-  return salida;
-}
-
-function _m3u8De(texto: string): string | null {
-  const t = texto.trim();
-  if (/^https?:\/\/\S+\.m3u8/i.test(t)) return t;
-  if (!t.startsWith('{')) return null;
-  try {
-    const cfg = JSON.parse(t) as Record<string, unknown>;
-    for (const clave of ['src', 'source', 'file', 'url']) {
-      const v = cfg[clave];
-      if (typeof v === 'string' && /\.m3u8/i.test(v)) return v;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-function _playbackOfuscado(html: string): string | null {
-  _LISTA.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = _LISTA.exec(html)) !== null) {
-    // `k` se busca DESPUÉS de la lista: la de streamtp99a pasa de 5000
-    // caracteres y contando desde su comienzo quedaba fuera del tramo.
-    const k = _kDespuesDe(html, m.index + m[0].length);
-    if (k === null) continue;
-    const texto = _descifrar(m[2], k);
-    const url = texto ? _m3u8De(texto) : null;
-    if (url) return url;
-  }
-  return null;
-}
-
-function _m3u8Suelto(html: string): string | null {
-  const m = /https?:\/\/[^'"<>\s]+\.m3u8[^'"<>\s]*/.exec(html);
-  return m ? m[0] : null;
-}
-
 export async function resolveSignal(id: string): Promise<PrismStream[]> {
   let objetivo: string;
   try {
@@ -291,33 +263,20 @@ export async function resolveSignal(id: string): Promise<PrismStream[]> {
   }
   if (!_ABSOLUTA.test(objetivo)) return [];
 
-  let html: string;
-  try {
-    html = await _get(objetivo, BASE + '/', { 'Sec-Fetch-Dest': 'iframe' });
-  } catch {
-    return [];
-  }
-
-  const m3u8 = _playbackDirecto(html) ?? _playbackOfuscado(html) ?? _m3u8Suelto(html);
-  if (!m3u8) return [];
-
-  // No alcanza con ENCONTRAR el texto de la URL — hay que cargarla. Un
-  // dominio caído o con TLS rechazado deja el texto en la página igual, y
-  // sin esta comprobación "nativo" mentiría (medido con la18hd.su/fubo18,
-  // que responde así).
-  let cuerpo: string;
-  try {
-    cuerpo = await _get(m3u8, _origen(objetivo));
-  } catch {
-    return [];
-  }
-  if (!cuerpo.trimStart().startsWith('#EXTM3U')) return [];
+  // El vídeo se pide como lo pediría la página que lo muestra: con su origen.
+  const video = await buscarVideo(
+    (url, desde) => _get(url, desde, { 'Sec-Fetch-Dest': 'iframe' }),
+    objetivo,
+    BASE + '/',
+    _origen,
+  );
+  if (!video) return [];
 
   return [
     {
-      url: m3u8,
+      url: video.url,
       mimeType: 'application/x-mpegURL',
-      headers: { Referer: _origen(objetivo) },
+      headers: { Referer: video.referer },
       nativo: true,
     },
   ];
