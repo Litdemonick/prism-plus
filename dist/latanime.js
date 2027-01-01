@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LatAnime
-// @version      1.1.13
+// @version      1.1.14
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -725,24 +725,42 @@ function _unaPorSerie(items) {
   return salida;
 }
 function _parseRecientes(html) {
+  var _a, _b, _c, _d;
   const i = html.search(/A.adidos recientemente/);
   if (i < 0) return [];
   const items = [];
-  const re = (
-    // h2 o h3: las tarjetas de la portada pasaron a <h3> (2026-12-23).
-    /<a href="([^"]*\/ver\/[^"]+)">[\s\S]{0,600}?data-src="([^"]+)"[\s\S]{0,800}?<h[23][^>]*>([^<]+)<\/h[23]>/g
-  );
-  for (const m of html.slice(i).matchAll(re)) {
-    const crudo = decodeEntities(m[3].trim());
+  for (const trozo of html.slice(i).split(/<a href="(?=[^"]*\/ver\/)/).slice(1)) {
+    const url = (_a = /^[^"]+/.exec(trozo)) == null ? void 0 : _a[0];
+    const nombre = /<h[23][^>]*>([^<]+)<\/h[23]>/.exec(trozo);
+    if (!url || !nombre) continue;
+    const bloque = trozo.slice(0, nombre.index);
+    const portada = (_d = (_b = /data-src="([^"]+)"/.exec(bloque)) == null ? void 0 : _b[1]) != null ? _d : (_c = /<img[^>]*\ssrc="([^"]+)"/.exec(bloque)) == null ? void 0 : _c[1];
+    const crudo = decodeEntities(nombre[1].trim());
     const partes = /^Episodio\s+(\d+)\s*-\s*(.+)$/i.exec(crudo);
     items.push({
       title: partes ? partes[2] : crudo,
-      url: m[1],
-      cover: m[2],
+      url,
+      cover: portada ? _fullUrl(portada) : void 0,
       update: partes ? `Ep. ${partes[1]}` : void 0
     });
   }
   return items;
+}
+var _portadas = /* @__PURE__ */ new Map();
+var _TOPE_PORTADAS = 400;
+function _recordarPortada(slug, portada) {
+  if (!_portadas.has(slug) && _portadas.size >= _TOPE_PORTADAS) {
+    const vieja = _portadas.keys().next().value;
+    if (vieja !== void 0) _portadas.delete(vieja);
+  }
+  _portadas.set(slug, portada);
+}
+function _juntarPortadas(html) {
+  var _a;
+  for (const m of html.matchAll(/<a [^>]*href="[^"]*\/anime\/([^"/?#]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+    const portada = (_a = /(?:data-)?src="([^"]*\/thumbs\/imagen\/[^"]+)"/.exec(m[2])) == null ? void 0 : _a[1];
+    if (portada) _recordarPortada(m[1], _fullUrl(portada));
+  }
 }
 async function _conPortadaVertical(items) {
   const slugDe = (url) => {
@@ -751,9 +769,7 @@ async function _conPortadaVertical(items) {
   };
   const pendientes = [
     ...new Set(items.map((x) => slugDe(x.url)).filter((x) => !!x))
-  ];
-  if (!pendientes.length) return items;
-  const portadas = /* @__PURE__ */ new Map();
+  ].filter((slug) => !_portadas.has(slug));
   let vencido = false;
   const plazo = new Promise(
     (r) => setTimeout(() => {
@@ -768,26 +784,32 @@ async function _conPortadaVertical(items) {
       try {
         const html = await _get(`${BASE}/anime/${slug}`);
         const m = /(?:data-)?src="([^"]*thumbs\/imagen\/[^"]+)"/.exec(html);
-        if (m) portadas.set(slug, m[1]);
+        if (m) _recordarPortada(slug, _fullUrl(m[1]));
       } catch (e) {
       }
     }
   };
-  await Promise.race([
+  if (pendientes.length) await Promise.race([
     Promise.all([obrero(), obrero(), obrero(), obrero(), obrero(), obrero()]),
     plazo
   ]);
   return items.map((x) => {
     const slug = slugDe(x.url);
-    const mejor = slug ? portadas.get(slug) : void 0;
+    const mejor = slug ? _portadas.get(slug) : void 0;
     return mejor ? __spreadProps(__spreadValues({}, x), { cover: mejor }) : x;
   });
 }
 async function latest(page) {
   if (page <= 1) {
     try {
-      const portada = await _get(BASE);
+      const [portada, enEmision] = await Promise.all([
+        _get(BASE),
+        // Solo ayuda con las portadas: si falla, se piden ficha por ficha.
+        _get(`${BASE}/emision`).catch(() => "")
+      ]);
       const recientes = _parseRecientes(portada);
+      _juntarPortadas(portada);
+      _juntarPortadas(enEmision);
       if (recientes.length) return await _conPortadaVertical(_unaPorSerie(recientes));
     } catch (e) {
     }
@@ -945,7 +967,7 @@ async function _serieDelEpisodio(url) {
   }
 }
 async function detail(url) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
   if (url.indexOf("/ver/") >= 0) {
     const serie = await _serieDelEpisodio(url);
     if (serie) url = serie;
@@ -954,13 +976,14 @@ async function detail(url) {
   const title = decodeEntities(
     ((_d = (_c = (_a = /<h1[^>]*>([^<]+)<\/h1>/i.exec(html)) == null ? void 0 : _a[1]) != null ? _c : (_b = /<h2[^>]*>([^<]+)<\/h2>/i.exec(html)) == null ? void 0 : _b[1]) != null ? _d : "").trim()
   );
-  const coverM = (_e = /class="serieimgficha"[\s\S]{0,200}?<img[^>]*src="([^"]+)"/i.exec(html)) == null ? void 0 : _e[1];
+  const coverM = (_f = (_e = /class="(?:serieimgficha|ficha-cartel)[^"]*"[\s\S]{0,200}?<img[^>]*src="([^"]+)"/i.exec(html)) != null ? _e : /src="([^"]*\/thumbs\/imagen\/[^"]+)"/i.exec(html)) == null ? void 0 : _f[1];
   const description = decodeEntities(
-    stripTags((_g = (_f = /<p class="my-2 opacity-75[^"]*"[^>]*>([\s\S]*?)<\/p>/i.exec(html)) == null ? void 0 : _f[1]) != null ? _g : "").trim()
+    stripTags((_h = (_g = /<p class="my-2 opacity-75[^"]*"[^>]*>([\s\S]*?)<\/p>/i.exec(html)) == null ? void 0 : _g[1]) != null ? _h : "").trim()
   );
+  const pie = html.search(/<footer[\s>]/i);
   const genres = [];
-  for (const m of html.matchAll(
-    /href="https:\/\/latanime\.org\/genero\/[^"]*"[^>]*>\s*(?:<div[^>]*>\s*)?([^<]{2,30})</g
+  for (const m of (pie > 0 ? html.slice(0, pie) : html).matchAll(
+    /href="https:\/\/latanime\.org\/genero\/[^"]*"[^>]*>\s*(?:<(?:div|span)[^>]*>\s*)?([^<]{2,30})</g
   )) {
     const g = decodeEntities(m[1].trim());
     if (g && genres.indexOf(g) === -1) genres.push(g);
@@ -979,7 +1002,7 @@ async function detail(url) {
     title: `Episodio ${e.n}`,
     url: e.url
   }));
-  const estado = (_i = (_h = /class="btn-estado[^"]*"[\s\S]{0,320}?<\/svg>\s*([A-Za-zÁÉÍÓÚáéíóúñÑ]+)/i.exec(html)) == null ? void 0 : _h[1]) == null ? void 0 : _i.toLowerCase();
+  const estado = (_j = (_i = /class="btn-estado[^"]*"[\s\S]{0,1200}?<\/svg>\s*([A-Za-zÁÉÍÓÚáéíóúñÑ]+)/i.exec(html)) == null ? void 0 : _i[1]) == null ? void 0 : _j.toLowerCase();
   const status = estado === "emision" || estado === "emisi\xF3n" ? "ongoing" : estado === "finalizado" ? "completed" : estado === "estreno" || estado === "proximamente" || estado === "pr\xF3ximamente" ? "upcoming" : void 0;
   return {
     title,

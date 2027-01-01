@@ -104,18 +104,25 @@ function _parseRecientes(html: string): PrismItem[] {
   const i = html.search(/A.adidos recientemente/);
   if (i < 0) return [];
   const items: PrismItem[] = [];
-  const re =
+  // Tarjeta por tarjeta. Las cuatro primeras, las recien salidas, traen la
+  // imagen en `src` sin diferir; las demas en `data-src`. Exigir `data-src`
+  // dejaba afuera justo esas cuatro (medido 2027-01-01: 32 de 36).
+  for (const trozo of html.slice(i).split(/<a href="(?=[^"]*\/ver\/)/).slice(1)) {
+    const url = /^[^"]+/.exec(trozo)?.[0];
     // h2 o h3: las tarjetas de la portada pasaron a <h3> (2026-12-23).
-    /<a href="([^"]*\/ver\/[^"]+)">[\s\S]{0,600}?data-src="([^"]+)"[\s\S]{0,800}?<h[23][^>]*>([^<]+)<\/h[23]>/g;
-  for (const m of html.slice(i).matchAll(re)) {
-    const crudo = decodeEntities(m[3].trim());
+    const nombre = /<h[23][^>]*>([^<]+)<\/h[23]>/.exec(trozo);
+    if (!url || !nombre) continue;
+    const bloque = trozo.slice(0, nombre.index);
+    const portada =
+      /data-src="([^"]+)"/.exec(bloque)?.[1] ?? /<img[^>]*\ssrc="([^"]+)"/.exec(bloque)?.[1];
+    const crudo = decodeEntities(nombre[1].trim());
     // «Episodio 15 - Nombre». Si no viniera con ese formato se deja tal cual:
     // mejor sin etiqueta que inventando una.
     const partes = /^Episodio\s+(\d+)\s*-\s*(.+)$/i.exec(crudo);
     items.push({
       title: partes ? partes[2] : crudo,
-      url: m[1],
-      cover: m[2],
+      url,
+      cover: portada ? _fullUrl(portada) : undefined,
       update: partes ? `Ep. ${partes[1]}` : undefined,
     });
   }
@@ -138,16 +145,15 @@ function _parseRecientes(html: string): PrismItem[] {
  * cambiando la ruta, como si se puede en TioAnime. Tampoco sirve el slug pelado:
  * sin numero el sitio contesta 500.
  *
- * ── Por que la ficha de la serie y no el catalogo ───────────────────────────
+ * ── De donde sale ───────────────────────────────────────────────────────────
  *
- * Se probo leer `/animes` una sola vez y armar un mapa slug -> portada. Sale
- * barato pero solo cubre 20 de 29: las series de temporada larga ya no estan en
- * la primera pagina del catalogo. Media fila nitida y media borrosa se ve peor
- * que toda pareja.
+ * Antes se abria la ficha de CADA serie: unos 30 pedidos por carga, que en un
+ * televisor lento eran segundos. Medido el 2027-01-01: la misma portada, mas
+ * abajo, y la pagina «En emision» ya traen la vertical de la mitad. Con esa
+ * pagina sola —un pedido, a la vez que la portada— quedan unas 14 fichas, las
+ * de doblajes viejos que no estan en ningun listado corto.
  *
- * La ficha de cada serie siempre la tiene. Son ~29 pedidos, y de a seis tardan
- * 1,8 s medidos contra el sitio en vivo. El puente de la app indexa las
- * respuestas por `callId`, asi que varios pedidos a la vez son seguros.
+ * Lo ya averiguado se recuerda: una portada no cambia de un rato para otro.
  *
  * ── El plazo ────────────────────────────────────────────────────────────────
  *
@@ -156,6 +162,27 @@ function _parseRecientes(html: string): PrismItem[] {
  * devuelve lo que haya llegado y el resto se queda con el banner. Nunca se
  * espera de mas, y nunca se pierde un item por no haber conseguido su portada.
  */
+const _portadas = new Map<string, string>();
+const _TOPE_PORTADAS = 400;
+
+function _recordarPortada(slug: string, portada: string): void {
+  if (!_portadas.has(slug) && _portadas.size >= _TOPE_PORTADAS) {
+    const vieja = _portadas.keys().next().value;
+    if (vieja !== undefined) _portadas.delete(vieja);
+  }
+  _portadas.set(slug, portada);
+}
+
+/** Las portadas verticales que ya trae una pagina con tarjetas de series. */
+function _juntarPortadas(html: string): void {
+  // Hasta el cierre de CADA enlace: un enlace suelto, sin imagen, no puede
+  // quedarse con la portada de la tarjeta que viene despues.
+  for (const m of html.matchAll(/<a [^>]*href="[^"]*\/anime\/([^"/?#]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+    const portada = /(?:data-)?src="([^"]*\/thumbs\/imagen\/[^"]+)"/.exec(m[2])?.[1];
+    if (portada) _recordarPortada(m[1], _fullUrl(portada));
+  }
+}
+
 async function _conPortadaVertical(items: PrismItem[]): Promise<PrismItem[]> {
   const slugDe = (url: string) =>
     /\/ver\/([a-z0-9-]+)-episodio-\d+/i.exec(url)?.[1] ?? null;
@@ -164,10 +191,8 @@ async function _conPortadaVertical(items: PrismItem[]): Promise<PrismItem[]> {
   // distintas pero a veces comparten ficha— asi que se pide una sola vez.
   const pendientes = [
     ...new Set(items.map((x) => slugDe(x.url)).filter((x): x is string => !!x)),
-  ];
-  if (!pendientes.length) return items;
+  ].filter((slug) => !_portadas.has(slug));
 
-  const portadas = new Map<string, string>();
   let vencido = false;
   const plazo = new Promise<void>((r) =>
     setTimeout(() => {
@@ -183,22 +208,22 @@ async function _conPortadaVertical(items: PrismItem[]): Promise<PrismItem[]> {
       try {
         const html = await _get(`${BASE}/anime/${slug}`);
         const m = /(?:data-)?src="([^"]*thumbs\/imagen\/[^"]+)"/.exec(html);
-        if (m) portadas.set(slug, m[1]);
+        if (m) _recordarPortada(slug, _fullUrl(m[1]));
       } catch {
         // Esta serie se queda con su banner. Una ficha caida no puede dejar sin
-        // portada a las otras veintiocho.
+        // portada a las demas.
       }
     }
   };
 
-  await Promise.race([
+  if (pendientes.length) await Promise.race([
     Promise.all([obrero(), obrero(), obrero(), obrero(), obrero(), obrero()]),
     plazo,
   ]);
 
   return items.map((x) => {
     const slug = slugDe(x.url);
-    const mejor = slug ? portadas.get(slug) : undefined;
+    const mejor = slug ? _portadas.get(slug) : undefined;
     return mejor ? { ...x, cover: mejor } : x;
   });
 }
@@ -213,8 +238,14 @@ export async function latest(page: number): Promise<PrismItem[]> {
   // Desde la pagina 2 sigue por el catalogo: la portada no se pagina.
   if (page <= 1) {
     try {
-      const portada = await _get(BASE);
+      const [portada, enEmision] = await Promise.all([
+        _get(BASE),
+        // Solo ayuda con las portadas: si falla, se piden ficha por ficha.
+        _get(`${BASE}/emision`).catch(() => ''),
+      ]);
       const recientes = _parseRecientes(portada);
+      _juntarPortadas(portada);
+      _juntarPortadas(enEmision);
       if (recientes.length) return await _conPortadaVertical(_unaPorSerie(recientes));
     } catch {
       // Sin portada se sigue por el catalogo, que es lo que hacia antes.
@@ -429,8 +460,13 @@ export async function detail(url: string): Promise<PrismDetail> {
       '').trim(),
   );
   // La portada de la ficha sí va en `src` (no es diferida como las del
-  // catálogo), dentro del bloque `serieimgficha`.
-  const coverM = /class="serieimgficha"[\s\S]{0,200}?<img[^>]*src="([^"]+)"/i.exec(html)?.[1];
+  // catálogo). El bloque se llamaba `serieimgficha` y desde el 2027-01 es
+  // `ficha-cartel`: se aceptan los dos, y si cambia otra vez queda la imagen
+  // vertical de la página, que siempre es de `/thumbs/imagen/`.
+  const coverM = (
+    /class="(?:serieimgficha|ficha-cartel)[^"]*"[\s\S]{0,200}?<img[^>]*src="([^"]+)"/i.exec(html) ??
+    /src="([^"]*\/thumbs\/imagen\/[^"]+)"/i.exec(html)
+  )?.[1];
 
   // Por el comienzo de la clase: en 2026-12 le sumaron « sinopsis» y un id, y
   // la sinopsis salía vacía en todas las obras.
@@ -438,11 +474,15 @@ export async function detail(url: string): Promise<PrismDetail> {
     stripTags(/<p class="my-2 opacity-75[^"]*"[^>]*>([\s\S]*?)<\/p>/i.exec(html)?.[1] ?? '').trim(),
   );
 
-  // El texto va dentro de un <div> propio: <a href="/genero/x"><div class="btn">
-  // Acción</div></a>. Sin contemplar ese div la lista salía siempre vacía.
+  // El texto va dentro de un <div> propio, o de un <span> desde el 2027-01:
+  // <a href="/genero/x"><span class="chip-genero">Acción</span></a>.
+  //
+  // Solo hasta el pie: ahí el sitio lista TODOS sus géneros, y cada obra salía
+  // con los cincuenta (medido 2027-01-01).
+  const pie = html.search(/<footer[\s>]/i);
   const genres: string[] = [];
-  for (const m of html.matchAll(
-    /href="https:\/\/latanime\.org\/genero\/[^"]*"[^>]*>\s*(?:<div[^>]*>\s*)?([^<]{2,30})</g,
+  for (const m of (pie > 0 ? html.slice(0, pie) : html).matchAll(
+    /href="https:\/\/latanime\.org\/genero\/[^"]*"[^>]*>\s*(?:<(?:div|span)[^>]*>\s*)?([^<]{2,30})</g,
   )) {
     const g = decodeEntities(m[1].trim());
     if (g && genres.indexOf(g) === -1) genres.push(g);
@@ -466,7 +506,9 @@ export async function detail(url: string): Promise<PrismDetail> {
     url: e.url,
   }));
 
-  const estado = /class="btn-estado[^"]*"[\s\S]{0,320}?<\/svg>\s*([A-Za-zÁÉÍÓÚáéíóúñÑ]+)/i
+  // El dibujo que va delante creció en 2027-01 (más de 320 letras): sin margen
+  // el estado se perdía.
+  const estado = /class="btn-estado[^"]*"[\s\S]{0,1200}?<\/svg>\s*([A-Za-zÁÉÍÓÚáéíóúñÑ]+)/i
     .exec(html)?.[1]
     ?.toLowerCase();
   const status: PrismDetail['status'] =
