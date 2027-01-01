@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.13
+// @version      1.0.14
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -331,6 +331,10 @@ function anotarEmbed(master, embed) {
   }
   embedDeArchivo.set(fr, embed);
 }
+var enProceso = /* @__PURE__ */ new Set();
+function seEstaProcesando(embed) {
+  return enProceso.has(embed);
+}
 async function resolver2(pedida, referer) {
   var _a, _b, _c, _d, _e;
   const url = (_a = embedDeResuelta(pedida)) != null ? _a : pedida;
@@ -352,6 +356,11 @@ async function resolver2(pedida, referer) {
   const destino = form.action ? direccionAbsoluta(form.action, url) : url;
   const res = await enviar(destino, url, camposAUrlencoded(form.campos));
   if (!res) return null;
+  if (/id=["']enc_pp["']/.test(res.body)) {
+    enProceso.add(url);
+    return null;
+  }
+  enProceso.delete(url);
   const grant = leerCredencial(res.body);
   const guard = (_c = (_b = grant == null ? void 0 : grant.credential) != null ? _b : leerGuard(res.body, res.headers)) != null ? _c : previo;
   if (guard && guard !== previo) guardarGuard(url, guard);
@@ -1018,11 +1027,14 @@ async function uno(url, referer) {
   const r = await resolver3(url, referer);
   return r ? { url: r.url, headers: r.headers, nativo: true } : null;
 }
+function porQueNo(embeds) {
+  return embeds.every(seEstaProcesando) ? "video_en_proceso" : "servidores_no_disponibles";
+}
 async function reproducir(url) {
   const embed = embedDeResuelta(url) || embedPropio(url) || (servidorDe(url) ? url : null);
   if (embed) {
     const s = await uno(embed, "https://inkapelis.cyou/");
-    return s ? { streams: [s] } : { streams: [], reason: "servidores_no_disponibles" };
+    return s ? { streams: [s] } : { streams: [], reason: porQueNo([embed]) };
   }
   const ref = referenciaDe(url);
   if (ref.clase === "tv" && !(ref.temporada && ref.episodio)) {
@@ -1064,7 +1076,7 @@ async function reproducir(url) {
     usados[base] = (usados[base] || 0) + 1;
     streams.push(__spreadProps(__spreadValues({}, r), { quality: usados[base] > 1 ? `${base} ${usados[base]}` : base }));
   });
-  if (!streams.length) return { streams: [], reason: "servidores_no_disponibles" };
+  if (!streams.length) return { streams: [], reason: porQueNo(enlaces.map((e) => e.url)) };
   return { streams };
 }
 

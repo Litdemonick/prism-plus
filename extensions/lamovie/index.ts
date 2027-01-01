@@ -12,7 +12,7 @@ import type {
 declare function sendMessage(channel: string, data: string): Promise<string>;
 
 import { resolver as resolverServidor, servidorDe, SERVIDORES } from './servidores';
-import { embedDeResuelta } from './servidores/vimeos';
+import { embedDeResuelta, seEstaProcesando } from './servidores/vimeos';
 import { portadaCorregida } from './portadas';
 import { elegidos } from '../../sdk/varios';
 
@@ -834,11 +834,16 @@ export function volverAResolver(url: string): boolean {
   return embedDeResuelta(url) !== null;
 }
 
+/** Por qué ninguno dio vídeo. */
+function _porQueNo(embeds: string[]): string {
+  return embeds.every(seEstaProcesando) ? 'video_en_proceso' : 'servidores_no_disponibles';
+}
+
 export async function watch(url: string): Promise<PrismWatch> {
   // Llega la dirección de un embed suelto (cambio de servidor desde la app).
   if (servidorDe(url)) {
     const s = await _resolver(url);
-    return s ? { streams: [s.stream] } : { streams: [], reason: 'servidores_no_disponibles' };
+    return s ? { streams: [s.stream] } : { streams: [], reason: _porQueNo([embedDeResuelta(url) ?? url]) };
   }
 
   const ref = _referenciaDe(url);
@@ -863,6 +868,6 @@ export async function watch(url: string): Promise<PrismWatch> {
   propios.sort((a, b) => orden(a.url) - orden(b.url));
   const resueltos = await Promise.all(propios.map((e) => _resolver(e.url, e.lang).catch(() => null)));
   const streams = _sinDuplicados(resueltos.filter((x): x is Resuelto => !!x));
-  if (!streams.length) return { streams: [], reason: 'servidores_no_disponibles' };
+  if (!streams.length) return { streams: [], reason: _porQueNo(propios.map((e) => e.url)) };
   return { streams };
 }

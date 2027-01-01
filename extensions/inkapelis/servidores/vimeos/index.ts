@@ -134,6 +134,18 @@ function anotarEmbed(master: string, embed: string): void {
   embedDeArchivo.set(fr, embed);
 }
 
+// ── Recién subido ────────────────────────────────────────────────────────────
+//
+// Un título nuevo aparece en el sitio antes de que Vimeos termine de
+// prepararlo: el reproductor dice «El video se está procesando» (visto el
+// 2027-01-01 con Hotel sin salida). No está caído ni borrado, y se dice así.
+const enProceso = new Set<string>();
+
+/** Si lo último que contestó ese embed fue que todavía se está procesando. */
+export function seEstaProcesando(embed: string): boolean {
+  return enProceso.has(embed);
+}
+
 export async function resolver(
   pedida: string,
   referer: string,
@@ -165,6 +177,11 @@ export async function resolver(
   const destino = form.action ? direccionAbsoluta(form.action, url) : url;
   const res = await enviar(destino, url, camposAUrlencoded(form.campos));
   if (!res) return null;
+  if (/id=["']enc_pp["']/.test(res.body)) {
+    enProceso.add(url);
+    return null;
+  }
+  enProceso.delete(url);
 
   // 5. La credencial, y con ella la dirección.
   const grant = leerCredencial(res.body);

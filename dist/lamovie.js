@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LaMovie
-// @version      1.5.9
+// @version      1.5.10
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -268,8 +268,26 @@ function grantValido(master, host) {
   }
 }
 function embedDeResuelta(url) {
+  var _a;
   const m = /\/hls2\/[^?]*\?(?:[^#]*&)?fr=([a-z0-9]+)/i.exec(url);
-  return m ? `https://vimeos.net/embed-${m[1]}.html` : null;
+  if (!m) return null;
+  return (_a = embedDeArchivo.get(m[1])) != null ? _a : `https://vimeos.net/embed-${m[1]}.html`;
+}
+var embedDeArchivo = /* @__PURE__ */ new Map();
+var TOPE_DE_EMBEDS = 200;
+function anotarEmbed(master, embed) {
+  var _a, _b;
+  const fr = (_a = /[?&]fr=([a-z0-9]+)/i.exec(master)) == null ? void 0 : _a[1];
+  if (!fr || fr === ((_b = /embed-([a-z0-9]+)/i.exec(embed)) == null ? void 0 : _b[1])) return;
+  if (embedDeArchivo.size >= TOPE_DE_EMBEDS) {
+    const viejo = embedDeArchivo.keys().next().value;
+    if (viejo !== void 0) embedDeArchivo.delete(viejo);
+  }
+  embedDeArchivo.set(fr, embed);
+}
+var enProceso = /* @__PURE__ */ new Set();
+function seEstaProcesando(embed) {
+  return enProceso.has(embed);
 }
 async function resolver(pedida, referer) {
   var _a, _b, _c, _d, _e;
@@ -283,12 +301,20 @@ async function resolver(pedida, referer) {
     html,
     previo ? __spreadProps(__spreadValues({}, delHost), { "X-XVS-Playback": previo }) : delHost
   );
-  if (directo) return directo;
+  if (directo) {
+    anotarEmbed(directo.url, url);
+    return directo;
+  }
   const form = leerFormulario(html);
   if (!form || !form.campos.length) return null;
   const destino = form.action ? direccionAbsoluta(form.action, url) : url;
   const res = await enviar(destino, url, camposAUrlencoded(form.campos));
   if (!res) return null;
+  if (/id=["']enc_pp["']/.test(res.body)) {
+    enProceso.add(url);
+    return null;
+  }
+  enProceso.delete(url);
   const grant = leerCredencial(res.body);
   const guard = (_c = (_b = grant == null ? void 0 : grant.credential) != null ? _b : leerGuard(res.body, res.headers)) != null ? _c : previo;
   if (guard && guard !== previo) guardarGuard(url, guard);
@@ -299,6 +325,7 @@ async function resolver(pedida, referer) {
   if (guard && host && !grantValido(master, host)) {
     return buscarDireccion(res.body, conCredencial);
   }
+  anotarEmbed(master, url);
   return {
     url: master,
     headers: __spreadProps(__spreadValues({ "User-Agent": UA_NAVEGADOR, Referer: url }, delHost), { "X-XVS-Playback": guard != null ? guard : "" })
@@ -909,10 +936,14 @@ function _sinDuplicados(resueltos) {
 function volverAResolver(url) {
   return embedDeResuelta(url) !== null;
 }
+function _porQueNo(embeds) {
+  return embeds.every(seEstaProcesando) ? "video_en_proceso" : "servidores_no_disponibles";
+}
 async function watch(url) {
+  var _a;
   if (servidorDe(url)) {
     const s = await _resolver(url);
-    return s ? { streams: [s.stream] } : { streams: [], reason: "servidores_no_disponibles" };
+    return s ? { streams: [s.stream] } : { streams: [], reason: _porQueNo([(_a = embedDeResuelta(url)) != null ? _a : url]) };
   }
   const ref = _referenciaDe(url);
   const todos = await _embedsDe(ref);
@@ -932,7 +963,7 @@ async function watch(url) {
   propios.sort((a, b) => orden(a.url) - orden(b.url));
   const resueltos = await Promise.all(propios.map((e) => _resolver(e.url, e.lang).catch(() => null)));
   const streams = _sinDuplicados(resueltos.filter((x) => !!x));
-  if (!streams.length) return { streams: [], reason: "servidores_no_disponibles" };
+  if (!streams.length) return { streams: [], reason: _porQueNo(propios.map((e) => e.url)) };
   return { streams };
 }
 

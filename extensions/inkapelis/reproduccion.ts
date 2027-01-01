@@ -6,7 +6,7 @@
 // por qué: ver `servidores/index.ts`.
 import type { PrismStream, PrismWatch } from '../../sdk/types';
 import { resolver, servidorDe, SERVIDORES } from './servidores';
-import { embedDeResuelta } from './servidores/vimeos';
+import { embedDeResuelta, seEstaProcesando } from './servidores/vimeos';
 import { enlacesDe as enlacesDeVimeus, type Enlace } from './servidores/vimeus';
 import { enlacesDe as enlacesDePlayLatin } from './servidores/playlatinsrc';
 import { idDe, referenciaDe } from './tmdb';
@@ -82,12 +82,17 @@ async function uno(url: string, referer: string): Promise<PrismStream | null> {
   return r ? { url: r.url, headers: r.headers, nativo: true } : null;
 }
 
+/** Por qué ninguno dio vídeo. */
+function porQueNo(embeds: string[]): string {
+  return embeds.every(seEstaProcesando) ? 'video_en_proceso' : 'servidores_no_disponibles';
+}
+
 export async function reproducir(url: string): Promise<PrismWatch> {
   // Cambio de servidor desde la app: llega el embed, o la dirección resuelta.
   const embed = embedDeResuelta(url) || embedPropio(url) || (servidorDe(url) ? url : null);
   if (embed) {
     const s = await uno(embed, 'https://inkapelis.cyou/');
-    return s ? { streams: [s] } : { streams: [], reason: 'servidores_no_disponibles' };
+    return s ? { streams: [s] } : { streams: [], reason: porQueNo([embed]) };
   }
 
   const ref = referenciaDe(url);
@@ -136,6 +141,6 @@ export async function reproducir(url: string): Promise<PrismWatch> {
     usados[base] = (usados[base] || 0) + 1;
     streams.push({ ...r, quality: usados[base] > 1 ? `${base} ${usados[base]}` : base });
   });
-  if (!streams.length) return { streams: [], reason: 'servidores_no_disponibles' };
+  if (!streams.length) return { streams: [], reason: porQueNo(enlaces.map((e) => e.url)) };
   return { streams };
 }

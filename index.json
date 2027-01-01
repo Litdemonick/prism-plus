@@ -125,7 +125,7 @@
     {
       "name": "LaMovie",
       "package": "io.prismhub.lamovie",
-      "version": "1.5.9",
+      "version": "1.5.10",
       "author": "PrismHub",
       "type": "bangumi",
       "contentKind": "accion-real",
@@ -136,8 +136,8 @@
       "license": "MIT",
       "latestLabel": "recien-anadidas",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/lamovie.js",
-      "sha256": "f48e79fc2e4c93d36960b5eff67747650cd91a105b0bdbd957d3a86bb962f02b",
-      "signature": "rX2FaLgGfhiFiu/hAdMtgo2pNI1GK5kWLCCv7kY7jsA6gYtLg78ae8+gr9bhDO8Q5yh0bia25zfeGc23l8wfAQ=="
+      "sha256": "c92bce68fd7c8801229d4a71fd7130b6d808d570286caf0769ed917630ecb32f",
+      "signature": "Plja4GQfbzdE7uNehuorQPy9ND/BY9dkBkjAfCzytBoShlFd7ucejS5ew7DdjFQ/Ze22rMb0KiiUTiBIdYORDw=="
     },
     {
       "name": "MangaDex",
@@ -293,7 +293,7 @@
     {
       "name": "InkaPelis",
       "package": "io.prismhub.inkapelis",
-      "version": "1.0.13",
+      "version": "1.0.14",
       "author": "PrismHub",
       "type": "bangumi",
       "contentKind": "accion-real",
@@ -304,8 +304,8 @@
       "license": "MIT",
       "latestLabel": "lo-mas-reciente",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/inkapelis.js",
-      "sha256": "69dafdc7835ba23c8de18f5ed80f53982b64a9425fbd0ee6c60b0a5deff9fb9b",
-      "signature": "lNS94U6UkzW5hiOuk2DKRN8h9rwd7h4ohxnYaySNDXf4AIWkOJqGZ4XqjSVFS8OyR70fU/NqrIqTOmC/AiGeCQ=="
+      "sha256": "917490bb2d61176decd511696d825a5caf32f08967652c153b74f7f6cf3f6321",
+      "signature": "LSZvjTa+oLQadObzp9OM2ydJC/gHOs+dMNwbpX5zzUatbOWOTgRjz5Oxp19RXBidXapnzt3qbSrRslFxxO6uCQ=="
     },
     {
       "name": "MANGA Plus",
