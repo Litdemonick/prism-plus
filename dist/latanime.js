@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         LatAnime
-// @version      1.1.14
+// @version      1.1.15
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -1003,7 +1003,11 @@ async function detail(url) {
     url: e.url
   }));
   const estado = (_j = (_i = /class="btn-estado[^"]*"[\s\S]{0,1200}?<\/svg>\s*([A-Za-zÁÉÍÓÚáéíóúñÑ]+)/i.exec(html)) == null ? void 0 : _i[1]) == null ? void 0 : _j.toLowerCase();
-  const status = estado === "emision" || estado === "emisi\xF3n" ? "ongoing" : estado === "finalizado" ? "completed" : estado === "estreno" || estado === "proximamente" || estado === "pr\xF3ximamente" ? "upcoming" : void 0;
+  const status = (
+    // «Estreno» es lo de la temporada: con episodios ya salidos, está en
+    // emisión (Hotaru no Yomeiri, 10 episodios, medido 2027-01-01).
+    estado === "emision" || estado === "emisi\xF3n" || estado === "estreno" && sueltos.length > 0 ? "ongoing" : estado === "finalizado" ? "completed" : estado === "estreno" || estado === "proximamente" || estado === "pr\xF3ximamente" ? "upcoming" : void 0
+  );
   return {
     title,
     cover: coverM ? _fullUrl(coverM) : void 0,

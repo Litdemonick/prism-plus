@@ -512,7 +512,9 @@ export async function detail(url: string): Promise<PrismDetail> {
     .exec(html)?.[1]
     ?.toLowerCase();
   const status: PrismDetail['status'] =
-    estado === 'emision' || estado === 'emisión'
+    // «Estreno» es lo de la temporada: con episodios ya salidos, está en
+    // emisión (Hotaru no Yomeiri, 10 episodios, medido 2027-01-01).
+    estado === 'emision' || estado === 'emisión' || (estado === 'estreno' && sueltos.length > 0)
       ? 'ongoing'
       : estado === 'finalizado'
         ? 'completed'
