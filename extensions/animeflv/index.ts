@@ -313,7 +313,7 @@ export async function detail(url: string): Promise<PrismDetail> {
   );
   const portada = /class="poster-image"[^>]*src="([^"]+)"|<img src="([^"]+)" alt="[^"]*" class="poster-image"/.exec(html);
   const sinopsisHtml = /<div class="anime-synopsis">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '';
-  const sinopsis = decodeEntities(stripTags(sinopsisHtml.replace(/<h3>[\s\S]*?<\/h3>/, ''))).trim();
+  const sinopsis = decodeEntities(stripTags(sinopsisHtml.replace(/<h([1-6])\b[^>]*>[\s\S]*?<\/h\1>/i, ''))).trim();
   const generos = [...html.matchAll(/<span class="genre-tag">([^<]+)<\/span>/g)].map((m) =>
     decodeEntities(m[1].trim()),
   );

@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         AnimeFLV
-// @version      1.0.8
+// @version      1.0.9
 // @author       PrismPlus
 // @lang         es
 // @license      MIT
@@ -676,7 +676,7 @@ async function detail(url) {
   );
   const portada = /class="poster-image"[^>]*src="([^"]+)"|<img src="([^"]+)" alt="[^"]*" class="poster-image"/.exec(html);
   const sinopsisHtml = (_g = (_f = /<div class="anime-synopsis">([\s\S]*?)<\/div>/.exec(html)) == null ? void 0 : _f[1]) != null ? _g : "";
-  const sinopsis = decodeEntities(stripTags(sinopsisHtml.replace(/<h3>[\s\S]*?<\/h3>/, ""))).trim();
+  const sinopsis = decodeEntities(stripTags(sinopsisHtml.replace(/<h([1-6])\b[^>]*>[\s\S]*?<\/h\1>/i, ""))).trim();
   const generos = [...html.matchAll(/<span class="genre-tag">([^<]+)<\/span>/g)].map(
     (m) => decodeEntities(m[1].trim())
   );
