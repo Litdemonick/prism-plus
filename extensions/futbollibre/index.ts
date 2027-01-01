@@ -55,18 +55,16 @@ function _fromB64(s: string): string {
 // dsports, dsportsplus, espn, espn2, espn3, liga1max, telemundo — los siete,
 // vía Referer-only header. Fox Sports igual aparece cuando un partido de la
 // AGENDA la trae como señal (ahí no hace falta esta lista fija).
-// Logos: los mismos que usa el sitio en la página de cada canal (og:image),
-// medidos uno por uno (2026-09-27): 200 para dsports, dsports_plus, espn y
-// liga_1_max. ESPN 2/3 no tienen el suyo (404) y usan el de ESPN, la misma
-// marca; Telemundo no tiene ninguno y queda con el ícono de la app.
-const _LOGOS = BASE + '/img/logo-canal/';
-const _CANALES: { id: string; nombre: string; logo?: string; desc: string }[] = [
-  { id: 'dsports', nombre: 'DSports', logo: _LOGOS + 'dsports.webp', desc: 'DIRECTV Sports: fútbol sudamericano e internacional, tenis y otros deportes en vivo.' },
-  { id: 'dsportsplus', nombre: 'DSports+', logo: _LOGOS + 'dsports_plus.webp', desc: 'Segunda señal de DIRECTV Sports, con partidos y eventos en simultáneo.' },
-  { id: 'espn', nombre: 'ESPN', logo: _LOGOS + 'espn.webp', desc: 'ESPN: fútbol, básquet, tenis y más deportes en vivo.' },
-  { id: 'espn2', nombre: 'ESPN 2', logo: _LOGOS + 'espn.webp', desc: 'Señal alternativa de ESPN, con más partidos y eventos en vivo.' },
-  { id: 'espn3', nombre: 'ESPN 3', logo: _LOGOS + 'espn.webp', desc: 'Tercera señal de ESPN, para los eventos que corren al mismo tiempo.' },
-  { id: 'liga1max', nombre: 'Liga 1 MAX', logo: _LOGOS + 'liga_1_max.webp', desc: 'Canal oficial de la Liga 1 de Perú, con los partidos del torneo.' },
+// Sin logos: venían del portal del sitio, que dejó de existir (2027-01-01, el
+// dominio ya no resuelve). La agenda y las señales van por otros y siguen
+// andando. La app dibuja las iniciales de cada canal.
+const _CANALES: { id: string; nombre: string; desc: string }[] = [
+  { id: 'dsports', nombre: 'DSports', desc: 'DIRECTV Sports: fútbol sudamericano e internacional, tenis y otros deportes en vivo.' },
+  { id: 'dsportsplus', nombre: 'DSports+', desc: 'Segunda señal de DIRECTV Sports, con partidos y eventos en simultáneo.' },
+  { id: 'espn', nombre: 'ESPN', desc: 'ESPN: fútbol, básquet, tenis y más deportes en vivo.' },
+  { id: 'espn2', nombre: 'ESPN 2', desc: 'Señal alternativa de ESPN, con más partidos y eventos en vivo.' },
+  { id: 'espn3', nombre: 'ESPN 3', desc: 'Tercera señal de ESPN, para los eventos que corren al mismo tiempo.' },
+  { id: 'liga1max', nombre: 'Liga 1 MAX', desc: 'Canal oficial de la Liga 1 de Perú, con los partidos del torneo.' },
   { id: 'telemundo', nombre: 'Telemundo', desc: 'Cadena en español de Estados Unidos, con fútbol y programación deportiva.' },
 ];
 
@@ -76,7 +74,6 @@ export async function channels(): Promise<PrismLiveChannel[]> {
   return _CANALES.map((c) => ({
     id: c.id,
     name: c.nombre,
-    icon: c.logo,
     description: c.desc,
     signals: [
       {

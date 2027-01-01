@@ -60,7 +60,7 @@
     {
       "name": "Fútbol Libre",
       "package": "io.prismhub.futbollibre",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "author": "PrismPlus",
       "type": "live",
       "icon": "",
@@ -69,8 +69,8 @@
       "webSite": "https://futbollibrefullhd.org",
       "license": "MIT",
       "script": "https://raw.githubusercontent.com/Litdemonick/prism-plus/main/dist/futbollibre.js",
-      "sha256": "23bd8a3a8aa100d22e94b6499c1a43f909af3cfc8e30be88d067383d70e5fb6a",
-      "signature": "g5p7s5qGVRQop2MRGI0MgovXAoRn1Ua6LKoADEWpX5eyG0oGwg0gs65YKa2TGZV1/Y5jgEWodeEhkQQ0kqkgAQ=="
+      "sha256": "1fb6e458ffb8cc84d562dac517acce6f3466ed020d3b7775f4a533346bde1abd",
+      "signature": "7wpscV4n1RwOrFS6kccZdIHDZsC+DA3dENS9d5ne2Fv0ikTUzyP0KuPeiLlepbULGQXqBEdnSg+FP7lzOeMCDg=="
     },
     {
       "name": "HentaiLA",
