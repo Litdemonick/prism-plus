@@ -35,10 +35,25 @@ function idiomaDe(lang: string | undefined): string {
   return primero ? primero.charAt(0).toUpperCase() + primero.slice(1) : 'Latino';
 }
 
+/**
+ * Si Vimeus dijo que NO lo tiene, que no es lo mismo que no contestar: su
+ * respuesta es «Not Found» a secas (404, 18 letras; medido 2027-01-01).
+ */
+const noLoTienen = new Map<string, true>();
+export const dijoQueNo = (id: number, temporada?: number, episodio?: number): boolean =>
+  noLoTienen.has(direccionDe(id, temporada, episodio));
+
 /** Los enlaces de un título, o [] si Vimeus no lo tiene. */
 export async function enlacesDe(id: number, temporada?: number, episodio?: number): Promise<Enlace[]> {
-  const html = await pedir(direccionDe(id, temporada, episodio), 'https://inkapelis.cyou/');
+  const pagina = direccionDe(id, temporada, episodio);
+  const html = await pedir(pagina, 'https://inkapelis.cyou/');
+  noLoTienen.delete(pagina);
   if (!html) return [];
+  if (html.length < 100 && /not found/i.test(html)) {
+    if (noLoTienen.size >= 2000) noLoTienen.clear();
+    noLoTienen.set(pagina, true);
+    return [];
+  }
   const m = /<script[^>]*id="data"[^>]*>([\s\S]*?)<\/script>/.exec(html);
   if (!m) return [];
   let datos: { embeds?: { url?: string; lang?: string }[] };

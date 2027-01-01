@@ -13,7 +13,7 @@
 // se le pregunta lo que Vimeus no tiene (Dexter, medido 2026-12-24), así lo
 // que ya entraba cuesta lo mismo que antes.
 import type { PrismItem } from '../../sdk/types';
-import { enlacesDe as enlacesDeVimeus } from './servidores/vimeus';
+import { dijoQueNo, enlacesDe as enlacesDeVimeus } from './servidores/vimeus';
 import { tiene as playLatinTiene } from './servidores/playlatinsrc';
 import { referenciaDe, type Clase } from './tmdb';
 
@@ -21,6 +21,11 @@ import { referenciaDe, type Clase } from './tmdb';
 // sido un tropiezo del sitio, y guardarlo horas escondía títulos que andaban.
 const VIDA_SI_MS = 24 * 60 * 60 * 1000;
 const VIDA_NO_MS = 30 * 60 * 1000;
+// Cuando los DOS dijeron que no lo tienen (no que fallaron), se recuerda más:
+// eran la mitad de las consultas de cada búsqueda (medido 2027-01-01, «one
+// piece»: 20 títulos, 52 consultas). Unas horas y no un día: suben cosas
+// nuevas todos los días.
+const VIDA_NO_SEGURO_MS = 6 * 60 * 60 * 1000;
 const A_LA_VEZ = 6;
 const TOPE_GUARDADOS = 2000;
 
@@ -47,9 +52,11 @@ async function preguntar(clase: Clase, id: number): Promise<boolean> {
   const guardado = conVideoGuardado.get(clave);
   if (guardado && guardado.vence > Date.now()) return guardado.tiene;
   // Una serie se pregunta por su primer episodio.
-  const enVimeus = (await enlacesDeVimeus(id, clase === 'tv' ? 1 : undefined, clase === 'tv' ? 1 : undefined)
-    .catch(() => [])).length > 0;
-  const tiene = enVimeus || (await playLatinTiene(clase, id).catch(() => false));
+  const uno = clase === 'tv' ? 1 : undefined;
+  const enVimeus = (await enlacesDeVimeus(id, uno, uno).catch(() => [])).length > 0;
+  const enPlayLatin = enVimeus ? null : await playLatinTiene(clase, id).catch(() => null);
+  const tiene = enVimeus || enPlayLatin === true;
+  const seguro = enPlayLatin === false && dijoQueNo(id, uno, uno);
   if (conVideoGuardado.size >= TOPE_GUARDADOS) {
     // Se va primero lo vencido; si no hay, lo más viejo.
     const ahora = Date.now();
@@ -59,7 +66,7 @@ async function preguntar(clase: Clase, id: number): Promise<boolean> {
       if (viejo !== undefined) conVideoGuardado.delete(viejo);
     }
   }
-  conVideoGuardado.set(clave, { tiene, vence: Date.now() + (tiene ? VIDA_SI_MS : VIDA_NO_MS) });
+  conVideoGuardado.set(clave, { tiene, vence: Date.now() + (tiene ? VIDA_SI_MS : seguro ? VIDA_NO_SEGURO_MS : VIDA_NO_MS) });
   return tiene;
 }
 

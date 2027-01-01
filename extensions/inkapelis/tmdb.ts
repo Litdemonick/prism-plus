@@ -31,6 +31,19 @@ const IDIOMA = 'es-ES';
  * sinopsis contra 8 de 20 en es-ES).
  */
 export const IDIOMA_LATINO = 'es-MX';
+/** Solo para el nombre de lo que no lo tiene en español (ver `legible`). */
+export const IDIOMA_INGLES = 'en-US';
+
+/**
+ * Si el nombre se puede leer: sin chino, japonés, coreano, tailandés, árabe…
+ *
+ * TMDB devuelve el nombre original cuando no hay uno en español. Medido el
+ * 2027-01-01: 29 de 157 títulos, y en inglés había nombre para 28. Así no los
+ * encontraba quien escribía «The Wandering Earth», aunque TMDB sí.
+ */
+export function legible(t: string | undefined): boolean {
+  return !!t && !/[\u0370-\u1cff\u2e80-\ud7ff\uf900-\ufaff\ufb1d-\ufefc\uff66-\uff9d]/.test(t);
+}
 
 export type Clase = 'movie' | 'tv';
 

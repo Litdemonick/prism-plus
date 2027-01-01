@@ -19,7 +19,10 @@
 // noticieros diarios (Tagesschau) que ningún reproductor tiene.
 import type { PrismItem } from '../../sdk/types';
 import { conVideo } from './disponibilidad';
-import { IDIOMA_LATINO, itemDe, tmdb, ULTIMA_PAGINA, type Clase, type TmdbPagina } from './tmdb';
+import {
+  IDIOMA_INGLES, IDIOMA_LATINO, itemDe, legible, referenciaDe, tmdb, ULTIMA_PAGINA,
+  type Clase, type TmdbPagina,
+} from './tmdb';
 import { elegidos } from '../../sdk/varios';
 
 interface Genero {
@@ -153,6 +156,38 @@ const PAGINAS_POR_PAGINA: Record<Clase, number> = { movie: 1, tv: 3 };
  */
 const MIN_VOTOS_SERIE = 50;
 
+/**
+ * Lo que quedó con el nombre en otro alfabeto, con el de inglés. Un pedido por
+ * cada página que traiga alguno, y solo entre lo que ya se va a mostrar: casi
+ * siempre ninguno. Solo cambia lo que se lee: la dirección sigue siendo la de
+ * siempre, así lo ya guardado no queda como otra obra. Sin nombre en inglés, o
+ * si TMDB no contesta, queda el que tenía.
+ */
+async function conNombreLegible(
+  items: PrismItem[],
+  paginas: { ruta: string; params: string; trae: TmdbPagina }[],
+): Promise<PrismItem[]> {
+  const faltan: Record<number, boolean> = {};
+  for (const i of items) {
+    const id = legible(i.title) ? undefined : referenciaDe(i.url).id;
+    if (id) faltan[id] = true;
+  }
+  const ingles: Record<number, string> = {};
+  await Promise.all(paginas
+    .filter((p) => (p.trae.results || []).some((r) => faltan[r.id]))
+    .map(async (p) => {
+      const r = await tmdb<TmdbPagina>(p.ruta, p.params, IDIOMA_INGLES).catch(() => null);
+      for (const i of r?.results || []) {
+        const t = i.title || i.name;
+        if (t && legible(t)) ingles[i.id] = t;
+      }
+    }));
+  return items.map((i) => {
+    const t = legible(i.title) ? undefined : ingles[referenciaDe(i.url).id || 0];
+    return t ? { ...i, title: t } : i;
+  });
+}
+
 export async function listar(clase: Clase, page: number, f: Filtro): Promise<PrismItem[]> {
   const p = pedidoDe(clase, f);
   const k = PAGINAS_POR_PAGINA[clase];
@@ -160,8 +195,9 @@ export async function listar(clase: Clase, page: number, f: Filtro): Promise<Pri
   if (!p || primera > ULTIMA_PAGINA) return [];
   const numeros: number[] = [];
   for (let n = primera; n < primera + k && n <= ULTIMA_PAGINA; n++) numeros.push(n);
+  const consulta = (n: number) => `page=${n}${p.params ? '&' + p.params : ''}`;
   const paginas = await Promise.all(numeros.map((n) =>
-    tmdb<TmdbPagina>(p.ruta, `page=${n}${p.params ? '&' + p.params : ''}`)
+    tmdb<TmdbPagina>(p.ruta, consulta(n))
       .catch((e) => {
         // La primera tiene que llegar; las de más, si fallan, se omiten.
         if (n === primera) throw e;
@@ -180,7 +216,8 @@ export async function listar(clase: Clase, page: number, f: Filtro): Promise<Pri
       if (it) items.push(it);
     }
   }
-  return conVideo(items);
+  return conNombreLegible(await conVideo(items), paginas.map((trae, n) =>
+    ({ ruta: p.ruta, params: consulta(numeros[n]), trae })));
 }
 
 /** Películas y series de a una, sin repetir, para que se vea de todo. */
@@ -268,6 +305,7 @@ function palabrasDe(t: string): string[] {
  */
 function conNombreLatino(item: PrismItem, latino: string | undefined, texto: string): PrismItem {
   if (!latino || latino === item.title) return item;
+  if (!legible(item.title)) return legible(latino) ? { ...item, title: latino } : item;
   const buscadas = palabrasDe(texto);
   if (!buscadas.length) return item;
   const coincide = (t: string) => {
@@ -307,5 +345,5 @@ export async function buscar(
   for (const { nombre } of f.generos) {
     items = items.filter((i) => (i.tags || []).some((t) => t.indexOf(nombre) >= 0));
   }
-  return conVideo(items);
+  return conNombreLegible(await conVideo(items), [{ ruta, params: q, trae: r }]);
 }

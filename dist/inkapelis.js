@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.14
+// @version      1.0.15
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -246,9 +246,18 @@ function idiomaDe(lang) {
   if (primero.indexOf("ing") === 0 || primero.indexOf("eng") === 0) return "Ingl\xE9s";
   return primero ? primero.charAt(0).toUpperCase() + primero.slice(1) : "Latino";
 }
+var noLoTienen = /* @__PURE__ */ new Map();
+var dijoQueNo = (id, temporada, episodio) => noLoTienen.has(direccionDe(id, temporada, episodio));
 async function enlacesDe(id, temporada, episodio) {
-  const html = await pedir(direccionDe(id, temporada, episodio), "https://inkapelis.cyou/");
+  const pagina = direccionDe(id, temporada, episodio);
+  const html = await pedir(pagina, "https://inkapelis.cyou/");
+  noLoTienen.delete(pagina);
   if (!html) return [];
+  if (html.length < 100 && /not found/i.test(html)) {
+    if (noLoTienen.size >= 2e3) noLoTienen.clear();
+    noLoTienen.set(pagina, true);
+    return [];
+  }
   const m = /<script[^>]*id="data"[^>]*>([\s\S]*?)<\/script>/.exec(html);
   if (!m) return [];
   let datos;
@@ -410,6 +419,10 @@ var CLAVE2 = "4cd74458f1b7aa577506fb26d94189b5";
 var IMG = "https://image.tmdb.org/t/p";
 var IDIOMA2 = "es-ES";
 var IDIOMA_LATINO = "es-MX";
+var IDIOMA_INGLES = "en-US";
+function legible(t) {
+  return !!t && !/[\u0370-\u1cff\u2e80-\ud7ff\uf900-\ufaff\ufb1d-\ufefc\uff66-\uff9d]/.test(t);
+}
 var ULTIMA_PAGINA = 500;
 async function tmdb(ruta, params = "", idioma = IDIOMA2) {
   const url = `${API}${ruta}?api_key=${CLAVE2}&language=${idioma}${params ? "&" + params : ""}`;
@@ -606,7 +619,7 @@ function ofrecido(f) {
 async function tiene(clase, id) {
   var _a;
   const datos = await datosDe(clase, id);
-  if (!datos) return false;
+  if (!datos) return null;
   if (clase === "movie") return (datos.sources || []).some(ofrecido);
   return (((_a = datos.tv) == null ? void 0 : _a.seasons) || []).some(
     (s) => (s.episodes || []).some((e) => (e.sources || []).some(ofrecido))
@@ -616,6 +629,7 @@ async function tiene(clase, id) {
 // extensions/inkapelis/disponibilidad.ts
 var VIDA_SI_MS = 24 * 60 * 60 * 1e3;
 var VIDA_NO_MS = 30 * 60 * 1e3;
+var VIDA_NO_SEGURO_MS = 6 * 60 * 60 * 1e3;
 var A_LA_VEZ = 6;
 var TOPE_GUARDADOS = 2e3;
 var conVideoGuardado = /* @__PURE__ */ new Map();
@@ -637,8 +651,11 @@ async function preguntar(clase, id) {
   const clave = `${clase}:${id}`;
   const guardado = conVideoGuardado.get(clave);
   if (guardado && guardado.vence > Date.now()) return guardado.tiene;
-  const enVimeus = (await enlacesDe(id, clase === "tv" ? 1 : void 0, clase === "tv" ? 1 : void 0).catch(() => [])).length > 0;
-  const tiene2 = enVimeus || await tiene(clase, id).catch(() => false);
+  const uno2 = clase === "tv" ? 1 : void 0;
+  const enVimeus = (await enlacesDe(id, uno2, uno2).catch(() => [])).length > 0;
+  const enPlayLatin = enVimeus ? null : await tiene(clase, id).catch(() => null);
+  const tiene2 = enVimeus || enPlayLatin === true;
+  const seguro = enPlayLatin === false && dijoQueNo(id, uno2, uno2);
   if (conVideoGuardado.size >= TOPE_GUARDADOS) {
     const ahora = Date.now();
     for (const [k, v] of conVideoGuardado) if (v.vence <= ahora) conVideoGuardado.delete(k);
@@ -647,7 +664,7 @@ async function preguntar(clase, id) {
       if (viejo !== void 0) conVideoGuardado.delete(viejo);
     }
   }
-  conVideoGuardado.set(clave, { tiene: tiene2, vence: Date.now() + (tiene2 ? VIDA_SI_MS : VIDA_NO_MS) });
+  conVideoGuardado.set(clave, { tiene: tiene2, vence: Date.now() + (tiene2 ? VIDA_SI_MS : seguro ? VIDA_NO_SEGURO_MS : VIDA_NO_MS) });
   return tiene2;
 }
 async function conVideo(items) {
@@ -753,6 +770,25 @@ function pedidoDe(clase, f) {
 }
 var PAGINAS_POR_PAGINA = { movie: 1, tv: 3 };
 var MIN_VOTOS_SERIE = 50;
+async function conNombreLegible(items, paginas) {
+  const faltan = {};
+  for (const i of items) {
+    const id = legible(i.title) ? void 0 : referenciaDe(i.url).id;
+    if (id) faltan[id] = true;
+  }
+  const ingles = {};
+  await Promise.all(paginas.filter((p) => (p.trae.results || []).some((r) => faltan[r.id])).map(async (p) => {
+    const r = await tmdb(p.ruta, p.params, IDIOMA_INGLES).catch(() => null);
+    for (const i of (r == null ? void 0 : r.results) || []) {
+      const t = i.title || i.name;
+      if (t && legible(t)) ingles[i.id] = t;
+    }
+  }));
+  return items.map((i) => {
+    const t = legible(i.title) ? void 0 : ingles[referenciaDe(i.url).id || 0];
+    return t ? __spreadProps(__spreadValues({}, i), { title: t }) : i;
+  });
+}
 async function listar(clase, page, f) {
   var _a;
   const p = pedidoDe(clase, f);
@@ -761,7 +797,8 @@ async function listar(clase, page, f) {
   if (!p || primera > ULTIMA_PAGINA) return [];
   const numeros = [];
   for (let n = primera; n < primera + k && n <= ULTIMA_PAGINA; n++) numeros.push(n);
-  const paginas = await Promise.all(numeros.map((n) => tmdb(p.ruta, `page=${n}${p.params ? "&" + p.params : ""}`).catch((e) => {
+  const consulta = (n) => `page=${n}${p.params ? "&" + p.params : ""}`;
+  const paginas = await Promise.all(numeros.map((n) => tmdb(p.ruta, consulta(n)).catch((e) => {
     if (n === primera) throw e;
     return { results: [] };
   })));
@@ -778,7 +815,7 @@ async function listar(clase, page, f) {
       if (it) items.push(it);
     }
   }
-  return conVideo(items);
+  return conNombreLegible(await conVideo(items), paginas.map((trae, n) => ({ ruta: p.ruta, params: consulta(numeros[n]), trae })));
 }
 function intercalar(listas) {
   const mezcla = [];
@@ -841,6 +878,7 @@ function palabrasDe(t) {
 }
 function conNombreLatino(item, latino, texto) {
   if (!latino || latino === item.title) return item;
+  if (!legible(item.title)) return legible(latino) ? __spreadProps(__spreadValues({}, item), { title: latino }) : item;
   const buscadas = palabrasDe(texto);
   if (!buscadas.length) return item;
   const coincide = (t) => {
@@ -871,7 +909,7 @@ async function buscar(texto, page, filter) {
   for (const { nombre } of f.generos) {
     items = items.filter((i) => (i.tags || []).some((t) => t.indexOf(nombre) >= 0));
   }
-  return conVideo(items);
+  return conNombreLegible(await conVideo(items), [{ ruta, params: q, trae: r }]);
 }
 
 // extensions/inkapelis/ficha.ts
@@ -892,19 +930,29 @@ function estadoDe(s) {
   if (s === "Released") return "completed";
   return void 0;
 }
+async function nombreDe(ref, id, suyo) {
+  if (legible(suyo)) return suyo;
+  for (const idioma of [IDIOMA_LATINO, IDIOMA_INGLES]) {
+    const r = await tmdb(`/${ref}/${id}`, "", idioma).catch(() => null);
+    const t = (r == null ? void 0 : r.title) || (r == null ? void 0 : r.name);
+    if (t && legible(t)) return t;
+  }
+  return suyo;
+}
 async function fichaPelicula(id) {
   const p = await tmdb(`/movie/${id}`);
+  const titulo = await nombreDe("movie", id, p.title);
   const extra = {};
-  if (p.original_title && p.original_title !== p.title) extra["T\xEDtulo original"] = p.original_title;
+  if (p.original_title && p.original_title !== titulo) extra["T\xEDtulo original"] = p.original_title;
   if (p.runtime) extra["Duraci\xF3n"] = `${Math.floor(p.runtime / 60)}h ${p.runtime % 60}m`;
   const paises = (p.production_countries || []).map((c) => c.name);
   if (paises.length) extra["Pa\xEDs"] = paises.join(", ");
   return {
-    title: p.title,
+    title: titulo,
     cover: imagen(p.poster_path, "w500"),
     description: p.overview || void 0,
     episodes: [{
-      title: p.title,
+      title: titulo,
       url: verPeliculaUrl(p.title, p.id),
       duration: p.runtime ? p.runtime * 60 : void 0,
       airDate: p.release_date || void 0
@@ -966,11 +1014,12 @@ async function fichaSerie(id) {
       cover: imagen(t.poster_path, "w342")
     });
   }
+  const titulo = await nombreDe("tv", id, serie.name);
   const extra = {};
-  if (serie.original_name && serie.original_name !== serie.name) extra["T\xEDtulo original"] = serie.original_name;
+  if (serie.original_name && serie.original_name !== titulo) extra["T\xEDtulo original"] = serie.original_name;
   if ((_a = serie.origin_country) == null ? void 0 : _a.length) extra["Pa\xEDs"] = serie.origin_country.join(", ");
   return {
-    title: serie.name,
+    title: titulo,
     cover: imagen(serie.poster_path, "w500"),
     description: serie.overview || void 0,
     episodes: [],

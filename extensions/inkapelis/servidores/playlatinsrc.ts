@@ -149,11 +149,13 @@ function ofrecido(f: Fuente): boolean {
 /**
  * ¿Tiene vídeo este título? Una película: si trae algún enlace de un servidor
  * que se ofrece. Una serie: si algún episodio trae alguno (lo que falte lo
- * dice la app al abrirlo, igual que con Vimeus).
+ * dice la app al abrirlo, igual que con Vimeus). Null si no se sabe: falló el
+ * pedido o no contestó como siempre. A un título que no tiene contesta
+ * `ok: true` con la lista vacía (medido 2027-01-01).
  */
-export async function tiene(clase: Clase, id: number): Promise<boolean> {
+export async function tiene(clase: Clase, id: number): Promise<boolean | null> {
   const datos = await datosDe(clase, id);
-  if (!datos) return false;
+  if (!datos) return null;
   if (clase === 'movie') return (datos.sources || []).some(ofrecido);
   return (datos.tv?.seasons || []).some((s) =>
     (s.episodes || []).some((e) => (e.sources || []).some(ofrecido)),

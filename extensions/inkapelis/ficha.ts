@@ -9,7 +9,7 @@
 // reproductor los tiene y quedaban como episodios que no abren.
 import type { ContentStatus, PrismDetail, PrismEpisode, PrismSeason } from '../../sdk/types';
 import {
-  anioDe, generosDe, idDe, imagen, puntaje, tmdb, verEpisodioUrl, verPeliculaUrl,
+  anioDe, generosDe, idDe, IDIOMA_INGLES, IDIOMA_LATINO, imagen, legible, puntaje, tmdb, verEpisodioUrl, verPeliculaUrl,
   type Referencia,
 } from './tmdb';
 
@@ -86,19 +86,31 @@ function estadoDe(s: string | undefined): ContentStatus | undefined {
   return undefined;
 }
 
+/** El mismo nombre que se ve en las listas (ver `legible` en `tmdb.ts`). */
+async function nombreDe(ref: 'movie' | 'tv', id: number, suyo: string): Promise<string> {
+  if (legible(suyo)) return suyo;
+  for (const idioma of [IDIOMA_LATINO, IDIOMA_INGLES]) {
+    const r = await tmdb<{ title?: string; name?: string }>(`/${ref}/${id}`, '', idioma).catch(() => null);
+    const t = r?.title || r?.name;
+    if (t && legible(t)) return t;
+  }
+  return suyo;
+}
+
 async function fichaPelicula(id: number): Promise<PrismDetail> {
   const p = await tmdb<TmdbPelicula>(`/movie/${id}`);
+  const titulo = await nombreDe('movie', id, p.title);
   const extra: Record<string, string> = {};
-  if (p.original_title && p.original_title !== p.title) extra['Título original'] = p.original_title;
+  if (p.original_title && p.original_title !== titulo) extra['Título original'] = p.original_title;
   if (p.runtime) extra['Duración'] = `${Math.floor(p.runtime / 60)}h ${p.runtime % 60}m`;
   const paises = (p.production_countries || []).map((c) => c.name);
   if (paises.length) extra['País'] = paises.join(', ');
   return {
-    title: p.title,
+    title: titulo,
     cover: imagen(p.poster_path, 'w500'),
     description: p.overview || undefined,
     episodes: [{
-      title: p.title,
+      title: titulo,
       url: verPeliculaUrl(p.title, p.id),
       duration: p.runtime ? p.runtime * 60 : undefined,
       airDate: p.release_date || undefined,
@@ -172,11 +184,12 @@ async function fichaSerie(id: number): Promise<PrismDetail> {
     });
   }
 
+  const titulo = await nombreDe('tv', id, serie.name);
   const extra: Record<string, string> = {};
-  if (serie.original_name && serie.original_name !== serie.name) extra['Título original'] = serie.original_name;
+  if (serie.original_name && serie.original_name !== titulo) extra['Título original'] = serie.original_name;
   if (serie.origin_country?.length) extra['País'] = serie.origin_country.join(', ');
   return {
-    title: serie.name,
+    title: titulo,
     cover: imagen(serie.poster_path, 'w500'),
     description: serie.overview || undefined,
     episodes: [],
