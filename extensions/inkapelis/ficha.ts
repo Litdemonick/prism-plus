@@ -9,7 +9,7 @@
 // reproductor los tiene y quedaban como episodios que no abren.
 import type { ContentStatus, PrismDetail, PrismEpisode, PrismSeason } from '../../sdk/types';
 import {
-  anioDe, idDe, imagen, puntaje, tmdb, verEpisodioUrl, verPeliculaUrl,
+  anioDe, generosDe, idDe, imagen, puntaje, tmdb, verEpisodioUrl, verPeliculaUrl,
   type Referencia,
 } from './tmdb';
 
@@ -70,6 +70,14 @@ function hoy(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/**
+ * Los géneros en español. TMDB deja varios en inglés aunque se le pida
+ * español («Action & Adventure», «Kids»): manda el número, no el nombre.
+ */
+function nombresDe(generos: TmdbGenero[] | undefined): string[] {
+  return (generos || []).map((g) => generosDe([g.id])?.[0] || g.name);
+}
+
 function estadoDe(s: string | undefined): ContentStatus | undefined {
   if (s === 'Returning Series') return 'ongoing';
   if (s === 'Ended' || s === 'Canceled') return 'completed';
@@ -95,7 +103,7 @@ async function fichaPelicula(id: number): Promise<PrismDetail> {
       duration: p.runtime ? p.runtime * 60 : undefined,
       airDate: p.release_date || undefined,
     }],
-    genres: (p.genres || []).map((g) => g.name),
+    genres: nombresDe(p.genres),
     status: estadoDe(p.status),
     year: anioDe(p.release_date),
     rating: puntaje(p.vote_average),
@@ -173,7 +181,7 @@ async function fichaSerie(id: number): Promise<PrismDetail> {
     description: serie.overview || undefined,
     episodes: [],
     seasons,
-    genres: (serie.genres || []).map((g) => g.name),
+    genres: nombresDe(serie.genres),
     status: estadoDe(serie.status),
     year: anioDe(serie.first_air_date),
     rating: puntaje(serie.vote_average),

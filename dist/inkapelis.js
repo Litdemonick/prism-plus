@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.12
+// @version      1.0.13
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -605,11 +605,26 @@ async function tiene(clase, id) {
 }
 
 // extensions/inkapelis/disponibilidad.ts
-var VIDA_MS = 6 * 60 * 60 * 1e3;
+var VIDA_SI_MS = 24 * 60 * 60 * 1e3;
+var VIDA_NO_MS = 30 * 60 * 1e3;
 var A_LA_VEZ = 6;
 var TOPE_GUARDADOS = 2e3;
 var conVideoGuardado = /* @__PURE__ */ new Map();
-async function tieneVideo(clase, id) {
+var enCamino = /* @__PURE__ */ new Map();
+function tieneVideo(clase, id) {
+  const clave = `${clase}:${id}`;
+  let p = enCamino.get(clave);
+  if (!p) {
+    const quitar = () => {
+      enCamino.delete(clave);
+    };
+    p = preguntar(clase, id);
+    enCamino.set(clave, p);
+    p.then(quitar, quitar);
+  }
+  return p;
+}
+async function preguntar(clase, id) {
   const clave = `${clase}:${id}`;
   const guardado = conVideoGuardado.get(clave);
   if (guardado && guardado.vence > Date.now()) return guardado.tiene;
@@ -623,7 +638,7 @@ async function tieneVideo(clase, id) {
       if (viejo !== void 0) conVideoGuardado.delete(viejo);
     }
   }
-  conVideoGuardado.set(clave, { tiene: tiene2, vence: Date.now() + VIDA_MS });
+  conVideoGuardado.set(clave, { tiene: tiene2, vence: Date.now() + (tiene2 ? VIDA_SI_MS : VIDA_NO_MS) });
   return tiene2;
 }
 async function conVideo(items) {
@@ -855,6 +870,12 @@ var POR_PEDIDO = 20;
 function hoy() {
   return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
+function nombresDe(generos) {
+  return (generos || []).map((g) => {
+    var _a;
+    return ((_a = generosDe([g.id])) == null ? void 0 : _a[0]) || g.name;
+  });
+}
 function estadoDe(s) {
   if (s === "Returning Series") return "ongoing";
   if (s === "Ended" || s === "Canceled") return "completed";
@@ -879,7 +900,7 @@ async function fichaPelicula(id) {
       duration: p.runtime ? p.runtime * 60 : void 0,
       airDate: p.release_date || void 0
     }],
-    genres: (p.genres || []).map((g) => g.name),
+    genres: nombresDe(p.genres),
     status: estadoDe(p.status),
     year: anioDe(p.release_date),
     rating: puntaje(p.vote_average),
@@ -945,7 +966,7 @@ async function fichaSerie(id) {
     description: serie.overview || void 0,
     episodes: [],
     seasons,
-    genres: (serie.genres || []).map((g) => g.name),
+    genres: nombresDe(serie.genres),
     status: estadoDe(serie.status),
     year: anioDe(serie.first_air_date),
     rating: puntaje(serie.vote_average),

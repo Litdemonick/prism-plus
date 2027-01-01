@@ -8,8 +8,8 @@
 //
 // Ninguno de los dos publica una lista: se pregunta título por título, con
 // pocos a la vez para no castigar a los sitios (con SoloLatino una ráfaga
-// terminó en un bloqueo de la IP), y cada respuesta se guarda 6 h con un tope
-// de 2000. A Vimeus una serie se le pregunta por su 1x01; a PlayLatinSRC solo
+// terminó en un bloqueo de la IP), y cada respuesta se guarda (un día si
+// se puede ver, media hora si no) con un tope de 2000. A Vimeus una serie se le pregunta por su 1x01; a PlayLatinSRC solo
 // se le pregunta lo que Vimeus no tiene (Dexter, medido 2026-12-24), así lo
 // que ya entraba cuesta lo mismo que antes.
 import type { PrismItem } from '../../sdk/types';
@@ -17,14 +17,32 @@ import { enlacesDe as enlacesDeVimeus } from './servidores/vimeus';
 import { tiene as playLatinTiene } from './servidores/playlatinsrc';
 import { referenciaDe, type Clase } from './tmdb';
 
-const VIDA_MS = 6 * 60 * 60 * 1000;
+// Lo que se puede ver casi nunca deja de estar; lo que no contestó puede haber
+// sido un tropiezo del sitio, y guardarlo horas escondía títulos que andaban.
+const VIDA_SI_MS = 24 * 60 * 60 * 1000;
+const VIDA_NO_MS = 30 * 60 * 1000;
 const A_LA_VEZ = 6;
 const TOPE_GUARDADOS = 2000;
 
 // ─── Vimeus o PlayLatinSRC ──────────────────────────────────────────────────
 const conVideoGuardado = new Map<string, { tiene: boolean; vence: number }>();
 
-async function tieneVideo(clase: Clase, id: number): Promise<boolean> {
+const enCamino = new Map<string, Promise<boolean>>();
+
+/** El mismo título en dos listas a la vez se pregunta una sola vez. */
+function tieneVideo(clase: Clase, id: number): Promise<boolean> {
+  const clave = `${clase}:${id}`;
+  let p = enCamino.get(clave);
+  if (!p) {
+    const quitar = () => { enCamino.delete(clave); };
+    p = preguntar(clase, id);
+    enCamino.set(clave, p);
+    p.then(quitar, quitar);
+  }
+  return p;
+}
+
+async function preguntar(clase: Clase, id: number): Promise<boolean> {
   const clave = `${clase}:${id}`;
   const guardado = conVideoGuardado.get(clave);
   if (guardado && guardado.vence > Date.now()) return guardado.tiene;
@@ -41,7 +59,7 @@ async function tieneVideo(clase: Clase, id: number): Promise<boolean> {
       if (viejo !== undefined) conVideoGuardado.delete(viejo);
     }
   }
-  conVideoGuardado.set(clave, { tiene, vence: Date.now() + VIDA_MS });
+  conVideoGuardado.set(clave, { tiene, vence: Date.now() + (tiene ? VIDA_SI_MS : VIDA_NO_MS) });
   return tiene;
 }
 
