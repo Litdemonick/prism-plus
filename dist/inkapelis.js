@@ -1,6 +1,6 @@
 // ==PrismHubExtension==
 // @name         InkaPelis
-// @version      1.0.15
+// @version      1.0.16
 // @author       PrismHub
 // @lang         es
 // @license      MIT
@@ -557,7 +557,7 @@ async function imdbDe(clase, id) {
     const r = await tmdb(`/${clase}/${id}/external_ids`);
     tt = r.imdb_id && /^tt\d+$/.test(r.imdb_id) ? r.imdb_id : null;
   } catch (e) {
-    return null;
+    return void 0;
   }
   if (imdbDeTitulo.size >= TOPE_IMDB) {
     const viejo = imdbDeTitulo.keys().next().value;
@@ -566,15 +566,17 @@ async function imdbDe(clase, id) {
   imdbDeTitulo.set(clave, tt);
   return tt;
 }
-async function datosDe(clase, id) {
+async function respuestaDe(clase, id) {
   var _a;
   const clave = await imdbDe(clase, id);
-  if (!clave) return null;
+  if (!clave) return clave;
   const pagina = `${BASE2}/${clase === "tv" ? "serial" : "movie"}/${clave}`;
   const html = await pedir(pagina, "https://inkapelis.cyou/");
-  if (!html) return null;
+  if (!html) return void 0;
   const cuerpo = (_a = /body:\s*JSON\.stringify\(\s*\{([^}]*)\}\s*\)/.exec(html)) == null ? void 0 : _a[1];
-  if (!cuerpo) return null;
+  if (!cuerpo) {
+    return html.indexOf('id="player"') >= 0 && html.indexOf("embed-links") < 0 ? null : void 0;
+  }
   const campo = (k) => {
     var _a2;
     return (_a2 = new RegExp(`${k}\\s*:\\s*["']([^"']+)["']`).exec(cuerpo)) == null ? void 0 : _a2[1];
@@ -582,7 +584,7 @@ async function datosDe(clase, id) {
   const tipo = campo("type");
   const tt = campo("id");
   const token = campo("token");
-  if (!tipo || !tt || !token) return null;
+  if (!tipo || !tt || !token) return void 0;
   if (tt !== clave) {
     console.log(`[inkapelis] PlayLatinSRC contest\xF3 con otro t\xEDtulo (${tt} por ${clave}): no se ofrece`);
     return null;
@@ -593,9 +595,13 @@ async function datosDe(clase, id) {
     JSON.stringify({ type: tipo, id: tt, token }),
     { "Content-Type": "application/json" }
   );
-  if (!r) return null;
+  return r ? r.body : void 0;
+}
+async function datosDe(clase, id) {
+  const cuerpo = await respuestaDe(clase, id);
+  if (!cuerpo) return null;
   try {
-    const datos = JSON.parse(r.body);
+    const datos = JSON.parse(cuerpo);
     return datos && datos.ok ? datos : null;
   } catch (e) {
     return null;
@@ -613,17 +619,18 @@ async function enlacesDe2(clase, id, temporada, episodio) {
   const ep = ((temp == null ? void 0 : temp.episodes) || []).find((e) => e.episode_number === episodio);
   return ((ep == null ? void 0 : ep.sources) || []).filter((s) => !!s.url).map((s) => ({ url: s.url, idioma }));
 }
-function ofrecido(f) {
-  return !!f.url && servidorDe(f.url) !== null;
+function traeOfrecido(cuerpo) {
+  const re = /"url"\s*:\s*"([^"]+)"/g;
+  let m;
+  while (m = re.exec(cuerpo)) if (servidorDe(m[1]) !== null) return true;
+  return false;
 }
 async function tiene(clase, id) {
-  var _a;
-  const datos = await datosDe(clase, id);
-  if (!datos) return null;
-  if (clase === "movie") return (datos.sources || []).some(ofrecido);
-  return (((_a = datos.tv) == null ? void 0 : _a.seasons) || []).some(
-    (s) => (s.episodes || []).some((e) => (e.sources || []).some(ofrecido))
-  );
+  const cuerpo = await respuestaDe(clase, id);
+  if (cuerpo === void 0) return null;
+  if (cuerpo === null) return false;
+  if (traeOfrecido(cuerpo)) return true;
+  return /"ok"\s*:\s*true/.test(cuerpo.slice(0, 200)) ? false : null;
 }
 
 // extensions/inkapelis/disponibilidad.ts
@@ -631,6 +638,23 @@ var VIDA_SI_MS = 24 * 60 * 60 * 1e3;
 var VIDA_NO_MS = 30 * 60 * 1e3;
 var VIDA_NO_SEGURO_MS = 6 * 60 * 60 * 1e3;
 var A_LA_VEZ = 6;
+function fila(cuantos) {
+  let libres = cuantos;
+  const esperan = [];
+  return async (tarea) => {
+    if (libres > 0) libres--;
+    else await new Promise((seguir) => esperan.push(seguir));
+    try {
+      return await tarea();
+    } finally {
+      const otro = esperan.shift();
+      if (otro) otro();
+      else libres++;
+    }
+  };
+}
+var filaVimeus = fila(A_LA_VEZ);
+var filaPlayLatin = fila(A_LA_VEZ);
 var TOPE_GUARDADOS = 2e3;
 var conVideoGuardado = /* @__PURE__ */ new Map();
 var enCamino = /* @__PURE__ */ new Map();
@@ -652,8 +676,8 @@ async function preguntar(clase, id) {
   const guardado = conVideoGuardado.get(clave);
   if (guardado && guardado.vence > Date.now()) return guardado.tiene;
   const uno2 = clase === "tv" ? 1 : void 0;
-  const enVimeus = (await enlacesDe(id, uno2, uno2).catch(() => [])).length > 0;
-  const enPlayLatin = enVimeus ? null : await tiene(clase, id).catch(() => null);
+  const enVimeus = (await filaVimeus(() => enlacesDe(id, uno2, uno2)).catch(() => [])).length > 0;
+  const enPlayLatin = enVimeus ? null : await filaPlayLatin(() => tiene(clase, id)).catch(() => null);
   const tiene2 = enVimeus || enPlayLatin === true;
   const seguro = enPlayLatin === false && dijoQueNo(id, uno2, uno2);
   if (conVideoGuardado.size >= TOPE_GUARDADOS) {
@@ -668,16 +692,10 @@ async function preguntar(clase, id) {
   return tiene2;
 }
 async function conVideo(items) {
-  const queda = new Array(items.length).fill(false);
-  let siguiente = 0;
-  const trabajador = async () => {
-    while (siguiente < items.length) {
-      const i = siguiente++;
-      const ref = referenciaDe(items[i].url);
-      if (ref.id) queda[i] = await tieneVideo(ref.clase, ref.id);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, items.length) }, trabajador));
+  const queda = await Promise.all(items.map((i) => {
+    const ref = referenciaDe(i.url);
+    return ref.id ? tieneVideo(ref.clase, ref.id) : false;
+  }));
   return items.filter((_, i) => queda[i]);
 }
 
@@ -789,10 +807,9 @@ async function conNombreLegible(items, paginas) {
     return t ? __spreadProps(__spreadValues({}, i), { title: t }) : i;
   });
 }
-async function listar(clase, page, f) {
+async function listar(clase, page, f, k = PAGINAS_POR_PAGINA[clase]) {
   var _a;
   const p = pedidoDe(clase, f);
-  const k = PAGINAS_POR_PAGINA[clase];
   const primera = (page - 1) * k + 1;
   if (!p || primera > ULTIMA_PAGINA) return [];
   const numeros = [];
@@ -836,9 +853,10 @@ async function catalogo(page, filter) {
   const f = leerFiltro(filter);
   if (f.clase) return listar(f.clase, page, f);
   const clases = ["movie", "tv"];
+  const deUna = f.generos.length === 0 ? 1 : void 0;
   const listas = await Promise.all(
     clases.map(
-      (c) => listar(c, page, f).catch((e) => {
+      (c) => listar(c, page, f, deUna).catch((e) => {
         console.log(`[inkapelis] no se pudo listar ${c}: ${e}`);
         return [];
       })

@@ -47,7 +47,8 @@ function idiomaDe(version: string | undefined): string {
 const imdbDeTitulo = new Map<string, string | null>();
 const TOPE_IMDB = 3000;
 
-async function imdbDe(clase: Clase, id: number): Promise<string | null> {
+/** El código; null si el título no tiene; undefined si TMDB no contestó. */
+async function imdbDe(clase: Clase, id: number): Promise<string | null | undefined> {
   const clave = `${clase}/${id}`;
   if (imdbDeTitulo.has(clave)) return imdbDeTitulo.get(clave) ?? null;
   let tt: string | null = null;
@@ -56,7 +57,7 @@ async function imdbDe(clase: Clase, id: number): Promise<string | null> {
     tt = r.imdb_id && /^tt\d+$/.test(r.imdb_id) ? r.imdb_id : null;
   } catch {
     // Sin respuesta de TMDB: no se guarda, se vuelve a preguntar la próxima.
-    return null;
+    return undefined;
   }
   if (imdbDeTitulo.size >= TOPE_IMDB) {
     const viejo = imdbDeTitulo.keys().next().value;
@@ -82,23 +83,30 @@ interface Datos {
 }
 
 /**
- * La respuesta entera de un título, o null si PlayLatinSRC no lo tiene (o no
- * contestó). Una serie trae TODAS sus temporadas en una sola respuesta.
+ * La respuesta de un título tal como llega, sin desarmar. `null` si seguro no
+ * lo tiene; `undefined` si no se sabe (no contestó, o contestó otra cosa).
+ *
+ * Una serie trae TODAS sus temporadas en una sola respuesta: «Ley y Orden:
+ * UVE» son 594 KB (medido 2027-01-01).
  */
-async function datosDe(clase: Clase, id: number): Promise<Datos | null> {
+async function respuestaDe(clase: Clase, id: number): Promise<string | null | undefined> {
   const clave = await imdbDe(clase, id);
-  if (!clave) return null;
+  if (!clave) return clave;
   const pagina = `${BASE}/${clase === 'tv' ? 'serial' : 'movie'}/${clave}`;
   const html = await pedir(pagina, 'https://inkapelis.cyou/');
-  if (!html) return null;
-  // Sin token la página es la de «no lo tenemos».
+  if (!html) return undefined;
   const cuerpo = /body:\s*JSON\.stringify\(\s*\{([^}]*)\}\s*\)/.exec(html)?.[1];
-  if (!cuerpo) return null;
+  // Lo que no tiene es su página de siempre con un reproductor ajeno y sin el
+  // pedido firmado (medido 2027-01-01, 15 series). Cualquier otra cosa no es
+  // un «no».
+  if (!cuerpo) {
+    return html.indexOf('id="player"') >= 0 && html.indexOf('embed-links') < 0 ? null : undefined;
+  }
   const campo = (k: string) => new RegExp(`${k}\\s*:\\s*["']([^"']+)["']`).exec(cuerpo)?.[1];
   const tipo = campo('type');
   const tt = campo('id');
   const token = campo('token');
-  if (!tipo || !tt || !token) return null;
+  if (!tipo || !tt || !token) return undefined;
   if (tt !== clave) {
     console.log(`[inkapelis] PlayLatinSRC contestó con otro título (${tt} por ${clave}): no se ofrece`);
     return null;
@@ -110,9 +118,15 @@ async function datosDe(clase: Clase, id: number): Promise<Datos | null> {
     JSON.stringify({ type: tipo, id: tt, token }),
     { 'Content-Type': 'application/json' },
   );
-  if (!r) return null;
+  return r ? r.body : undefined;
+}
+
+/** La respuesta ya desarmada, o null si no lo tiene o no contestó. */
+async function datosDe(clase: Clase, id: number): Promise<Datos | null> {
+  const cuerpo = await respuestaDe(clase, id);
+  if (!cuerpo) return null;
   try {
-    const datos = JSON.parse(r.body) as Datos;
+    const datos = JSON.parse(cuerpo) as Datos;
     return datos && datos.ok ? datos : null;
   } catch {
     return null;
@@ -141,9 +155,18 @@ export async function enlacesDe(
     .map((s) => ({ url: s.url as string, idioma }));
 }
 
-/** Un enlace de un servidor que la app ofrece. */
-function ofrecido(f: Fuente): boolean {
-  return !!f.url && servidorDe(f.url) !== null;
+/**
+ * Si en la respuesta hay algún enlace de un servidor que la app ofrece.
+ *
+ * Se busca en el texto y se corta en el primero. Desarmar medio MB para
+ * contestar sí o no dejaba ocupado el motor de un televisor viejo, y casi
+ * siempre el primer enlace ya lo es.
+ */
+function traeOfrecido(cuerpo: string): boolean {
+  const re = /"url"\s*:\s*"([^"]+)"/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(cuerpo))) if (servidorDe(m[1]) !== null) return true;
+  return false;
 }
 
 /**
@@ -154,10 +177,9 @@ function ofrecido(f: Fuente): boolean {
  * `ok: true` con la lista vacía (medido 2027-01-01).
  */
 export async function tiene(clase: Clase, id: number): Promise<boolean | null> {
-  const datos = await datosDe(clase, id);
-  if (!datos) return null;
-  if (clase === 'movie') return (datos.sources || []).some(ofrecido);
-  return (datos.tv?.seasons || []).some((s) =>
-    (s.episodes || []).some((e) => (e.sources || []).some(ofrecido)),
-  );
+  const cuerpo = await respuestaDe(clase, id);
+  if (cuerpo === undefined) return null;
+  if (cuerpo === null) return false;
+  if (traeOfrecido(cuerpo)) return true;
+  return /"ok"\s*:\s*true/.test(cuerpo.slice(0, 200)) ? false : null;
 }

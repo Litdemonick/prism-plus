@@ -26,7 +26,36 @@ const VIDA_NO_MS = 30 * 60 * 1000;
 // piece»: 20 títulos, 52 consultas). Unas horas y no un día: suben cosas
 // nuevas todos los días.
 const VIDA_NO_SEGURO_MS = 6 * 60 * 60 * 1000;
+/**
+ * Cuántos pedidos a la vez a CADA sitio, entre todas las listas juntas. Son 6,
+ * lo mismo que abre un navegador: con 4, tres páginas de lo último tardaban
+ * 4,7-5,0 s, y con 6, 3,5-3,6 s (medido 2026-12-23).
+ *
+ * Cada sitio tiene su fila (2027-01-01). Antes eran 6 por lista para la cadena
+ * entera: un título que Vimeus no tenía ocupaba su lugar mientras PlayLatinSRC
+ * contestaba, y «Todos» —películas y series a la vez— abría 12 contra Vimeus.
+ */
 const A_LA_VEZ = 6;
+
+type Fila = <T>(tarea: () => Promise<T>) => Promise<T>;
+function fila(cuantos: number): Fila {
+  let libres = cuantos;
+  const esperan: (() => void)[] = [];
+  return async (tarea) => {
+    if (libres > 0) libres--;
+    else await new Promise<void>((seguir) => esperan.push(seguir));
+    try {
+      return await tarea();
+    } finally {
+      // El lugar pasa al siguiente, o queda libre.
+      const otro = esperan.shift();
+      if (otro) otro();
+      else libres++;
+    }
+  };
+}
+const filaVimeus = fila(A_LA_VEZ);
+const filaPlayLatin = fila(A_LA_VEZ);
 const TOPE_GUARDADOS = 2000;
 
 // ─── Vimeus o PlayLatinSRC ──────────────────────────────────────────────────
@@ -53,8 +82,10 @@ async function preguntar(clase: Clase, id: number): Promise<boolean> {
   if (guardado && guardado.vence > Date.now()) return guardado.tiene;
   // Una serie se pregunta por su primer episodio.
   const uno = clase === 'tv' ? 1 : undefined;
-  const enVimeus = (await enlacesDeVimeus(id, uno, uno).catch(() => [])).length > 0;
-  const enPlayLatin = enVimeus ? null : await playLatinTiene(clase, id).catch(() => null);
+  const enVimeus = (await filaVimeus(() => enlacesDeVimeus(id, uno, uno)).catch(() => [])).length > 0;
+  const enPlayLatin = enVimeus
+    ? null
+    : await filaPlayLatin(() => playLatinTiene(clase, id)).catch(() => null);
   const tiene = enVimeus || enPlayLatin === true;
   const seguro = enPlayLatin === false && dijoQueNo(id, uno, uno);
   if (conVideoGuardado.size >= TOPE_GUARDADOS) {
@@ -73,20 +104,9 @@ async function preguntar(clase: Clase, id: number): Promise<boolean> {
 // ─── El filtro ──────────────────────────────────────────────────────────────
 /** Solo los títulos que tienen vídeo, en el mismo orden. */
 export async function conVideo(items: PrismItem[]): Promise<PrismItem[]> {
-  const queda: boolean[] = new Array(items.length).fill(false);
-  // Una fila de A_LA_VEZ trabajadores: apenas uno termina toma el siguiente.
-  // Antes iban por tandas y cada tanda esperaba a la más lenta; ahora no hay
-  // huecos entre tandas. Son 6 a la vez, lo mismo que abre un navegador
-  // contra un sitio: con 4, tres páginas de lo último tardaban 4,7-5,0 s, y
-  // con 6 tardan 3,5-3,6 s, con los mismos 135 pedidos (medido 2026-12-23).
-  let siguiente = 0;
-  const trabajador = async () => {
-    while (siguiente < items.length) {
-      const i = siguiente++;
-      const ref = referenciaDe(items[i].url);
-      if (ref.id) queda[i] = await tieneVideo(ref.clase, ref.id);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, items.length) }, trabajador));
+  const queda = await Promise.all(items.map((i) => {
+    const ref = referenciaDe(i.url);
+    return ref.id ? tieneVideo(ref.clase, ref.id) : false;
+  }));
   return items.filter((_, i) => queda[i]);
 }

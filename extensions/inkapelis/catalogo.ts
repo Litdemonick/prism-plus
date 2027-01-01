@@ -188,9 +188,13 @@ async function conNombreLegible(
   });
 }
 
-export async function listar(clase: Clase, page: number, f: Filtro): Promise<PrismItem[]> {
+export async function listar(
+  clase: Clase,
+  page: number,
+  f: Filtro,
+  k = PAGINAS_POR_PAGINA[clase],
+): Promise<PrismItem[]> {
   const p = pedidoDe(clase, f);
-  const k = PAGINAS_POR_PAGINA[clase];
   const primera = (page - 1) * k + 1;
   if (!p || primera > ULTIMA_PAGINA) return [];
   const numeros: number[] = [];
@@ -241,9 +245,14 @@ export async function catalogo(page: number, filter?: Record<string, string[]>):
   const f = leerFiltro(filter);
   if (f.clase) return listar(f.clase, page, f);
   const clases: Clase[] = ['movie', 'tv'];
+  // Juntas, las películas ya llenan la página: una de series alcanza, y las que
+  // siguen salen en la página siguiente. Con tres eran 130 pedidos para mostrar
+  // 33 obras (medido 2027-01-01), y en un televisor viejo, hasta 14 segundos.
+  // Con un género elegido hay menos de todo y se sigue como en las series solas.
+  const deUna = f.generos.length === 0 ? 1 : undefined;
   const listas = await Promise.all(
     clases.map((c) =>
-      listar(c, page, f).catch((e) => {
+      listar(c, page, f, deUna).catch((e) => {
         console.log(`[inkapelis] no se pudo listar ${c}: ${e}`);
         return [] as PrismItem[];
       }),
